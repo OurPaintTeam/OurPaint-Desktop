@@ -9,9 +9,12 @@
 #include "IInteractionTool.h"
 #include "ToolId.h"
 
+namespace app { class ConstraintLayout; }
+
 class LineTool : public IInteractionTool {
 public:
-    explicit LineTool(core::Document& document, render::Camera2D& camera, snap::SnapSystem& snap, OverlayModel& overlay, Cpu2dPicker& picker);
+    explicit LineTool(core::Document& document, render::Camera2D& camera, snap::SnapSystem& snap, OverlayModel& overlay, Cpu2dPicker& picker,
+                     const app::ConstraintLayout& constraintLayout);
 
     void onMouseMove(const input::MouseMoveEvent& e) override;
     void onMouseButton(const input::MouseButtonEvent& e) override;

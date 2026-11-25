@@ -11,6 +11,8 @@
 #include "Document.h"
 #include "IInteractionTool.h"
 
+namespace app { class ConstraintLayout; }
+
 class CircleTool : public IInteractionTool {
 public:
     enum class Mode {
@@ -27,7 +29,8 @@ public:
                         render::Camera2D& camera,
                         snap::SnapSystem& snap,
                         Cpu2dPicker& picker,
-                        OverlayModel& overlay);
+                        OverlayModel& overlay,
+                     const app::ConstraintLayout& constraintLayout);
 
     void setMode(Mode mode);
 

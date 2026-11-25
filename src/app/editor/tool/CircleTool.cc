@@ -6,8 +6,9 @@
 
 #include "Document.h"
 
-CircleTool::CircleTool(core::Document& document, render::Camera2D& camera, snap::SnapSystem& snap, Cpu2dPicker& picker, OverlayModel& overlay)
-    : IInteractionTool(document, camera, snap, overlay, picker) {}
+CircleTool::CircleTool(core::Document& document, render::Camera2D& camera, snap::SnapSystem& snap, Cpu2dPicker& picker, OverlayModel& overlay,
+                     const app::ConstraintLayout& constraintLayout)
+    : IInteractionTool(document, camera, snap, overlay, picker, constraintLayout) {}
 
 void CircleTool::setMode(Mode mode) {
     if (mode_ == mode) {

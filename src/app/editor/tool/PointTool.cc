@@ -5,8 +5,9 @@
 #include "../../../core/Document.h"
 #include "objects/Objects.h"
 
-PointTool::PointTool(core::Document& document, render::Camera2D& camera, snap::SnapSystem& snap, OverlayModel& overlay, Cpu2dPicker& picker) :
-IInteractionTool(document,camera,snap,overlay, picker) {}
+PointTool::PointTool(core::Document& document, render::Camera2D& camera, snap::SnapSystem& snap, OverlayModel& overlay, Cpu2dPicker& picker,
+                     const app::ConstraintLayout& constraintLayout)
+    : IInteractionTool(document, camera, snap, overlay, picker, constraintLayout) {}
 
 void PointTool::onMouseMove(const input::MouseMoveEvent& e) {
     // SNAP

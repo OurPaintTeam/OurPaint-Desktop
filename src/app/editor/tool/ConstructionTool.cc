@@ -14,7 +14,7 @@ ConstructionTool::ConstructionTool(core::Document& document,
                                    OverlayModel& overlay,
                                    Cpu2dPicker& picker,
                                    const ConstraintLayout& constraintLayout)
-    : IInteractionTool(document, camera, snap, overlay, picker), constraintLayout_(constraintLayout) {}
+    : IInteractionTool(document, camera, snap, overlay, picker, constraintLayout) {}
 
 std::optional<bool> ConstructionTool::curveConstruction(GeometryRef ref) const {
     if (ref.sub != SubElement::Whole) {

@@ -8,10 +8,12 @@
 #include "../../../render/RenderScene.h"
 #include "../OverlayModel.h"
 #include "IInteractionTool.h"
+#include "constraints/ConstraintLayout.h"
 
 class NurbsTool : public IInteractionTool {
 public:
-    explicit NurbsTool(core::Document& document, render::Camera2D& camera, snap::SnapSystem& snap, OverlayModel& overlay, Cpu2dPicker& picker);
+    explicit NurbsTool(core::Document& document, render::Camera2D& camera, snap::SnapSystem& snap, OverlayModel& overlay, Cpu2dPicker& picker,
+                     const app::ConstraintLayout& constraintLayout);
 
     void onMouseMove(const input::MouseMoveEvent& e) override;
     void onMouseButton(const input::MouseButtonEvent& e) override;

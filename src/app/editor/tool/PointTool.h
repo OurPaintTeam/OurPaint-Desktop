@@ -7,9 +7,11 @@
 #include "snap/SnapSystem.h"
 
 class OverlayModel;
+namespace app { class ConstraintLayout; }
 class PointTool : public IInteractionTool {
 public:
-    explicit PointTool(core::Document& document, render::Camera2D& camera, snap::SnapSystem& snap, OverlayModel& overlay, Cpu2dPicker& picker);
+    explicit PointTool(core::Document& document, render::Camera2D& camera, snap::SnapSystem& snap, OverlayModel& overlay, Cpu2dPicker& picker,
+                     const app::ConstraintLayout& constraintLayout);
 
     void onMouseMove(const input::MouseMoveEvent& e) override;
     void onMouseButton(const input::MouseButtonEvent& e) override;

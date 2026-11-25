@@ -7,11 +7,10 @@
 #include "DocumentManager.h"
 #include "objects/Objects.h"
 
-LineTool::LineTool(core::Document& document, render::Camera2D& camera, snap::SnapSystem& snap, OverlayModel& overlay,
-                   Cpu2dPicker& picker)
-    : IInteractionTool(document, camera, snap, overlay, picker)
-{
-}
+LineTool::LineTool(core::Document& document, render::Camera2D& camera, snap::SnapSystem& snap,
+                   OverlayModel& overlay, Cpu2dPicker& picker,
+                   const app::ConstraintLayout& constraintLayout)
+    : IInteractionTool(document, camera, snap, overlay, picker, constraintLayout) {}
 
 void LineTool::beginSegmentPreview(glm::dvec2 start)
 {
@@ -38,6 +37,7 @@ glm::dvec2 LineTool::updateCursor(glm::dvec2 cursor, input::Modifiers modifiers)
         request.drawState = snap::DrawState::End;
         request.anchors.push_back({{firstPoint_.x, firstPoint_.y}});
     }
+    request.activeObjects = activeObjects_;
 
     snapVisual(request);
 
@@ -90,6 +90,7 @@ glm::dvec2 LineTool::applyShiftConstraint(glm::dvec2 cursor, input::Modifiers mo
 
 void LineTool::onMouseMove(const input::MouseMoveEvent& e)
 {
+    updateActiveFromPicker(e);
     updateCursor(camera_.screenLogicalToWorld({e.x, e.y}), e.modifiers);
 }
 
@@ -200,6 +201,9 @@ void LineTool::onKey(const input::KeyEvent& e)
 bool LineTool::cancel()
 {
     snapVisualClear();
+    activeObjects_.clear();
+    overlay_.clearPreview();
+
     if (state_ == State::WaitingSecondPoint)
     {
         overlay_.clearPreview();

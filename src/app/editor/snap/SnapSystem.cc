@@ -7,6 +7,7 @@
 
 #include "Camera2D.h"
 #include "DirectionCollect.h"
+#include "IntersectionCollector.h"
 #include "geometry/GeometryMath.h"
 
 namespace snap
@@ -70,10 +71,11 @@ namespace snap
         if (hasSnap(mask, SnapKind::Intersection)) consider(collectIntersection(request));
         if (hasSnap(mask, SnapKind::ExtendedIntersection)) consider(collectExtendedIntersection(request));
         if (hasSnap(mask, SnapKind::VirtualIntersection)) consider(collectVirtualIntersection(request));
-        if (hasSnap(mask, SnapKind::Vertical))   consider(collectDirection(request));
+        if (hasSnap(mask, SnapKind::Vertical)) consider(collectDirection(request));
         if (hasSnap(mask, SnapKind::Horizontal)) consider(collectDirection(request));
 
-        if (bestPoint) {
+        if (bestPoint)
+        {
             result = std::move(bestPoint->result);
         }
         return result;
@@ -82,10 +84,12 @@ namespace snap
     std::optional<SnapCandidate> SnapSystem::collectDirection(const SnapRequest& request) const
     {
         if (request.primitive != PrimitiveType::Line ||
-            request.drawState != DrawState::End) {
+            request.drawState != DrawState::End)
+        {
             return std::nullopt;
-            }
-        if (request.anchors.empty()) {
+        }
+        if (request.anchors.empty())
+        {
             return std::nullopt;
         }
 
@@ -93,10 +97,11 @@ namespace snap
         const core::sketch::Vec2& cursor = request.cursor;
 
         const double tolPixels = snapTolerancePixels(request.primitive, request.drawState);
-        const double tolWorld  = camera_.screenLogicalToWorld(tolPixels);
+        const double tolWorld = camera_.screenLogicalToWorld(tolPixels);
 
         const double dist = std::hypot(cursor.x - anchor.x, cursor.y - anchor.y);
-        if (dist <= 0.0) {
+        if (dist <= 0.0)
+        {
             return std::nullopt;
         }
 
@@ -104,7 +109,8 @@ namespace snap
         tolDegrees = std::clamp(tolDegrees, 1.0, 15.0);
 
         const auto axisSnap = detail::collectAxisSnap(cursor, anchor, tolDegrees);
-        if (!axisSnap) {
+        if (!axisSnap)
+        {
             return std::nullopt;
         }
 
@@ -118,10 +124,17 @@ namespace snap
         const double sdy = axisSnap->point.position.y - cursor.y;
         candidate.distanceSquared = sdx * sdx + sdy * sdy;
         candidate.priority = snapPriority(axisSnap->kind,
-                                           request.primitive,
-                                           request.drawState);
+                                          request.primitive,
+                                          request.drawState);
 
         return candidate;
+    }
+
+    std::optional<SnapCandidate>
+    SnapSystem::collectVirtualIntersection(const SnapRequest& request) const
+    {
+        const double tolPixels = snapTolerancePixels(request.primitive, request.drawState);
+        return intersection_collector::collect(request, sketch_, camera_, tolPixels);
     }
 
     std::optional<SnapCandidate> SnapSystem::collectCoincident(const SnapRequest& /*request*/) const
@@ -140,11 +153,6 @@ namespace snap
     }
 
     std::optional<SnapCandidate> SnapSystem::collectExtendedIntersection(const SnapRequest& /*request*/) const
-    {
-        return std::nullopt;
-    }
-
-    std::optional<SnapCandidate> SnapSystem::collectVirtualIntersection(const SnapRequest& /*request*/) const
     {
         return std::nullopt;
     }

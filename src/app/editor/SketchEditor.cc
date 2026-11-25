@@ -18,12 +18,12 @@ SketchEditor::SketchEditor(Document& document, render::Camera2D& camera, Overlay
     , snap_(document_.sketch(), camera_)
     , picker_(document_.sketch(), camera_)
     , cursorTool_(document_, camera_, snap_, picker_, overlay_, constraintLayout, constraintPresentation)
-    , pointTool_(document_, camera_, snap_, overlay_, picker_)
-    , lineTool_(document_, camera_, snap_, overlay_, picker_)
-    , circleTool_(document_, camera_, snap_, picker_, overlay_)
-    , arcTool_(document_, camera_, snap_, picker_, overlay_)
-    , bezierTool_(document_, camera_, snap_, overlay_, picker_)
-    , constraintTool_(document_, camera_, snap_, overlay_, picker_)
+    , pointTool_(document_, camera_, snap_, overlay_, picker_, constraintLayout)
+    , lineTool_(document_, camera_, snap_, overlay_, picker_, constraintLayout)
+    , circleTool_(document_, camera_, snap_, picker_, overlay_, constraintLayout)
+    , arcTool_(document_, camera_, snap_, picker_, overlay_, constraintLayout)
+    , bezierTool_(document_, camera_, snap_, overlay_, picker_, constraintLayout)
+    , constraintTool_(document_, camera_, snap_, overlay_, picker_, constraintLayout)
     , constructionTool_(document_, camera_, snap_, overlay_, picker_, constraintLayout) {
     activeTool_ = &cursorTool_;
 }

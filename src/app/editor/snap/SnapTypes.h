@@ -42,7 +42,7 @@ enum class SnapKind : std::uint8_t {
     Vertical,
     Parallel,
     Perpendicular,
-    AngleToLine,
+    Alignment,
 };
 
 // Bit index of SnapMask equals the SnapKind ordinal (see static_assert below).
@@ -59,7 +59,8 @@ enum class SnapMask : std::uint32_t {
     Parallel             = 1u << 9,
     Perpendicular        = 1u << 10,
     AngleToLine          = 1u << 11,
-    None                 = 1u << 12,
+    Alignment            = 1u << 12,
+    None                 = 1u << 13,
 };
 
 inline constexpr SnapKind kAllSnapKinds[] = {
@@ -74,7 +75,7 @@ inline constexpr SnapKind kAllSnapKinds[] = {
     SnapKind::Vertical,
     SnapKind::Parallel,
     SnapKind::Perpendicular,
-    SnapKind::AngleToLine,
+    SnapKind::Alignment,
 };
 
 constexpr SnapMask toMask(SnapKind kind) noexcept {
@@ -105,7 +106,7 @@ constexpr SnapMask IntersectionSnaps =
     SnapMask::Intersection | SnapMask::ExtendedIntersection | SnapMask::VirtualIntersection;
 
 constexpr SnapMask PointSnaps =
-    SnapMask::Coincident | SnapMask::Midpoint | IntersectionSnaps;
+    SnapMask::Coincident | SnapMask::Midpoint | IntersectionSnaps | SnapMask::Alignment;
 
 constexpr SnapMask Direction =
     SnapMask::Horizontal | SnapMask::Vertical |
@@ -155,6 +156,7 @@ constexpr int snapPriority(SnapKind kind, PrimitiveType primitive, DrawState sta
         case SnapKind::ExtendedIntersection: return 900;
         case SnapKind::VirtualIntersection:  return 900;
         case SnapKind::Intersection:              return 900;
+        case SnapKind::Alignment:          return 850;
         case SnapKind::Coincident:         return 800;
         case SnapKind::Tangent:             return 700;
         case SnapKind::Parallel:             return lineEnd ? 650 : 300;
@@ -162,16 +164,16 @@ constexpr int snapPriority(SnapKind kind, PrimitiveType primitive, DrawState sta
         case SnapKind::Horizontal:
         case SnapKind::Vertical:             return lineEnd ? 600 : 250;
         case SnapKind::Collinear:            return lineEnd ? 275 : 225;
-        case SnapKind::AngleToLine:          return 0;
         case SnapKind::None:
             break;
     }
     return 0;
 }
 
-inline constexpr double kDefaultSnapTolerancePixels = 10.0;
 
 constexpr double snapTolerancePixels(PrimitiveType primitive, DrawState state) noexcept {
+ constexpr double kDefaultSnapTolerancePixels = 10.0;
+
     switch (primitive) {
         case PrimitiveType::Point:
             return state == DrawState::Start ? 10.0 : kDefaultSnapTolerancePixels;

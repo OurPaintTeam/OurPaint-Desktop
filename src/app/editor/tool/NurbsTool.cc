@@ -7,8 +7,8 @@
 #include "../../../render/Camera2D.h"
 #include "objects/Objects.h"
 
-NurbsTool::NurbsTool(core::Document& document, render::Camera2D& camera, snap::SnapSystem& snap, OverlayModel& overlay, Cpu2dPicker& picker)
-    : IInteractionTool(document, camera, snap, overlay, picker) {}
+NurbsTool::NurbsTool(core::Document& document, render::Camera2D& camera, snap::SnapSystem& snap, OverlayModel& overlay, Cpu2dPicker& picker, const app::ConstraintLayout& constraintLayout)
+    : IInteractionTool(document, camera, snap, overlay, picker, constraintLayout) {}
 
 void NurbsTool::onMouseMove(const input::MouseMoveEvent& e) {}
 

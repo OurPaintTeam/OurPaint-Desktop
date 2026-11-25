@@ -62,7 +62,6 @@ private:
     glm::dvec2 lastPos_{};
     glm::dvec2 pressWorldPos_{};
     glm::dvec2 marqueeStartLogical_{};
-    const ConstraintLayout& constraintLayout_;
     ConstraintPresentationState& constraintPresentation_;
 
     struct DimensionDrag {

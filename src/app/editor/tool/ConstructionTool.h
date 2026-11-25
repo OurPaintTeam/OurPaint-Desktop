@@ -29,8 +29,6 @@ public:
 private:
     std::optional<bool> curveConstruction(core::sketch::GeometryRef ref) const;
     void toggleCurves(std::span<const core::sketch::GeometryRef> refs);
-
-    const ConstraintLayout& constraintLayout_;
 };
 }  // namespace app
 

@@ -30,9 +30,8 @@ CursorTool::CursorTool(Document& document,
                        OverlayModel& overlay,
                        const ConstraintLayout& constraintLayout,
                        ConstraintPresentationState& constraintPresentation)
-    : IInteractionTool(document, camera, snap, overlay, picker),
+    : IInteractionTool(document, camera, snap, overlay, picker, constraintLayout),
       sketch_(document.sketch()),
-      constraintLayout_(constraintLayout),
       constraintPresentation_(constraintPresentation) {}
 
 void CursorTool::onMouseMove(const input::MouseMoveEvent& e) {

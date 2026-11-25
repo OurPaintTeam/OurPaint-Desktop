@@ -30,6 +30,7 @@ namespace snap
         DrawState drawState = DrawState::None;
         std::vector<core::sketch::Point2> anchors;
         std::vector<core::sketch::GeometryRef> forbiddenObjects;
+        std::vector<core::sketch::GeometryRef> activeObjects;
     };
 
     struct SnapResult

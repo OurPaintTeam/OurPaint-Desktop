@@ -12,8 +12,9 @@ ConstraintTool::ConstraintTool(Document& document,
                                render::Camera2D& camera,
                                snap::SnapSystem& snap,
                                OverlayModel& overlay,
-                               Cpu2dPicker& picker)
-    : IInteractionTool(document, camera, snap, overlay, picker), subTool_(), sketch_(document_.sketch()) {}
+                               Cpu2dPicker& picker,
+                               const app::ConstraintLayout& constraintLayout)
+    : IInteractionTool(document, camera, snap, overlay, picker, constraintLayout), subTool_(), sketch_(document_.sketch()) {}
 
 void ConstraintTool::onMouseMove(const input::MouseMoveEvent& e) {
     overlay_.points_.clear();
