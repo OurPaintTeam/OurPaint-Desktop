@@ -80,22 +80,15 @@ void ArcTool::onMouseButton(const input::MouseButtonEvent& e) {
 
     glm::dvec2 cursor = screenToWorld(e.x, e.y);
 
-    if (!snap_results_.empty()) {
-        cursor.x = snap_results_[0].point.position.x;
-        cursor.y = snap_results_[0].point.position.y;
-    }
-
     switch (mode_) {
         case Mode::ThreePoints:
             if (step_ == Step::WaitingFirstInput) {
-                firstSnap_ = snap_results_.empty() ? snap::SnapResult{}
-                                                   : snap_results_.front();
+
                 points_.push_back(cursor);
                 overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
                 step_ = Step::WaitingSecondInput;
             } else if (step_ == Step::WaitingSecondInput) {
-                secondSnap_ = snap_results_.empty() ? snap::SnapResult{}
-                                                    : snap_results_.front();
+
                 points_.push_back(cursor);
                 overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
                 overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
@@ -103,8 +96,7 @@ void ArcTool::onMouseButton(const input::MouseButtonEvent& e) {
                 overlay_.arcs_.push_back(OverlayModel::Arc());  // just init
                 step_ = Step::WaitingThirdInput;
             } else if (step_ == Step::WaitingThirdInput) {
-                thirdSnap_ = snap_results_.empty() ? snap::SnapResult{}
-                                                   : snap_results_.front();
+
                 points_.push_back(cursor);
 
                 Arc a = buildArcFromThreePoints(points_[0], points_[1], points_[2]);
@@ -121,29 +113,6 @@ void ArcTool::onMouseButton(const input::MouseButtonEvent& e) {
                                        a.cy + a.r * std::sin(a.endAngle)};
 
                 auto arcResult = document_.sketch().addArc(center, start, end);
-
-                bool needsSolve = false;
-                if (arcResult) {
-                    const auto arcId = arcResult.value();
-                    using SE = core::sketch::SubElement;
-
-                    if (applySnapConstraint(firstSnap_,  {arcId, SE::Start})) {
-                        needsSolve = true;
-                    }
-                    if (applySnapConstraint(secondSnap_, {arcId, SE::Whole})) {
-                        needsSolve = true;
-                    }
-                    if (applySnapConstraint(thirdSnap_,  {arcId, SE::End})) {
-                        needsSolve = true;
-                    }
-                }
-                if (needsSolve) {
-                    auto solved = document_.sketch().solve();
-                    if (!solved ||
-                        solved.value().solveStatus != core::sketch::SolveStatus::Converged) {
-                        std::cout << "solve err in ArcTool\n";
-                    }
-                }
 
                 reset();
 

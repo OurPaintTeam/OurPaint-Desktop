@@ -22,10 +22,6 @@ void PointTool::onMouseButton(const input::MouseButtonEvent& e) {
 
     glm::dvec2 v = camera_.screenLogicalToWorld({e.x, e.y});
 
-    if (!snap_results_.empty()) {
-        v.x = snap_results_[0].point.position.x;
-        v.y = snap_results_[0].point.position.y;
-    }
 
     auto addResult = document_.sketch().addPoint({v.x, v.y});
     if (!addResult) {
@@ -34,13 +30,10 @@ void PointTool::onMouseButton(const input::MouseButtonEvent& e) {
     }
     const auto newPointId = addResult.value();
 
-    const core::sketch::GeometryRef pointRef{newPointId,
-                                             core::sketch::SubElement::Whole};
-
     bool anyAdded = false;
 
-    for (const auto& snap_result : snap_results_) {
-        if (applySnapConstraint(snap_result, pointRef)) {
+    if (!snap_results_.snaps.empty()) {
+        if (applySnapConstraint(snap_results_, newPointId)) {
             anyAdded = true;
         }
     }

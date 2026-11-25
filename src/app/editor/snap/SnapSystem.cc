@@ -1,193 +1,151 @@
 #include "SnapSystem.h"
 
-#include <algorithm>
 #include <cmath>
-#include <numbers>
 #include <optional>
 #include <utility>
 #include <vector>
 
 #include "Camera2D.h"
-#include "CoincidentCollectors.h"
-#include "IntersectionCollectors.h"
-#include "LineAlgorithms.h"
-#include "MidpointCollectors.h"
-#include "Sketch.h"
-#include "SketchTypes.h"
+#include "DirectionCollect.h"
+#include "geometry/GeometryMath.h"
 
-namespace snap {
-namespace {
-using namespace core::sketch;
+namespace snap
+{
+    namespace
+    {
+        using namespace core::sketch;
 
-using geometry::Circle2;
-using geometry::GeometryRef;
-using geometry::Line2;
-using geometry::Point2;
-using geometry::SubElement;
-using geometry::Vec2;
-
-using geometry::distance;
-using geometry::detail::add;
-using geometry::detail::closestPointOnCircle;
-using geometry::detail::closestPointOnSegment;
-using geometry::detail::cross;
-using geometry::detail::distanceSquared;
-using geometry::detail::dot;
-using geometry::detail::isFinite;
-using geometry::detail::lengthSquared;
-using geometry::detail::midpoint;
-using geometry::detail::multiply;
-using geometry::detail::subtract;
-}  // namespace
-
-SnapSystem::SnapSystem(const core::sketch::Sketch& sketch, const render::Camera2D& camera) : sketch_(sketch), camera_(camera) {}
-
-std::vector<SnapResult> SnapSystem::getSnapCandidates(const SnapRequest& request) const { return parserRequest(request); }
-
-std::vector<SnapResult> SnapSystem::parserRequest(const SnapRequest& snapRequest) const {
-    std::vector<SnapResult> results;
-    if (snapRequest.action == ActionType::Draw) {
-        return snapForDrawing(snapRequest);
-    } else {
-    }
-    return results;
-}
-
-std::vector<SnapResult> SnapSystem::snapForDrawing(const SnapRequest& request) const {
-    std::vector<SnapResult> results;
-    if (request.action != ActionType::Draw) {
-        return results;
-    }
-
-    const SnapMask mask = snapMaskFor(request.primitive, request.drawState);
-    if (mask == SnapMask::None) {
-        return results;
-    }
-
-    std::optional<SnapCandidate> best;
-
-    auto append = [&best](std::optional<SnapCandidate> c) {
-        if (!c) {
-            return;
+        bool betterCandidate(const SnapCandidate& a, const SnapCandidate& b) noexcept
+        {
+            return a.priority > b.priority ||
+                (a.priority == b.priority && a.distanceSquared < b.distanceSquared);
         }
-        if (!best || c->priority > best->priority || (c->priority == best->priority && c->distanceSquared < best->distanceSquared)) {
-            best = std::move(c);
+    } // namespace
+
+    SnapSystem::SnapSystem(const core::sketch::Sketch& sketch, const render::Camera2D& camera)
+        : sketch_(sketch), camera_(camera)
+    {
+    }
+
+    SnapResult SnapSystem::getSnapCandidates(const SnapRequest& request) const
+    {
+        return parserRequest(request);
+    }
+
+    SnapResult SnapSystem::parserRequest(const SnapRequest& snapRequest) const
+    {
+        if (snapRequest.action == ActionType::Draw)
+        {
+            return snapForDrawing(snapRequest);
         }
-    };
+        return SnapResult{};
+    }
 
-    for (SnapKind kind : kAllSnapKinds) {
-        if (!hasSnap(mask, kind)) {
-            continue;
+    SnapResult SnapSystem::snapForDrawing(const SnapRequest& request) const
+    {
+        SnapResult result;
+        if (request.action != ActionType::Draw)
+        {
+            return result;
         }
-        switch (kind) {
-            case SnapKind::Coincident:
-                append(collectCoincident(request));
-                break;
-            case SnapKind::Midpoint:
-                append(collectMidpoint(request));
-                break;
-            case SnapKind::Intersection: append(collectIntersection(request));
-                break;
-            case SnapKind::ExtendedIntersection: append(collectExtendedIntersection(request));
-                break;
-            case SnapKind::VirtualIntersection: append(collectVirtualIntersection(request));
-                break;
-            case SnapKind::Tangent: /*append(collectTangent(request));*/
-                break;
 
-            case SnapKind::Horizontal: /*append(collectHorizontal(request));*/
-                break;
-            case SnapKind::Vertical: /*append(collectVertical(request));*/
-                break;
-            case SnapKind::Parallel: /*append(collectParallel(request));*/
-                break;
-            case SnapKind::Perpendicular: /*append(collectPerpendicular(request));*/
-                break;
-            case SnapKind::AngleToLine: /*append(collectAngleToLine(request));*/
-                break;
-            case SnapKind::Collinear: /*append(collectCollinear(request));*/
-                break;
-            case SnapKind::None:
-                break;
+        const SnapMask mask = snapMaskFor(request.primitive, request.drawState);
+        if (mask == SnapMask::None)
+        {
+            return result;
         }
-    }
-    if (best) results.push_back(std::move(best->result));
-    return results;
-}
 
-std::optional<SnapCandidate> SnapSystem::collectCoincident(const SnapRequest& request) const {
-    const double tolWorld = camera_.screenLogicalToWorld(snapTolerancePixels(request.primitive, request.drawState));
+        std::optional<SnapCandidate> bestPoint;
+        auto consider = [&bestPoint](std::optional<SnapCandidate> c)
+        {
+            if (!c) return;
+            if (!bestPoint || betterCandidate(*c, *bestPoint))
+            {
+                bestPoint = std::move(c);
+            }
+        };
 
-    std::optional<SnapCandidate> best;
+        if (hasSnap(mask, SnapKind::Coincident)) consider(collectCoincident(request));
+        if (hasSnap(mask, SnapKind::Midpoint)) consider(collectMidpoint(request));
+        if (hasSnap(mask, SnapKind::Intersection)) consider(collectIntersection(request));
+        if (hasSnap(mask, SnapKind::ExtendedIntersection)) consider(collectExtendedIntersection(request));
+        if (hasSnap(mask, SnapKind::VirtualIntersection)) consider(collectVirtualIntersection(request));
+        if (hasSnap(mask, SnapKind::Vertical))   consider(collectDirection(request));
+        if (hasSnap(mask, SnapKind::Horizontal)) consider(collectDirection(request));
 
-    auto mergeIn = [&](std::optional<SnapCandidate> c) {
-        if (!c) {
-            return;
+        if (bestPoint) {
+            result = std::move(bestPoint->result);
         }
-        if (!best || c->priority > best->priority || (c->priority == best->priority && c->distanceSquared < best->distanceSquared)) {
-            best = std::move(c);
+        return result;
+    }
+
+    std::optional<SnapCandidate> SnapSystem::collectDirection(const SnapRequest& request) const
+    {
+        if (request.primitive != PrimitiveType::Line ||
+            request.drawState != DrawState::End) {
+            return std::nullopt;
+            }
+        if (request.anchors.empty()) {
+            return std::nullopt;
         }
-    };
 
-    if (auto pts = sketch_.points()) {
-        mergeIn(coincident::collectFromPoints(request, pts.value(), tolWorld));
+        const core::sketch::Vec2& anchor = request.anchors.front().position;
+        const core::sketch::Vec2& cursor = request.cursor;
+
+        const double tolPixels = snapTolerancePixels(request.primitive, request.drawState);
+        const double tolWorld  = camera_.screenLogicalToWorld(tolPixels);
+
+        const double dist = std::hypot(cursor.x - anchor.x, cursor.y - anchor.y);
+        if (dist <= 0.0) {
+            return std::nullopt;
+        }
+
+        double tolDegrees = std::atan2(tolWorld, dist) * (180.0 / std::numbers::pi);
+        tolDegrees = std::clamp(tolDegrees, 1.0, 15.0);
+
+        const auto axisSnap = detail::collectAxisSnap(cursor, anchor, tolDegrees);
+        if (!axisSnap) {
+            return std::nullopt;
+        }
+
+        SnapCandidate candidate;
+        candidate.result.point = axisSnap->point;
+        candidate.result.snaps.push_back(SnapResult::Snap{
+            axisSnap->kind, {}, {axisSnap->guide}
+        });
+
+        const double sdx = axisSnap->point.position.x - cursor.x;
+        const double sdy = axisSnap->point.position.y - cursor.y;
+        candidate.distanceSquared = sdx * sdx + sdy * sdy;
+        candidate.priority = snapPriority(axisSnap->kind,
+                                           request.primitive,
+                                           request.drawState);
+
+        return candidate;
     }
-    if (auto lines = sketch_.lines()) {
-        mergeIn(coincident::collectFromLines(request, lines.value(), tolWorld));
-    }
-    if (auto circles = sketch_.circles()) {
-        mergeIn(coincident::collectFromCircles(request, circles.value(), tolWorld));
-    }
-    if (auto arcs = sketch_.arcs()) {
-        mergeIn(coincident::collectFromArcs(request, arcs.value(), tolWorld));
+
+    std::optional<SnapCandidate> SnapSystem::collectCoincident(const SnapRequest& /*request*/) const
+    {
+        return std::nullopt;
     }
 
-    return best;
-}
-std::optional<SnapCandidate> SnapSystem::collectMidpoint(const SnapRequest& request) const {
-    const double tolWorld = camera_.screenLogicalToWorld(snapTolerancePixels(request.primitive, request.drawState));
-
-    std::optional<SnapCandidate> best;
-
-    if (auto lines = sketch_.lines()) {
-        best = midpoint::collectFromLines(request, lines.value(), tolWorld);
+    std::optional<SnapCandidate> SnapSystem::collectMidpoint(const SnapRequest& /*request*/) const
+    {
+        return std::nullopt;
     }
 
-    return best;
-}
+    std::optional<SnapCandidate> SnapSystem::collectIntersection(const SnapRequest& /*request*/) const
+    {
+        return std::nullopt;
+    }
 
-namespace {
-std::optional<SnapCandidate>
-runIntersection(const core::sketch::Sketch& sketch,
-                const render::Camera2D& camera,
-                const SnapRequest& request,
-                SnapKind wantKind) {
-    const double tolWorld = camera.screenLogicalToWorld(
-        snapTolerancePixels(request.primitive, request.drawState));
+    std::optional<SnapCandidate> SnapSystem::collectExtendedIntersection(const SnapRequest& /*request*/) const
+    {
+        return std::nullopt;
+    }
 
-    auto entities = sketch.entities();
-    if (!entities) return std::nullopt;
-
-    return intersection::collectFromEntities(
-        request, entities.value(), tolWorld, wantKind);
-}
-}
-
-std::optional<SnapCandidate>
-SnapSystem::collectIntersection(const SnapRequest& request) const {
-    return runIntersection(sketch_, camera_, request, SnapKind::Intersection);
-}
-
-std::optional<SnapCandidate>
-SnapSystem::collectExtendedIntersection(const SnapRequest& request) const {
-    return runIntersection(sketch_, camera_, request,
-                           SnapKind::ExtendedIntersection);
-}
-
-std::optional<SnapCandidate>
-SnapSystem::collectVirtualIntersection(const SnapRequest& request) const {
-    return runIntersection(sketch_, camera_, request,
-                           SnapKind::VirtualIntersection);
-}
-
-}  // namespace snap
+    std::optional<SnapCandidate> SnapSystem::collectVirtualIntersection(const SnapRequest& /*request*/) const
+    {
+        return std::nullopt;
+    }
+} // namespace snap

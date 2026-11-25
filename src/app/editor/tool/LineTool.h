@@ -28,7 +28,9 @@ private:
 
     void beginSegmentPreview(glm::dvec2 start);
     glm::dvec2 updateCursor(glm::dvec2 cursor, input::Modifiers modifiers);
-    glm::dvec2 updatePreview(input::Modifiers modifiers);
+    glm::dvec2 updatePreview();
+    glm::dvec2 applyShiftConstraint(glm::dvec2 cursor,
+                                    input::Modifiers modifiers) const;
 
     State state_ = State::WaitingFirstPoint;
     glm::dvec2 firstPoint_;

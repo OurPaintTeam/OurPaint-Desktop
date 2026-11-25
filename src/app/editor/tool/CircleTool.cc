@@ -136,25 +136,16 @@ void CircleTool::onMouseButton(const input::MouseButtonEvent& e) {
 
     glm::dvec2 cursor = screenToWorld(e.x, e.y);
 
-    if (!snap_results_.empty()) {
-        cursor.x = snap_results_[0].point.position.x;
-        cursor.y = snap_results_[0].point.position.y;
-    }
-
     switch (mode_) {
         case Mode::CenterRadius:
         case Mode::CenterDiameter:
             if (step_ == Step::WaitingFirstInput) {
-                firstSnap_ = snap_results_.empty() ? snap::SnapResult{}
-                                                   : snap_results_.front();
                 points_.push_back(cursor);
                 overlay_.circles_.push_back(OverlayModel::Circle(cursor.x, cursor.y, 0.0));
                 overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
                 overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
                 step_ = Step::WaitingSecondInput;
             } else if (step_ == Step::WaitingSecondInput) {
-                secondSnap_ = snap_results_.empty() ? snap::SnapResult{}
-                                                    : snap_results_.front();
 
                 double cx = points_[0].x;
                 double cy = points_[0].y;
@@ -162,20 +153,6 @@ void CircleTool::onMouseButton(const input::MouseButtonEvent& e) {
 
                 auto circleResult = pushCircleToModel({cx, cy, r});
 
-                bool needsSolve = false;
-                if (circleResult) {
-                    const auto circleId = circleResult.value();
-                    using SE = core::sketch::SubElement;
-                    if (applySnapConstraint(firstSnap_,  {circleId, SE::Center})) needsSolve = true;
-                    if (applySnapConstraint(secondSnap_, {circleId, SE::Whole}))  needsSolve = true;
-                }
-                if (needsSolve) {
-                    auto solved = document_.sketch().solve();
-                    if (!solved ||
-                        solved.value().solveStatus != core::sketch::SolveStatus::Converged) {
-                        std::cout << "solve err in CircleTool\n";
-                    }
-                }
 
                 reset();
 
@@ -185,8 +162,7 @@ void CircleTool::onMouseButton(const input::MouseButtonEvent& e) {
 
         case Mode::DiameterTwoPoints:
             if (step_ == Step::WaitingFirstInput) {
-                firstSnap_ = snap_results_.empty() ? snap::SnapResult{}
-                                                   : snap_results_.front();
+
                 points_.push_back(cursor);
                 overlay_.circles_.push_back(OverlayModel::Circle(cursor.x, cursor.y, 0.0));
                 overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
@@ -199,25 +175,7 @@ void CircleTool::onMouseButton(const input::MouseButtonEvent& e) {
                 glm::dvec2 center = (a + b) * 0.5;
                 double r = glm::distance(a, b) * 0.5;
 
-                secondSnap_ = snap_results_.empty() ? snap::SnapResult{}
-                                                    : snap_results_.front();
-
                 auto circleResult = pushCircleToModel({center.x, center.y, r});
-
-                bool needsSolve = false;
-                if (circleResult) {
-                    const auto circleId = circleResult.value();
-                    using SE = core::sketch::SubElement;
-                    if (applySnapConstraint(firstSnap_,  {circleId, SE::Whole})) needsSolve = true;
-                    if (applySnapConstraint(secondSnap_, {circleId, SE::Whole})) needsSolve = true;
-                }
-                if (needsSolve) {
-                    auto solved = document_.sketch().solve();
-                    if (!solved ||
-                        solved.value().solveStatus != core::sketch::SolveStatus::Converged) {
-                        std::cout << "solve err in CircleTool\n";
-                    }
-                }
 
                 reset();
 
@@ -227,14 +185,12 @@ void CircleTool::onMouseButton(const input::MouseButtonEvent& e) {
 
         case Mode::ThreePoints:
             if (step_ == Step::WaitingFirstInput) {
-                firstSnap_ = snap_results_.empty() ? snap::SnapResult{}
-                                                   : snap_results_.front();
+
                 points_.push_back(cursor);
                 overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
                 step_ = Step::WaitingSecondInput;
             } else if (step_ == Step::WaitingSecondInput) {
-                secondSnap_ = snap_results_.empty() ? snap::SnapResult{}
-                                                    : snap_results_.front();
+
                 points_.push_back(cursor);
                 overlay_.circles_.push_back(OverlayModel::Circle(cursor.x, cursor.y, 0.0));
                 overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
@@ -242,8 +198,7 @@ void CircleTool::onMouseButton(const input::MouseButtonEvent& e) {
                 overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
                 step_ = Step::WaitingThirdInput;
             } else if (step_ == Step::WaitingThirdInput) {
-                thirdSnap_ = snap_results_.empty() ? snap::SnapResult{}
-                                                   : snap_results_.front();
+
 
                 const auto circle = buildCircleFromThreePoints(points_[0], points_[1], cursor);
 
@@ -253,22 +208,6 @@ void CircleTool::onMouseButton(const input::MouseButtonEvent& e) {
                 }
 
                 auto circleResult = pushCircleToModel(*circle);
-
-                bool needsSolve = false;
-                if (circleResult) {
-                    const auto circleId = circleResult.value();
-                    using SE = core::sketch::SubElement;
-                    if (applySnapConstraint(firstSnap_,  {circleId, SE::Whole})) needsSolve = true;
-                    if (applySnapConstraint(secondSnap_, {circleId, SE::Whole})) needsSolve = true;
-                    if (applySnapConstraint(thirdSnap_,  {circleId, SE::Whole})) needsSolve = true;
-                }
-                if (needsSolve) {
-                    auto solved = document_.sketch().solve();
-                    if (!solved ||
-                        solved.value().solveStatus != core::sketch::SolveStatus::Converged) {
-                        std::cout << "solve err in CircleTool\n";
-                    }
-                }
 
                 reset();
 

@@ -35,9 +35,13 @@ namespace snap
     struct SnapResult
     {
         core::sketch::Point2 point;
-        SnapKind type = SnapKind::None;
-        std::vector<core::sketch::GeometryRef> objects;
-        std::vector<core::sketch::Line2> guideLines;
+
+        struct Snap {
+            SnapKind kind = SnapKind::None;
+            std::vector<core::sketch::GeometryRef> objects;
+            std::vector<core::sketch::Line2> guides;
+        };
+        std::vector<Snap> snaps;
     };
 
 
@@ -56,11 +60,12 @@ namespace snap
 
     public:
         explicit SnapSystem(const core::sketch::Sketch& sketch, const render::Camera2D& camera);
-        std::vector<SnapResult> getSnapCandidates(const SnapRequest& request) const;
+        SnapResult getSnapCandidates(const SnapRequest& request) const;
 
     private:
-        std::vector<SnapResult> parserRequest(const SnapRequest& snapRequest) const;
-        std::vector<SnapResult> snapForDrawing(const SnapRequest& request) const;
+        SnapResult parserRequest(const SnapRequest& snapRequest) const;
+        SnapResult snapForDrawing(const SnapRequest& request) const;
+        std::optional<SnapCandidate> collectDirection(const SnapRequest&) const;
 
         std::optional<SnapCandidate> collectCoincident(const SnapRequest& request) const;
         std::optional<SnapCandidate> collectMidpoint(const SnapRequest& request) const;
