@@ -2,6 +2,8 @@
 #define OURPAINT_APPLICATION_IINTERACTIONTOOL_H_
 
 #include <algorithm>
+#include <cstdint>
+#include <chrono>
 
 #include "../render/snap/SnapFeedback.h"
 #include "Document.h"
@@ -43,41 +45,45 @@ protected:
     OverlayModel& overlay_;
     Cpu2dPicker& picker_;
     snap::SnapResult snap_results_;
+    snap::SnapRequest lastRequest_;
     std::vector<core::sketch::GeometryRef> activeObjects_;
     const app::ConstraintLayout& constraintLayout_;
+    core::sketch::GeometryRef hoveredRef_;
+    std::chrono::steady_clock::time_point hoverStart_{};
+    bool hoverCaptured_ = false;
+    input::MouseMoveEvent lastMouseEvent_{};
+    bool                  hasLastMouseEvent_ = false;
 
-    virtual void snapVisualClear()
+
+    void snapVisualClear()
     {
         snap_results_ = {};
         overlay_.clearSnap();
     }
 
-    virtual void snapVisual(const snap::SnapRequest& request)
+    void snapVisual(const snap::SnapRequest& request)
     {
         snapVisualClear();
 
+        lastRequest_ = request;
+
         const auto results = snap_.getSnapCandidates(request);
+
+        app::SnapFeedback feedback;
+        for (const auto& ref : activeObjects_)
+        {
+            feedback.sources.push_back(ref);
+        }
 
         if (results.snaps.empty())
         {
-            app::SnapFeedback feedback;
-            for (const auto& ref : activeObjects_)
-            {
-                feedback.sources.push_back(ref);
-            }
             overlay_.setSnapFeedback(std::move(feedback));
             return;
         }
 
         snap_results_ = results;
 
-        app::SnapFeedback feedback;
         feedback.position = results.point.position;
-
-        for (const auto& ref : activeObjects_)
-        {
-            feedback.sources.push_back(ref);
-        }
 
         for (const auto& snap_result : results.snaps)
         {
@@ -147,8 +153,8 @@ protected:
         overlay_.setSnapFeedback(std::move(feedback));
     }
 
-    virtual bool applySnapConstraint(const snap::SnapResult& results,
-                                     const core::sketch::EntityId& id)
+    bool applySnapConstraint(const snap::SnapResult& results,
+                             const core::sketch::EntityId& id)
     {
         using SK = snap::SnapKind;
         using CT = core::sketch::ConstraintType;
@@ -220,35 +226,63 @@ protected:
         return false;
     }
 
-    void updateActiveFromPicker(const input::MouseMoveEvent& e)
+
+    bool updateActiveFromPicker(const input::MouseMoveEvent& e)
     {
+        lastMouseEvent_ = e;
+        hasLastMouseEvent_ = true;
+
         const auto hit = picker_.pickAtScreenLogical(e.x, e.y, constraintLayout_);
-        if (!hit) { return; }
+
+        if (!hit)
+        {
+            hoveredRef_ = geometry::GeometryRef();
+            hoverCaptured_ = false;
+            return false;
+        }
 
         const auto* geom = std::get_if<GeometryPickResult>(&*hit);
-        if (!geom) { return; }
-
-        const auto ent = document_.sketch().entity(geom->ref.entity);
-        if (!ent || !std::holds_alternative<core::sketch::Line2>(ent.value().geometry))
+        if (!geom)
         {
-            return;
+            hoveredRef_ = geometry::GeometryRef();
+            hoverCaptured_ = false;
+            return false;
         }
 
-        const auto it = std::find_if(activeObjects_.begin(), activeObjects_.end(),
-                                     [&](const auto& r) { return r.entity == geom->ref.entity; });
+        if (!document_.sketch().entity(geom->ref.entity))
+        {
+            hoveredRef_ = geometry::GeometryRef();
+            hoverCaptured_ = false;
+            return false;
+        }
+
+        if (hoveredRef_.entity != geom->ref.entity)
+        {
+            hoveredRef_ = geom->ref;
+            hoverStart_ = std::chrono::steady_clock::now();
+            hoverCaptured_ = false;
+            return false;
+        }
+
+        hoveredRef_ = geom->ref;
+
+        if (hoverCaptured_) { return false; }
+        if (std::chrono::steady_clock::now() - hoverStart_ < std::chrono::milliseconds(500)) { return false; }
+
+        const auto it = std::ranges::find_if(activeObjects_,
+                                             [&](const auto& r) { return r.entity == geom->ref.entity; });
         if (it != activeObjects_.end())
         {
-            const auto ref = *it;
             activeObjects_.erase(it);
-            activeObjects_.push_back(ref);
-            return;
+            activeObjects_.push_back(geom->ref);
         }
-
-        if (activeObjects_.size() >= 2)
+        else
         {
-            activeObjects_.erase(activeObjects_.begin());
+            if (activeObjects_.size() >= 2) activeObjects_.erase(activeObjects_.begin());
+            activeObjects_.push_back(geom->ref);
         }
-        activeObjects_.push_back(geom->ref);
+        hoverCaptured_ = true;
+        return true;
     }
 
 public:
@@ -269,6 +303,30 @@ public:
 
     virtual ~IInteractionTool()
     {
+    }
+
+    void clearActiveSnap()
+    {
+        activeObjects_.clear();
+    }
+
+
+    bool refreshActiveObject()
+    {
+        if (!hasLastMouseEvent_)
+        {
+            return false;
+        }
+        return updateActiveFromPicker(lastMouseEvent_);
+    }
+
+    void refreshActiveVisual()
+    {
+        if (lastRequest_.action != snap::ActionType::None)
+        {
+            lastRequest_.activeObjects = activeObjects_;
+            snapVisual(lastRequest_);
+        }
     }
 
     virtual void onMouseMove(const input::MouseMoveEvent& e) = 0;

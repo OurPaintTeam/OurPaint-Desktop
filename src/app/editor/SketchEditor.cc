@@ -36,6 +36,7 @@ void SketchEditor::selectTool(ToolId id, std::optional<double> value) {
         return;
     }
     activeTool_->cancel();
+    activeTool_ -> clearActiveSnap();
 
     switch (id) {
         // First group

@@ -201,7 +201,6 @@ void LineTool::onKey(const input::KeyEvent& e)
 bool LineTool::cancel()
 {
     snapVisualClear();
-    activeObjects_.clear();
     overlay_.clearPreview();
 
     if (state_ == State::WaitingSecondPoint)

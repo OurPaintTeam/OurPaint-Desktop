@@ -120,6 +120,13 @@ QtViewport::QtViewport() : QOpenGLWindow(NoPartialUpdate) {
             update();
         }
     });
+
+    mouseStopTimer_ = new QTimer(this);
+    mouseStopTimer_->setSingleShot(true);
+    mouseStopTimer_->setInterval(500);
+    connect(mouseStopTimer_, &QTimer::timeout, this, [this] {
+        if (mouseStopped){ mouseStopped();}
+    });
 }
 
 QtViewport::~QtViewport() {
@@ -209,6 +216,7 @@ void QtViewport::mouseMoveEvent(QMouseEvent* event) {
     if (current_) {
         current_->onMouseMove({event->position().x(), event->position().y(), buttons(event->buttons()), modifiers(event->modifiers()), event->timestamp()});
     }
+    if (mouseStopTimer_){ mouseStopTimer_->start();}
     update();
 }
 
@@ -268,4 +276,11 @@ void QtViewport::focusInEvent(QFocusEvent* event) {
     if (activated) {
         activated();
     }
+}
+
+bool QtViewport::event(QEvent* event) {
+    if (event->type() == QEvent::Leave) {
+        if (mouseStopTimer_){ mouseStopTimer_->stop();}
+    }
+    return QOpenGLWindow::event(event);
 }
