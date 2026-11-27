@@ -6,7 +6,17 @@ add_library(ourpaint_editor STATIC
         render/constraints/DimensionLayout.cc
         ViewportController.cc
         SketchEditor.cc
+
         snap/SnapSystem.cc
+        snap/SnapCandidateSelector.cc
+        snap/algorithms/SnapCollectorUtils.cc
+        snap/algorithms/CoincidentCollector.cc
+        snap/algorithms/MidpointCollector.cc
+        snap/algorithms/IntersectionCollector.cc
+        snap/algorithms/AlignmentCollector.cc
+        snap/algorithms/DirectionCollector.cc
+        snap/algorithms/TangentCollector.cc
+
         tool/PointTool.cc
         tool/LineTool.cc
         tool/CircleTool.cc

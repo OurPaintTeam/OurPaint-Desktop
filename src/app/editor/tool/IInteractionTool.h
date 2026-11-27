@@ -4,6 +4,10 @@
 #include <algorithm>
 #include <cstdint>
 #include <chrono>
+#include <iostream>
+#include <optional>
+#include <utility>
+#include <vector>
 
 #include "../render/snap/SnapFeedback.h"
 #include "Document.h"
@@ -11,6 +15,43 @@
 #include "OverlayModel.h"
 #include "SnapSystem.h"
 #include "Cpu2dPicker.h"
+#include "GeometryTypes.h"
+
+namespace {
+    std::optional<app::SnapGlyph> glyphForKind(
+        snap::SnapKind kind,
+        const core::sketch::GeometryRef& primary)
+    {
+        using SK = snap::SnapKind;
+        switch (kind)
+        {
+        case SK::Coincident:
+            return primary.sub == core::sketch::SubElement::Whole
+                       ? app::SnapGlyph::Point
+                       : app::SnapGlyph::Endpoint;
+
+        case SK::Midpoint:
+            return app::SnapGlyph::Midpoint;
+
+        case SK::Intersection:
+            return app::SnapGlyph::Intersection;
+
+        case SK::Tangent:
+            return app::SnapGlyph::Point;
+
+        case SK::Alignment:
+        case SK::AlignmentCoincident:
+        case SK::Parallel:
+        case SK::Perpendicular:
+        case SK::Horizontal:
+        case SK::Vertical:
+            return app::SnapGlyph::Direction;
+
+        default:
+            return std::nullopt;
+        }
+    }
+} // namespace
 
 namespace core
 {
@@ -52,7 +93,7 @@ protected:
     std::chrono::steady_clock::time_point hoverStart_{};
     bool hoverCaptured_ = false;
     input::MouseMoveEvent lastMouseEvent_{};
-    bool                  hasLastMouseEvent_ = false;
+    bool hasLastMouseEvent_ = false;
 
 
     void snapVisualClear()
@@ -64,10 +105,9 @@ protected:
     void snapVisual(const snap::SnapRequest& request)
     {
         snapVisualClear();
-
         lastRequest_ = request;
 
-        const auto results = snap_.getSnapCandidates(request);
+        const auto result = snap_.getSnapCandidates(request);
 
         app::SnapFeedback feedback;
         for (const auto& ref : activeObjects_)
@@ -75,157 +115,133 @@ protected:
             feedback.sources.push_back(ref);
         }
 
-        if (results.snaps.empty())
+        if (!result || result->empty)
         {
             overlay_.setSnapFeedback(std::move(feedback));
             return;
         }
 
-        snap_results_ = results;
+        snap_results_ = *result;
+        feedback.position = snap_results_.point.position;
 
-        feedback.position = results.point.position;
-
-        for (const auto& snap_result : results.snaps)
+        for (const auto& g : snap_results_.guides)
         {
-            switch (snap_result.kind)
+            feedback.guides.push_back({g, app::SnapGuideExtent::Segment});
+        }
+
+        const auto isSet = [](const core::sketch::GeometryRef& r) {
+            return r.entity != core::sketch::EntityId{0};
+        };
+
+        for (const auto* snap : { &snap_results_.firstSnap, &snap_results_.secondSnap })
+        {
+            std::cout<<"1"<<std::endl;
+            if (snap->kind == snap::SnapKind::None)
             {
-            case snap::SnapKind::None:
-                {
-                }
-                break;
-            case snap::SnapKind::Collinear:
-                feedback.glyph = app::SnapGlyph::Direction;
-                for (const auto& g : snap_result.guides)
-                    feedback.guides.push_back({g, app::SnapGuideExtent::InfiniteLine});
-                for (const auto& ref : snap_result.objects)
-                    feedback.sources.push_back(ref);
-                break;
-
-            case snap::SnapKind::Coincident:
-                {
-                    feedback.glyph = app::SnapGlyph::Point;
-                    for (const auto& ref : snap_result.objects)
-                        feedback.sources.push_back(ref);
-                }
-                break;
-
-            case snap::SnapKind::Midpoint:
-                feedback.glyph = app::SnapGlyph::Midpoint;
-                for (const auto& ref : snap_result.objects)
-                    feedback.sources.push_back(ref);
-                break;
-
-            case snap::SnapKind::Intersection:
-            case snap::SnapKind::ExtendedIntersection:
-            case snap::SnapKind::VirtualIntersection:
-                feedback.glyph = app::SnapGlyph::Intersection;
-                for (const auto& g : snap_result.guides)
-                    feedback.guides.push_back({g, app::SnapGuideExtent::Segment});
-                for (const auto& ref : snap_result.objects)
-                    feedback.sources.push_back(ref);
-                break;
-
-            case snap::SnapKind::Parallel:
-            case snap::SnapKind::Perpendicular:
-                feedback.glyph = app::SnapGlyph::Direction;
-                for (const auto& g : snap_result.guides)
-                    feedback.guides.push_back({g, app::SnapGuideExtent::InfiniteLine});
-                for (const auto& ref : snap_result.objects)
-                    feedback.sources.push_back(ref);
-                break;
-
-            case snap::SnapKind::Horizontal:
-            case snap::SnapKind::Vertical:
-                break;
-
-            case snap::SnapKind::Tangent:
-                feedback.glyph = app::SnapGlyph::Point;
-                for (const auto& ref : snap_result.objects)
-                    feedback.sources.push_back(ref);
-                break;
-
-            default:
-                overlay_.clearSnap();
-                return;
+                std::cout<<"2"<<std::endl;
+                continue;
             }
+
+            const auto glyph = glyphForKind(snap->kind, snap->firstObject);
+            if (!glyph)
+            {
+                std::cout<<"3"<<std::endl;
+                continue;
+            }
+
+            if (feedback.glyph == app::SnapGlyph::None)
+            {
+                std::cout<<"4"<<std::endl;
+                feedback.glyph = *glyph;
+            }
+
+            if (isSet(snap->firstObject)){     std::cout<<"5"<<std::endl; feedback.sources.push_back(snap->firstObject);}
+            if (isSet(snap->secondObject)) {     std::cout<<"6"<<std::endl; feedback.sources.push_back(snap->secondObject);}
+        }
+
+        if (feedback.glyph == app::SnapGlyph::None)
+        {
+            overlay_.clearSnap();
+            return;
         }
 
         overlay_.setSnapFeedback(std::move(feedback));
     }
 
-    bool applySnapConstraint(const snap::SnapResult& results,
-                             const core::sketch::EntityId& id)
+    bool applySnapConstraint(const snap::SnapResult& result,
+                             const core::sketch::GeometryRef& newPoint)
     {
         using SK = snap::SnapKind;
         using CT = core::sketch::ConstraintType;
+        using core::sketch::GeometryRef;
+        using core::sketch::SubElement;
 
-        for (const auto& snap_result : results.snaps)
+        if (result.empty) return false;
+
+        const auto isSet = [](const GeometryRef& r)
         {
-            switch (snap_result.kind)
-            {
-            case SK::Coincident:
+            return r.entity != core::sketch::EntityId{0};
+        };
 
-            case SK::Midpoint:
-            case SK::ExtendedIntersection:
-            case SK::Intersection:
-            case SK::VirtualIntersection:
-                return true;
-            case SK::Horizontal:
-                {
-                    const core::sketch::GeometryRef startRef{id, core::sketch::SubElement::Start};
-                    const core::sketch::GeometryRef endRef{id, core::sketch::SubElement::End};
-                    const core::sketch::GeometryRef body{id, core::sketch::SubElement::Whole};
+        const auto& first = result.firstSnap;
+        const auto& second = result.secondSnap;
+        const auto kind = first.kind != SK::None ? first.kind : second.kind;
+        const auto& s = first.kind != SK::None ? first : second;
 
-                    core::sketch::ConstraintDefinition def;
-                    def.type = CT::Horizontal;
-                    def.refs = {body};
+        const auto& targetA = s.firstObject;
+        const auto& targetB = s.secondObject;
 
-                    if (const auto status = document_.sketch().validateConstraint(def); !status)
-                    {
-                        return false;
-                    }
+        const GeometryRef body{newPoint.entity, SubElement::Whole};
 
-                    const auto res = document_.sketch().addConstraint(def);
-                    if (!res)
-                    {
-                        return false;
-                    }
-                    return res.value().constraint.has_value();
-                }
-            case SK::Vertical:
-                {
-                    const core::sketch::GeometryRef startRef{id, core::sketch::SubElement::Start};
-                    const core::sketch::GeometryRef endRef{id, core::sketch::SubElement::End};
-                    const core::sketch::GeometryRef body{id, core::sketch::SubElement::Whole};
+        bool applied = false;
+        const auto add = [&](CT type, std::vector<GeometryRef> refs)
+        {
+            core::sketch::ConstraintDefinition def;
+            def.type = type;
+            def.refs = std::move(refs);
+            if (!document_.sketch().validateConstraint(def)) return;
+            const auto res = document_.sketch().addConstraint(def);
+            if (!res || !res.value().constraint) return;
+            applied = true;
+        };
 
-                    core::sketch::ConstraintDefinition def;
-                    def.type = CT::Vertical;
-                    def.refs = {body};
+        switch (kind)
+        {
+        case SK::Coincident:
+        case SK::AlignmentCoincident:
+            if (isSet(targetA)) add(CT::Coincident, {newPoint, targetA});
+            break;
 
-                    if (const auto status = document_.sketch().validateConstraint(def); !status)
-                    {
-                        return false;
-                    }
+        case SK::Midpoint:
+            if (isSet(targetA)) add(CT::Midpoint, {newPoint, targetA});
+            break;
 
-                    const auto res = document_.sketch().addConstraint(def);
-                    if (!res)
-                    {
-                        return false;
-                    }
-                    return res.value().constraint.has_value();
-                }
-            case SK::Tangent:
-            case SK::Parallel:
-            case SK::Perpendicular:
-            case SK::None:
-            default:
-                return false;
-            }
+        case SK::Intersection:
+            if (isSet(targetA)) add(CT::Coincident, {newPoint, targetA});
+            if (isSet(targetB)) add(CT::Coincident, {newPoint, targetB});
+            break;
+
+        case SK::Horizontal: add(CT::Horizontal, {body});
+            break;
+        case SK::Vertical: add(CT::Vertical, {body});
+            break;
+
+        case SK::Parallel:
+            if (isSet(targetA)) add(CT::Parallel, {body, targetA});
+            break;
+        case SK::Perpendicular:
+            if (isSet(targetA)) add(CT::Perpendicular, {body, targetA});
+            break;
+        case SK::Tangent:
+            if (isSet(targetA)) add(CT::Tangent, {body, targetA});
+            break;
+
+        default:
+            break;
         }
 
-        return false;
+        return applied;
     }
-
 
     bool updateActiveFromPicker(const input::MouseMoveEvent& e)
     {
@@ -269,17 +285,21 @@ protected:
         if (hoverCaptured_) { return false; }
         if (std::chrono::steady_clock::now() - hoverStart_ < std::chrono::milliseconds(500)) { return false; }
 
+        // A picked sub-element activates the whole entity: line/arc body for
+        // an endpoint, circle/arc body for a centre. Snaps work on entities,
+        // so keep the active reference at Whole level.
+        const core::sketch::GeometryRef wholeRef{geom->ref.entity, core::sketch::SubElement::Whole};
         const auto it = std::ranges::find_if(activeObjects_,
-                                             [&](const auto& r) { return r.entity == geom->ref.entity; });
+                                             [&](const auto& r) { return r.entity == wholeRef.entity; });
         if (it != activeObjects_.end())
         {
             activeObjects_.erase(it);
-            activeObjects_.push_back(geom->ref);
+            activeObjects_.push_back(wholeRef);
         }
         else
         {
             if (activeObjects_.size() >= 2) activeObjects_.erase(activeObjects_.begin());
-            activeObjects_.push_back(geom->ref);
+            activeObjects_.push_back(wholeRef);
         }
         hoverCaptured_ = true;
         return true;

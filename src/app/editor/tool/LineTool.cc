@@ -10,7 +10,9 @@
 LineTool::LineTool(core::Document& document, render::Camera2D& camera, snap::SnapSystem& snap,
                    OverlayModel& overlay, Cpu2dPicker& picker,
                    const app::ConstraintLayout& constraintLayout)
-    : IInteractionTool(document, camera, snap, overlay, picker, constraintLayout) {}
+    : IInteractionTool(document, camera, snap, overlay, picker, constraintLayout)
+{
+}
 
 void LineTool::beginSegmentPreview(glm::dvec2 start)
 {
@@ -42,7 +44,7 @@ glm::dvec2 LineTool::updateCursor(glm::dvec2 cursor, input::Modifiers modifiers)
     snapVisual(request);
 
     cursorPoint_ = cursor;
-    if (!snap_results_.snaps.empty())
+    if (!snap_results_.empty)
     {
         cursorPoint_.x = snap_results_.point.position.x;
         cursorPoint_.y = snap_results_.point.position.y;
@@ -97,21 +99,17 @@ void LineTool::onMouseMove(const input::MouseMoveEvent& e)
 void LineTool::onMouseButton(const input::MouseButtonEvent& e)
 {
     if (e.button != input::MouseButton::Left || e.action != input::MouseButtonAction::Press)
-    {
         return;
-    }
 
     glm::dvec2 point = updateCursor(camera_.screenLogicalToWorld({e.x, e.y}), e.modifiers);
 
     const auto currentSnap = snap_results_;
 
-    if (!currentSnap.snaps.empty())
+    if (!currentSnap.empty)
     {
         point = {currentSnap.point.position.x, currentSnap.point.position.y};
         if (state_ == State::WaitingFirstPoint)
-        {
-            firstSnap_ = currentSnap;
-        }
+            {firstSnap_ = currentSnap;}
     }
 
     if (state_ == State::WaitingFirstPoint)
@@ -121,9 +119,7 @@ void LineTool::onMouseButton(const input::MouseButtonEvent& e)
     }
 
     if (subTool_ == ToolId::Polyline && point == firstPoint_)
-    {
-        return;
-    }
+      {  return;}
 
     auto& sketch = document_.sketch();
     const auto addResult = sketch.addLine({firstPoint_.x, firstPoint_.y}, {point.x, point.y});
@@ -137,10 +133,9 @@ void LineTool::onMouseButton(const input::MouseButtonEvent& e)
     const core::sketch::GeometryRef startRef{lineId, core::sketch::SubElement::Start};
     const core::sketch::GeometryRef endRef{lineId, core::sketch::SubElement::End};
 
-    if (!firstSnap_.snaps.empty()) { applySnapConstraint(firstSnap_, lineId); }
-    if (!currentSnap.snaps.empty()) { applySnapConstraint(currentSnap, lineId); }
-    else if (input::has_flag(e.modifiers, input::Modifiers::Shift) &&
-        currentSnap.snaps.empty())
+    if (!firstSnap_.empty){ applySnapConstraint(firstSnap_, startRef);}
+    if (!currentSnap.empty){ applySnapConstraint(currentSnap, endRef);}
+    else if (input::has_flag(e.modifiers, input::Modifiers::Shift))
     {
         if (point.y == firstPoint_.y && point.x != firstPoint_.x)
         {

@@ -33,8 +33,8 @@ void PointTool::onMouseButton(const input::MouseButtonEvent& e) {
 
     bool anyAdded = false;
 
-    if (!snap_results_.snaps.empty()) {
-        if (applySnapConstraint(snap_results_, newPointId)) {
+    if (!snap_results_.empty) {
+        if (const core::sketch::GeometryRef ref{newPointId, core::sketch::SubElement::Start}; applySnapConstraint(snap_results_, ref)) {
             anyAdded = true;
         }
     }
