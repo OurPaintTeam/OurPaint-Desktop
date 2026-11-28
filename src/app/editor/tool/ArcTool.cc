@@ -29,7 +29,9 @@ void ArcTool::reset() {
 }
 
 void ArcTool::onMouseMove(const input::MouseMoveEvent& e) {
-    const glm::dvec2 cursor = screenToWorld(e.x, e.y);
+    glm::dvec2 cursor = screenToWorld(e.x, e.y);
+
+    updateActiveFromPicker(e);
 
     snap::SnapRequest request{
         core::sketch::Vec2{cursor.x, cursor.y},
@@ -37,17 +39,43 @@ void ArcTool::onMouseMove(const input::MouseMoveEvent& e) {
         snap::PrimitiveType::Arc,
     };
 
+    switch (mode_)
+    {
+    case Mode::ThreePoints:
+        if (step_ == Step::WaitingFirstInput)
+        {
+            request.drawState = snap::DrawState::Start;
+        }
+        else if (step_ == Step::WaitingSecondInput)
+        {
+            request.drawState = snap::DrawState::Body;
+            request.anchors.push_back(
+                core::sketch::Point2{core::sketch::Vec2{points_[0].x, points_[0].y}});
+        }
+        else if (step_ == Step::WaitingThirdInput)
+        {
+            request.drawState = snap::DrawState::End;
+            request.anchors.push_back(
+                core::sketch::Point2{core::sketch::Vec2{points_[0].x, points_[0].y}});
+            request.anchors.push_back(
+                core::sketch::Point2{core::sketch::Vec2{points_[1].x, points_[1].y}});
+        }
+        break;
+    }
+
+    snapVisual(request);
+
+    if (!snap_results_.empty)
+    {
+        cursor.x = snap_results_.point.position.x;
+        cursor.y = snap_results_.point.position.y;
+    }
+
     switch (mode_) {
         case Mode::ThreePoints:
             if (step_ == Step::WaitingFirstInput) {
-                request.drawState  = snap::DrawState::Start;
             }else  if (step_ == Step::WaitingSecondInput) {
-                request.drawState  = snap::DrawState::Body;
-                request.anchors.push_back(core::sketch::Point2{core::sketch::Vec2{points_[0].x, points_[0].y}});
             }else if (step_ == Step::WaitingThirdInput) {
-            request.drawState  = snap::DrawState::End;
-                request.anchors.push_back(core::sketch::Point2{core::sketch::Vec2{points_[0].x, points_[0].y}});
-                request.anchors.push_back(core::sketch::Point2{core::sketch::Vec2{points_[1].x, points_[1].y}});
 
                 Arc ca = buildArcFromThreePoints(points_[0], points_[1], cursor);
                 if (ca.valid) {
@@ -67,11 +95,9 @@ void ArcTool::onMouseMove(const input::MouseMoveEvent& e) {
                 }
 
             } else if (step_ == Step::WaitingSecondInput) {
-                request.anchors.push_back(core::sketch::Point2{core::sketch::Vec2{points_[0].x, points_[0].y}});
             }
             break;
     }
-    snapVisual(request);
 }
 
 void ArcTool::onMouseButton(const input::MouseButtonEvent& e) {
@@ -80,6 +106,50 @@ void ArcTool::onMouseButton(const input::MouseButtonEvent& e) {
     }
 
     glm::dvec2 cursor = screenToWorld(e.x, e.y);
+
+    const auto currentSnap = snap_results_;
+
+    if (!currentSnap.empty)
+    {
+        cursor = {currentSnap.point.position.x, currentSnap.point.position.y};
+        if (step_ == Step::WaitingFirstInput)
+        {
+            firstSnap_ = currentSnap;
+        }
+        else if (step_ == Step::WaitingSecondInput)
+        {
+            secondSnap_ = currentSnap;
+        }
+        else
+        {
+            thirdSnap_ = currentSnap;
+        }
+    }
+
+
+    const auto applyArcSnaps = [&](core::sketch::EntityId arcId,
+                                   const snap::SnapResult& startSnap,
+                                   const snap::SnapResult& endSnap,
+                                   const snap::SnapResult& bodySnap)
+    {
+        if (!startSnap.empty)
+        {
+            applySnapConstraint(startSnap,
+                core::sketch::GeometryRef{arcId, core::sketch::SubElement::Start});
+        }
+
+        if (!endSnap.empty)
+        {
+            applySnapConstraint(endSnap,
+                core::sketch::GeometryRef{arcId, core::sketch::SubElement::End});
+        }
+
+        if (!bodySnap.empty)
+        {
+            applySnapConstraint(bodySnap,
+                core::sketch::GeometryRef{arcId, core::sketch::SubElement::Whole});
+        }
+    };
 
     switch (mode_) {
         case Mode::ThreePoints:
@@ -114,6 +184,16 @@ void ArcTool::onMouseButton(const input::MouseButtonEvent& e) {
                                        a.cy + a.r * std::sin(a.endAngle)};
 
                 auto arcResult = document_.sketch().addArc(center, start, end);
+
+                const auto arcId = arcResult.value();
+
+                const bool swapEnds = start.x > end.x;
+
+                const auto& startSnap = swapEnds ? thirdSnap_ : firstSnap_;
+                const auto& endSnap   = swapEnds ? firstSnap_ : thirdSnap_;
+                const auto& bodySnap  = secondSnap_;
+
+                applyArcSnaps(arcId, startSnap, endSnap, bodySnap);
 
                 reset();
 

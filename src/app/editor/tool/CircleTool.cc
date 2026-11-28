@@ -6,12 +6,17 @@
 
 #include "Document.h"
 
-CircleTool::CircleTool(core::Document& document, render::Camera2D& camera, snap::SnapSystem& snap, Cpu2dPicker& picker, OverlayModel& overlay,
-                     const app::ConstraintLayout& constraintLayout)
-    : IInteractionTool(document, camera, snap, overlay, picker, constraintLayout) {}
+CircleTool::CircleTool(core::Document& document, render::Camera2D& camera, snap::SnapSystem& snap, Cpu2dPicker& picker,
+                       OverlayModel& overlay,
+                       const app::ConstraintLayout& constraintLayout)
+    : IInteractionTool(document, camera, snap, overlay, picker, constraintLayout)
+{
+}
 
-void CircleTool::setMode(Mode mode) {
-    if (mode_ == mode) {
+void CircleTool::setMode(Mode mode)
+{
+    if (mode_ == mode)
+    {
         return;
     }
 
@@ -19,8 +24,11 @@ void CircleTool::setMode(Mode mode) {
     reset();
 }
 
-void CircleTool::onMouseMove(const input::MouseMoveEvent& e) {
-    const glm::dvec2 cursor = screenToWorld(e.x, e.y);
+void CircleTool::onMouseMove(const input::MouseMoveEvent& e)
+{
+    glm::dvec2 cursor = screenToWorld(e.x, e.y);
+
+    updateActiveFromPicker(e);
 
     snap::SnapRequest request{
         core::sketch::Vec2{cursor.x, cursor.y},
@@ -28,97 +36,137 @@ void CircleTool::onMouseMove(const input::MouseMoveEvent& e) {
         snap::PrimitiveType::Circle,
     };
 
-    switch (mode_) {
-        case Mode::CenterRadius:
-        case Mode::CenterDiameter:
-            request.drawState = snap::DrawState::Center;
-            if (step_ == Step::WaitingSecondInput) {
-                request.drawState = snap::DrawState::Body;
-
-                request.anchors.push_back(sketch::Point2{sketch::Vec2{points_[0].x, points_[0].y}});
-
-                double r = glm::distance(cursor, points_[0]);
-                if (!overlay_.circles_.empty()) {
-                    overlay_.circles_[0].r = r;
-                }
-                if (overlay_.points_.size() > 1) {
-                    overlay_.points_[1] = {static_cast<float>(cursor.x), static_cast<float>(cursor.y)};
-                }
-            }
-            break;
-        case Mode::DiameterTwoPoints:
+    switch (mode_)
+    {
+    case Mode::CenterRadius:
+    case Mode::CenterDiameter:
+        request.drawState = snap::DrawState::Center;
+        if (step_ == Step::WaitingSecondInput)
+        {
             request.drawState = snap::DrawState::Body;
+            request.anchors.push_back(
+                sketch::Point2{sketch::Vec2{points_[0].x, points_[0].y}});
+        }
+        break;
 
-            if (step_ == Step::WaitingSecondInput) {
+    case Mode::DiameterTwoPoints:
+        request.drawState = snap::DrawState::Body;
+        if (step_ == Step::WaitingSecondInput)
+            request.anchors.push_back(
+                sketch::Point2{sketch::Vec2{points_[0].x, points_[0].y}});
+        break;
 
-                request.anchors.push_back(
-                    core::sketch::Point2{core::sketch::Vec2{points_[0].x, points_[0].y}});
+    case Mode::ThreePoints:
+        request.drawState = snap::DrawState::Body;
+        if (step_ == Step::WaitingSecondInput)
+        {
+            request.anchors.push_back(
+                sketch::Point2{sketch::Vec2{points_[0].x, points_[0].y}});
+        }
+        else if (step_ == Step::WaitingThirdInput)
+        {
+            request.anchors.push_back(
+                sketch::Point2{sketch::Vec2{points_[0].x, points_[0].y}});
+            request.anchors.push_back(
+                sketch::Point2{sketch::Vec2{points_[1].x, points_[1].y}});
+        }
+        break;
 
-                glm::dvec2 a = points_[0];
-                glm::dvec2 b = cursor;
-                glm::dvec2 center = (a + b) * 0.5;
-                double r = glm::distance(a, b) * 0.5;
-                if (!overlay_.circles_.empty()) {
-                    overlay_.circles_[0].cx = center.x;
-                    overlay_.circles_[0].cy = center.y;
-                    overlay_.circles_[0].r = r;
-                }
-                if (overlay_.points_.size() > 2) {
-                    // center point
-                    overlay_.points_[1].x = center.x;
-                    overlay_.points_[1].y = center.y;
-                    // second point
-                    overlay_.points_[2].x = cursor.x;
-                    overlay_.points_[2].y = cursor.y;
-                }
-            }
-            break;
-        case Mode::ThreePoints:
-                request.drawState = snap::DrawState::Body;
-            if (step_ == Step::WaitingSecondInput) {
-                request.anchors.push_back(
-                   core::sketch::Point2{core::sketch::Vec2{points_[0].x, points_[0].y}});
-            }
-            else if (step_ == Step::WaitingThirdInput) {
-
-                request.anchors.push_back(
-                    core::sketch::Point2{core::sketch::Vec2{points_[0].x, points_[0].y}});
-                request.anchors.push_back(
-                    core::sketch::Point2{core::sketch::Vec2{points_[1].x, points_[1].y}});
-
-                const auto circle = buildCircleFromThreePoints(points_[0], points_[1], cursor);
-                const Circle c = circle.value_or(Circle{0.0, 0.0, 0.0});
-
-                if (!overlay_.circles_.empty()) {
-                    overlay_.circles_[0].r = c.r;
-                    overlay_.circles_[0].cx = c.cx;
-                    overlay_.circles_[0].cy = c.cy;
-                }
-                if (overlay_.points_.size() > 3) {
-                    overlay_.points_[2].x = cursor.x;
-                    overlay_.points_[2].y = cursor.y;
-                    overlay_.points_[3].x = c.cx;
-                    overlay_.points_[3].y = c.cy;
-                }
-            }
-            break;
-
-        case Mode::TangentTwoObjectsRadius:
-            // handleTangentTwoLinesMove(cursor);
-            break;
-
-        case Mode::TangentThreeObjects:
-            // handleTangentThreeLinesMove(cursor);
-            break;
+    case Mode::TangentTwoObjectsRadius:
+    case Mode::TangentThreeObjects:
+        break;
     }
 
     snapVisual(request);
+
+    if (!snap_results_.empty)
+    {
+        cursor.x = snap_results_.point.position.x;
+        cursor.y = snap_results_.point.position.y;
+    }
+
+    switch (mode_)
+    {
+    case Mode::CenterRadius:
+    case Mode::CenterDiameter:
+        if (step_ == Step::WaitingSecondInput)
+        {
+            double r = glm::distance(cursor, points_[0]);
+            if (!overlay_.circles_.empty())
+            {
+                overlay_.circles_[0].r = r;
+            }
+            if (overlay_.points_.size() > 1)
+            {
+                overlay_.points_[1] = {static_cast<float>(cursor.x), static_cast<float>(cursor.y)};
+            }
+        }
+        break;
+    case Mode::DiameterTwoPoints:
+        if (step_ == Step::WaitingSecondInput)
+        {
+            glm::dvec2 a = points_[0];
+            glm::dvec2 b = cursor;
+            glm::dvec2 center = (a + b) * 0.5;
+            double r = glm::distance(a, b) * 0.5;
+            if (!overlay_.circles_.empty())
+            {
+                overlay_.circles_[0].cx = center.x;
+                overlay_.circles_[0].cy = center.y;
+                overlay_.circles_[0].r = r;
+            }
+            if (overlay_.points_.size() > 2)
+            {
+                // center point
+                overlay_.points_[1].x = center.x;
+                overlay_.points_[1].y = center.y;
+                // second point
+                overlay_.points_[2].x = cursor.x;
+                overlay_.points_[2].y = cursor.y;
+            }
+        }
+        break;
+    case Mode::ThreePoints:
+        if (step_ == Step::WaitingSecondInput)
+        {
+        }
+        else if (step_ == Step::WaitingThirdInput)
+        {
+            const auto circle = buildCircleFromThreePoints(points_[0], points_[1], cursor);
+            const Circle c = circle.value_or(Circle{0.0, 0.0, 0.0});
+
+            if (!overlay_.circles_.empty())
+            {
+                overlay_.circles_[0].r = c.r;
+                overlay_.circles_[0].cx = c.cx;
+                overlay_.circles_[0].cy = c.cy;
+            }
+            if (overlay_.points_.size() > 3)
+            {
+                overlay_.points_[2].x = cursor.x;
+                overlay_.points_[2].y = cursor.y;
+                overlay_.points_[3].x = c.cx;
+                overlay_.points_[3].y = c.cy;
+            }
+        }
+        break;
+
+    case Mode::TangentTwoObjectsRadius:
+        // handleTangentTwoLinesMove(cursor);
+        break;
+
+    case Mode::TangentThreeObjects:
+        // handleTangentThreeLinesMove(cursor);
+        break;
+    }
 }
 
-bool intersectLines(glm::dvec2 p1, glm::dvec2 d1, glm::dvec2 p2, glm::dvec2 d2, glm::dvec2& out) {
+bool intersectLines(glm::dvec2 p1, glm::dvec2 d1, glm::dvec2 p2, glm::dvec2 d2, glm::dvec2& out)
+{
     double det = d1.x * d2.y - d1.y * d2.x;
 
-    if (std::abs(det) < 1e-12) {
+    if (std::abs(det) < 1e-12)
+    {
         return false;
     }
 
@@ -130,177 +178,239 @@ bool intersectLines(glm::dvec2 p1, glm::dvec2 d1, glm::dvec2 p2, glm::dvec2 d2, 
     return true;
 }
 
-void CircleTool::onMouseButton(const input::MouseButtonEvent& e) {
-    if (!(e.button == input::MouseButton::Left && e.action == input::MouseButtonAction::Press)) {
+void CircleTool::onMouseButton(const input::MouseButtonEvent& e)
+{
+    if (!(e.button == input::MouseButton::Left && e.action == input::MouseButtonAction::Press))
+    {
         return;
     }
 
     glm::dvec2 cursor = screenToWorld(e.x, e.y);
 
-    switch (mode_) {
-        case Mode::CenterRadius:
-        case Mode::CenterDiameter:
-            if (step_ == Step::WaitingFirstInput) {
-                points_.push_back(cursor);
-                overlay_.circles_.push_back(OverlayModel::Circle(cursor.x, cursor.y, 0.0));
-                overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
-                overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
-                step_ = Step::WaitingSecondInput;
-            } else if (step_ == Step::WaitingSecondInput) {
+    const auto currentSnap = snap_results_;
 
-                double cx = points_[0].x;
-                double cy = points_[0].y;
-                double r = glm::distance(cursor, points_[0]);
+    if (!currentSnap.empty)
+    {
+        cursor = {currentSnap.point.position.x, currentSnap.point.position.y};
+        if (step_ == Step::WaitingFirstInput)
+        {
+            firstSnap_ = currentSnap;
+        }
+        else if (step_ == Step::WaitingSecondInput)
+        {
+            secondSnap_ = currentSnap;
+        }
+        else
+        {
+            thirdSnap_ = currentSnap;
+        }
+    }
 
-                auto circleResult = pushCircleToModel({cx, cy, r});
+    auto applyCircleSnaps = [&](core::sketch::EntityId circleId,
+                                bool centerFirstSnap)
+    {
+        const core::sketch::GeometryRef centerRef{circleId, core::sketch::SubElement::Center};
+        const core::sketch::GeometryRef bodyRef{circleId, core::sketch::SubElement::Whole};
 
+        if (!firstSnap_.empty)
+        {
+            applySnapConstraint(firstSnap_,
+                                centerFirstSnap ? centerRef : bodyRef);
+        }
 
+        if (!secondSnap_.empty)
+        {
+            applySnapConstraint(secondSnap_, bodyRef);
+        }
+        if (!thirdSnap_.empty)
+        {
+            applySnapConstraint(thirdSnap_, bodyRef);
+        }
+    };
+
+    switch (mode_)
+    {
+    case Mode::CenterRadius:
+    case Mode::CenterDiameter:
+        if (step_ == Step::WaitingFirstInput)
+        {
+            points_.push_back(cursor);
+            overlay_.circles_.push_back(OverlayModel::Circle(cursor.x, cursor.y, 0.0));
+            overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
+            overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
+            step_ = Step::WaitingSecondInput;
+        }
+        else if (step_ == Step::WaitingSecondInput)
+        {
+            double cx = points_[0].x;
+            double cy = points_[0].y;
+            double r = glm::distance(cursor, points_[0]);
+
+            auto circleResult = pushCircleToModel({cx, cy, r});
+            applyCircleSnaps(circleResult.value(), /*centerFromFirstSnap=*/true);
+
+            reset();
+
+            document_.sketch().pushState(); // FOR UNDO/REDO
+        }
+        break;
+
+    case Mode::DiameterTwoPoints:
+        if (step_ == Step::WaitingFirstInput)
+        {
+            points_.push_back(cursor);
+            overlay_.circles_.push_back(OverlayModel::Circle(cursor.x, cursor.y, 0.0));
+            overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
+            overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
+            overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
+            step_ = Step::WaitingSecondInput;
+        }
+        else if (step_ == Step::WaitingSecondInput)
+        {
+            glm::dvec2 a = points_[0];
+            glm::dvec2 b = cursor;
+            glm::dvec2 center = (a + b) * 0.5;
+            double r = glm::distance(a, b) * 0.5;
+
+            auto circleResult = pushCircleToModel({center.x, center.y, r});
+            applyCircleSnaps(circleResult.value(), /*centerFromFirstSnap=*/false);
+
+            reset();
+
+            document_.sketch().pushState(); // FOR UNDO/REDO
+        }
+        break;
+
+    case Mode::ThreePoints:
+        if (step_ == Step::WaitingFirstInput)
+        {
+            points_.push_back(cursor);
+            overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
+            step_ = Step::WaitingSecondInput;
+        }
+        else if (step_ == Step::WaitingSecondInput)
+        {
+            points_.push_back(cursor);
+            overlay_.circles_.push_back(OverlayModel::Circle(cursor.x, cursor.y, 0.0));
+            overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
+            overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
+            overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
+            step_ = Step::WaitingThirdInput;
+        }
+        else if (step_ == Step::WaitingThirdInput)
+        {
+            const auto circle = buildCircleFromThreePoints(points_[0], points_[1], cursor);
+
+            if (!circle)
+            {
                 reset();
-
-                document_.sketch().pushState(); // FOR UNDO/REDO
+                break;
             }
-            break;
 
-        case Mode::DiameterTwoPoints:
-            if (step_ == Step::WaitingFirstInput) {
+            auto circleResult = pushCircleToModel(*circle);
+            applyCircleSnaps(circleResult.value(), /*centerFromFirstSnap=*/false);
 
-                points_.push_back(cursor);
-                overlay_.circles_.push_back(OverlayModel::Circle(cursor.x, cursor.y, 0.0));
-                overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
-                overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
-                overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
-                step_ = Step::WaitingSecondInput;
-            } else if (step_ == Step::WaitingSecondInput) {
-                glm::dvec2 a = points_[0];
-                glm::dvec2 b = cursor;
-                glm::dvec2 center = (a + b) * 0.5;
-                double r = glm::distance(a, b) * 0.5;
+            reset();
 
-                auto circleResult = pushCircleToModel({center.x, center.y, r});
+            document_.sketch().pushState(); // FOR UNDO/REDO
+        }
+        break;
 
-                reset();
-
-                document_.sketch().pushState(); // FOR UNDO/REDO
+    case Mode::TangentTwoObjectsRadius:
+        if (step_ == Step::WaitingFirstInput)
+        {
+            auto obj = picker_.pickGeometryAtScreenLogical(e.x, e.y);
+            if (!obj.has_value())
+            {
+                return;
             }
-            break;
-
-        case Mode::ThreePoints:
-            if (step_ == Step::WaitingFirstInput) {
-
-                points_.push_back(cursor);
-                overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
-                step_ = Step::WaitingSecondInput;
-            } else if (step_ == Step::WaitingSecondInput) {
-
-                points_.push_back(cursor);
-                overlay_.circles_.push_back(OverlayModel::Circle(cursor.x, cursor.y, 0.0));
-                overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
-                overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
-                overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
-                step_ = Step::WaitingThirdInput;
-            } else if (step_ == Step::WaitingThirdInput) {
-
-
-                const auto circle = buildCircleFromThreePoints(points_[0], points_[1], cursor);
-
-                if (!circle) {
-                    reset();
-                    break;
-                }
-
-                auto circleResult = pushCircleToModel(*circle);
-
-                reset();
-
-                document_.sketch().pushState(); // FOR UNDO/REDO
+            objects_.push_back(obj.value().ref.entity);
+            points_.push_back(cursor);
+            step_ = Step::WaitingSecondInput;
+        }
+        else if (step_ == Step::WaitingSecondInput)
+        {
+            auto obj = picker_.pickGeometryAtScreenLogical(e.x, e.y);
+            if (!obj.has_value())
+            {
+                return;
             }
-            break;
-
-        case Mode::TangentTwoObjectsRadius:
-            if (step_ == Step::WaitingFirstInput) {
-                auto obj = picker_.pickGeometryAtScreenLogical(e.x, e.y);
-                if (!obj.has_value()) {
-                    return;
-                }
-                objects_.push_back(obj.value().ref.entity);
-                points_.push_back(cursor);
-                step_ = Step::WaitingSecondInput;
-            } else if (step_ == Step::WaitingSecondInput) {
-                auto obj = picker_.pickGeometryAtScreenLogical(e.x, e.y);
-                if (!obj.has_value()) {
-                    return;
-                }
-                if (!obj.has_value()) {
-                    return;
-                }
-                // Scene& scene = document_.scene();
-                // ObjectData od1 = scene.getObjectData(objects_[0]);
-                // ObjectData od2 = scene.getObjectData(obj.value().id);
-                //
-                // if (od1.et == ObjType::ET_POINT && od2.et == ObjType::ET_POINT) {
-                //
-                // }
-                // else if (od1.et == ObjType::ET_LINE && od2.et == ObjType::ET_LINE) {
-                //
-                // }
-                // else if (od1.et == ObjType::ET_CIRCLE && od2.et == ObjType::ET_CIRCLE) {
-                //
-                // }
-                // else if ((od1.et == ObjType::ET_POINT && od2.et == ObjType::ET_LINE) ||
-                //          (od1.et == ObjType::ET_LINE && od2.et == ObjType::ET_POINT)) {
-                //
-                // }
-                // else if ((od1.et == ObjType::ET_POINT && od2.et == ObjType::ET_CIRCLE) ||
-                //          (od1.et == ObjType::ET_CIRCLE && od2.et == ObjType::ET_POINT)) {
-                //
-                // }
-                // else if ((od1.et == ObjType::ET_LINE && od2.et == ObjType::ET_CIRCLE) ||
-                //          (od1.et == ObjType::ET_CIRCLE && od2.et == ObjType::ET_LINE)) {
-                //
-                // }
-                reset();
-
-                // const glm::dvec2& click1 = points_[0];
-                // const glm::dvec2& click2 = cursor;
-                //
-                // // Line 1: A1 -> B1
-                // glm::dvec2 A1 = {l1.params[0], l1.params[1]};
-                // glm::dvec2 B1 = {l1.params[2], l1.params[3]};
-                //
-                // // Line 2: A2 -> B2
-                // glm::dvec2 A2 = {l2.params[0], l2.params[1]};
-                // glm::dvec2 B2 = {l2.params[2], l2.params[3]};
-                //
-                // glm::dvec2 d1 = glm::normalize(B1 - A1);
-                // glm::dvec2 d2 = glm::normalize(B2 - A2);
-                //
-                // glm::dvec2 n1 = { -d1.y, d1.x };
-                // glm::dvec2 n2 = { -d2.y, d2.x };
-                //
-                // glm::dvec2 O;
-                // intersectLines(A1, d1, A2, d2, O);
-                //
-                // glm::dvec2 ray1 = glm::normalize(click1 - O);
-                // glm::dvec2 ray2 = glm::normalize(click2 - O);
-                //
-                // int sign1 = glm::dot(n1, ray2) > 0.0 ? +1 : -1;
-                // int sign2 = glm::dot(n2, ray1) > 0.0 ? +1 : -1;
-                //
-                // std::cout << sign1 << ' ' << sign2 << '\n';
+            if (!obj.has_value())
+            {
+                return;
             }
-            break;
+            // Scene& scene = document_.scene();
+            // ObjectData od1 = scene.getObjectData(objects_[0]);
+            // ObjectData od2 = scene.getObjectData(obj.value().id);
+            //
+            // if (od1.et == ObjType::ET_POINT && od2.et == ObjType::ET_POINT) {
+            //
+            // }
+            // else if (od1.et == ObjType::ET_LINE && od2.et == ObjType::ET_LINE) {
+            //
+            // }
+            // else if (od1.et == ObjType::ET_CIRCLE && od2.et == ObjType::ET_CIRCLE) {
+            //
+            // }
+            // else if ((od1.et == ObjType::ET_POINT && od2.et == ObjType::ET_LINE) ||
+            //          (od1.et == ObjType::ET_LINE && od2.et == ObjType::ET_POINT)) {
+            //
+            // }
+            // else if ((od1.et == ObjType::ET_POINT && od2.et == ObjType::ET_CIRCLE) ||
+            //          (od1.et == ObjType::ET_CIRCLE && od2.et == ObjType::ET_POINT)) {
+            //
+            // }
+            // else if ((od1.et == ObjType::ET_LINE && od2.et == ObjType::ET_CIRCLE) ||
+            //          (od1.et == ObjType::ET_CIRCLE && od2.et == ObjType::ET_LINE)) {
+            //
+            // }
+            reset();
 
-        case Mode::TangentThreeObjects:
-            break;
+            // const glm::dvec2& click1 = points_[0];
+            // const glm::dvec2& click2 = cursor;
+            //
+            // // Line 1: A1 -> B1
+            // glm::dvec2 A1 = {l1.params[0], l1.params[1]};
+            // glm::dvec2 B1 = {l1.params[2], l1.params[3]};
+            //
+            // // Line 2: A2 -> B2
+            // glm::dvec2 A2 = {l2.params[0], l2.params[1]};
+            // glm::dvec2 B2 = {l2.params[2], l2.params[3]};
+            //
+            // glm::dvec2 d1 = glm::normalize(B1 - A1);
+            // glm::dvec2 d2 = glm::normalize(B2 - A2);
+            //
+            // glm::dvec2 n1 = { -d1.y, d1.x };
+            // glm::dvec2 n2 = { -d2.y, d2.x };
+            //
+            // glm::dvec2 O;
+            // intersectLines(A1, d1, A2, d2, O);
+            //
+            // glm::dvec2 ray1 = glm::normalize(click1 - O);
+            // glm::dvec2 ray2 = glm::normalize(click2 - O);
+            //
+            // int sign1 = glm::dot(n1, ray2) > 0.0 ? +1 : -1;
+            // int sign2 = glm::dot(n2, ray1) > 0.0 ? +1 : -1;
+            //
+            // std::cout << sign1 << ' ' << sign2 << '\n';
+        }
+        break;
+
+    case Mode::TangentThreeObjects:
+        break;
     }
 }
 
-void CircleTool::onKey(const input::KeyEvent& e) {
+void CircleTool::onKey(const input::KeyEvent& e)
+{
     (void)e;
 }
 
-bool CircleTool::cancel() {
-    if (points_.empty()) {
+bool CircleTool::cancel()
+{
+    snapVisualClear();
+    if (points_.empty())
+    {
         return {};
     }
 
@@ -310,7 +420,8 @@ bool CircleTool::cancel() {
 
 glm::dvec2 CircleTool::screenToWorld(double x, double y) const { return camera_.screenLogicalToWorld({x, y}); }
 
-void CircleTool::reset() {
+void CircleTool::reset()
+{
     points_.clear();
     objects_.clear();
     step_ = Step::WaitingFirstInput;
@@ -321,11 +432,14 @@ void CircleTool::reset() {
     thirdSnap_ = {};
 }
 
-std::optional<CircleTool::Circle> CircleTool::buildCircleFromThreePoints(const glm::dvec2& p0, const glm::dvec2& p1, const glm::dvec2& p2) {
+std::optional<CircleTool::Circle> CircleTool::buildCircleFromThreePoints(
+    const glm::dvec2& p0, const glm::dvec2& p1, const glm::dvec2& p2)
+{
     double det = p0.x * (p1.y - p2.y) + p1.x * (p2.y - p0.y) + p2.x * (p0.y - p1.y);
 
     const double eps = 1e-10;
-    if (std::abs(det) < eps) {
+    if (std::abs(det) < eps)
+    {
         // points are collinear or almost collinear
         return std::nullopt;
     }
@@ -343,6 +457,7 @@ std::optional<CircleTool::Circle> CircleTool::buildCircleFromThreePoints(const g
     return Circle{ux, uy, r};
 }
 
-sketch::Result<sketch::EntityId> CircleTool::pushCircleToModel(const Circle& c) const {
+sketch::Result<sketch::EntityId> CircleTool::pushCircleToModel(const Circle& c) const
+{
     return document_.sketch().addCircle({c.cx, c.cy}, c.r);
 }

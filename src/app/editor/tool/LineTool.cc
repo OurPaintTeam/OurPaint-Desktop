@@ -109,7 +109,9 @@ void LineTool::onMouseButton(const input::MouseButtonEvent& e)
     {
         point = {currentSnap.point.position.x, currentSnap.point.position.y};
         if (state_ == State::WaitingFirstPoint)
-            {firstSnap_ = currentSnap;}
+        {
+            firstSnap_ = currentSnap;
+        }
     }
 
     if (state_ == State::WaitingFirstPoint)
@@ -119,7 +121,9 @@ void LineTool::onMouseButton(const input::MouseButtonEvent& e)
     }
 
     if (subTool_ == ToolId::Polyline && point == firstPoint_)
-      {  return;}
+    {
+        return;
+    }
 
     auto& sketch = document_.sketch();
     const auto addResult = sketch.addLine({firstPoint_.x, firstPoint_.y}, {point.x, point.y});
@@ -133,8 +137,8 @@ void LineTool::onMouseButton(const input::MouseButtonEvent& e)
     const core::sketch::GeometryRef startRef{lineId, core::sketch::SubElement::Start};
     const core::sketch::GeometryRef endRef{lineId, core::sketch::SubElement::End};
 
-    if (!firstSnap_.empty){ applySnapConstraint(firstSnap_, startRef);}
-    if (!currentSnap.empty){ applySnapConstraint(currentSnap, endRef);}
+    if (!firstSnap_.empty) { applySnapConstraint(firstSnap_, startRef); }
+    if (!currentSnap.empty) { applySnapConstraint(currentSnap, endRef); }
     else if (input::has_flag(e.modifiers, input::Modifiers::Shift))
     {
         if (point.y == firstPoint_.y && point.x != firstPoint_.x)

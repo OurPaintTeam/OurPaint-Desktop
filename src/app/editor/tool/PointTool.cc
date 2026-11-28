@@ -11,6 +11,7 @@ PointTool::PointTool(core::Document& document, render::Camera2D& camera, snap::S
 
 void PointTool::onMouseMove(const input::MouseMoveEvent& e) {
     // SNAP
+    updateActiveFromPicker(e);
     glm::dvec2 v = camera_.screenLogicalToWorld({e.x, e.y});
     snap::SnapRequest request{core::sketch::Vec2{v.x, v.y}, snap::ActionType::Draw, snap::PrimitiveType::Point, snap::DrawState::Start};
     snapVisual(request);
@@ -31,20 +32,9 @@ void PointTool::onMouseButton(const input::MouseButtonEvent& e) {
     }
     const auto newPointId = addResult.value();
 
-    bool anyAdded = false;
-
     if (!snap_results_.empty) {
-        if (const core::sketch::GeometryRef ref{newPointId, core::sketch::SubElement::Start}; applySnapConstraint(snap_results_, ref)) {
-            anyAdded = true;
+        if (const core::sketch::GeometryRef ref{newPointId, core::sketch::SubElement::Whole}; applySnapConstraint(snap_results_, ref)) {
         }
-    }
-
-    if (anyAdded) {
-        auto solved = document_.sketch().solve();
-        if (!solved ||
-            solved.value().solveStatus != core::sketch::SolveStatus::Converged) {
-            std::cout << "solve err in PointTool\n";
-            }
     }
 
     document_.sketch().pushState(); // FOR UNDO/REDO
