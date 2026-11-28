@@ -57,6 +57,7 @@ private:
     };
     static std::optional<Circle> buildCircleFromThreePoints(const glm::dvec2& p0, const glm::dvec2& p1, const glm::dvec2& p2);
     core::sketch::Result<core::sketch::EntityId> pushCircleToModel(const Circle& c) const;
+    glm::dvec2 initSnap(const input::MouseMoveEvent& e);
 
 private:
     Mode mode_ = Mode::CenterRadius;

@@ -34,6 +34,7 @@ public:
 private:
     glm::dvec2 screenToWorld(double x, double y) const;
     void reset();
+    glm::dvec2 initSnap(const input::MouseMoveEvent& e);
 
 
     struct Arc {

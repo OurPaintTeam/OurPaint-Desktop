@@ -99,7 +99,9 @@ void LineTool::onMouseMove(const input::MouseMoveEvent& e)
 void LineTool::onMouseButton(const input::MouseButtonEvent& e)
 {
     if (e.button != input::MouseButton::Left || e.action != input::MouseButtonAction::Press)
+    {
         return;
+    }
 
     glm::dvec2 point = updateCursor(camera_.screenLogicalToWorld({e.x, e.y}), e.modifiers);
 

@@ -28,10 +28,11 @@ void ArcTool::reset() {
     thirdSnap_ = {};
 }
 
-void ArcTool::onMouseMove(const input::MouseMoveEvent& e) {
-    glm::dvec2 cursor = screenToWorld(e.x, e.y);
-
+glm::dvec2 ArcTool::initSnap(const input::MouseMoveEvent& e)
+{
     updateActiveFromPicker(e);
+
+    glm::dvec2 cursor = screenToWorld(e.x, e.y);
 
     snap::SnapRequest request{
         core::sketch::Vec2{cursor.x, cursor.y},
@@ -70,6 +71,13 @@ void ArcTool::onMouseMove(const input::MouseMoveEvent& e) {
         cursor.x = snap_results_.point.position.x;
         cursor.y = snap_results_.point.position.y;
     }
+
+    return cursor;
+}
+
+void ArcTool::onMouseMove(const input::MouseMoveEvent& e) {
+    glm::dvec2 cursor = screenToWorld(e.x, e.y); // if !snap
+    cursor = initSnap(e);
 
     switch (mode_) {
         case Mode::ThreePoints:
