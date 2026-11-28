@@ -3,7 +3,7 @@
 #include <cmath>
 #include <optional>
 
-#include "geometry/GeometryTypes.h"
+#include "geometry/primitives/VectorMath.h"
 
 namespace geometry::relations {
 
@@ -13,7 +13,7 @@ inline constexpr double kDirectionEpsilon = 1e-12;
 // Direction is considered horizontal/vertical regardless of its sign.
 // A zero-length vector has no direction and returns false.
 inline bool isNearHorizontal(const Vec2& direction, double toleranceDegrees = kDefaultAxisToleranceDegrees) noexcept {
-    const double length = std::hypot(direction.x, direction.y);
+    const double length = math::length(direction);
     if (length <= kDirectionEpsilon || toleranceDegrees < 0.0 || toleranceDegrees > 90.0) {
         return false;
     }
@@ -22,7 +22,7 @@ inline bool isNearHorizontal(const Vec2& direction, double toleranceDegrees = kD
 }
 
 inline bool isNearVertical(const Vec2& direction, double toleranceDegrees = kDefaultAxisToleranceDegrees) noexcept {
-    const double length = std::hypot(direction.x, direction.y);
+    const double length = math::length(direction);
     if (length <= kDirectionEpsilon || toleranceDegrees < 0.0 || toleranceDegrees > 90.0) {
         return false;
     }
@@ -35,7 +35,7 @@ inline bool isNearVertical(const Vec2& direction, double toleranceDegrees = kDef
 // If it is equally close to both axes (possible only with a very large
 // tolerance), horizontal wins deterministically.
 inline std::optional<Vec2> snapDirectionToAxis(const Vec2& direction, double toleranceDegrees = kDefaultAxisToleranceDegrees) noexcept {
-    const double length = std::hypot(direction.x, direction.y);
+    const double length = math::length(direction);
     if (length <= kDirectionEpsilon || toleranceDegrees < 0.0 || toleranceDegrees > 90.0) {
         return std::nullopt;
     }

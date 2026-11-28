@@ -3,7 +3,7 @@
 
 #include <vector>
 
-#include "geometry/GeometryTypes.h"
+#include "geometry/models/GeometryModels.h"
 
 namespace geometry {
 // A geometric intersection can contain zero, one (tangency), or two points.

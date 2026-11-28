@@ -17,42 +17,6 @@
 #include "Cpu2dPicker.h"
 #include "GeometryTypes.h"
 
-namespace {
-    std::optional<app::SnapGlyph> glyphForKind(
-        snap::SnapKind kind,
-        const core::sketch::GeometryRef& primary)
-    {
-        using SK = snap::SnapKind;
-        switch (kind)
-        {
-        case SK::Coincident:
-            return primary.sub == core::sketch::SubElement::Whole
-                       ? app::SnapGlyph::Point
-                       : app::SnapGlyph::Endpoint;
-
-        case SK::Midpoint:
-            return app::SnapGlyph::Midpoint;
-
-        case SK::Intersection:
-            return app::SnapGlyph::Intersection;
-
-        case SK::Tangent:
-            return app::SnapGlyph::Point;
-
-        case SK::Alignment:
-        case SK::AlignmentCoincident:
-        case SK::Parallel:
-        case SK::Perpendicular:
-        case SK::Horizontal:
-        case SK::Vertical:
-            return app::SnapGlyph::Direction;
-
-        default:
-            return std::nullopt;
-        }
-    }
-} // namespace
-
 namespace core
 {
     class Document;
@@ -82,20 +46,24 @@ class IInteractionTool
 protected:
     core::Document& document_;
     render::Camera2D& camera_;
-    snap::SnapSystem& snap_;
     OverlayModel& overlay_;
     Cpu2dPicker& picker_;
+    const app::ConstraintLayout& constraintLayout_;
+
+    snap::SnapSystem& snap_;
     snap::SnapResult snap_results_;
     snap::SnapRequest lastRequest_;
+
     std::vector<core::sketch::GeometryRef> activeObjects_;
-    const app::ConstraintLayout& constraintLayout_;
-    core::sketch::GeometryRef hoveredRef_;
+
     std::chrono::steady_clock::time_point hoverStart_{};
+    core::sketch::GeometryRef hoveredRef_;
     bool hoverCaptured_ = false;
+
     input::MouseMoveEvent lastMouseEvent_{};
     bool hasLastMouseEvent_ = false;
 
-
+protected:
     void snapVisualClear()
     {
         snap_results_ = {};
@@ -129,34 +97,31 @@ protected:
             feedback.guides.push_back({g, app::SnapGuideExtent::Segment});
         }
 
-        const auto isSet = [](const core::sketch::GeometryRef& r) {
+        const auto isSet = [](const core::sketch::GeometryRef& r)
+        {
             return r.entity != core::sketch::EntityId{0};
         };
 
-        for (const auto* snap : { &snap_results_.firstSnap, &snap_results_.secondSnap })
+        for (const auto* snap : {&snap_results_.firstSnap, &snap_results_.secondSnap})
         {
-            std::cout<<"1"<<std::endl;
             if (snap->kind == snap::SnapKind::None)
             {
-                std::cout<<"2"<<std::endl;
                 continue;
             }
 
             const auto glyph = glyphForKind(snap->kind, snap->firstObject);
             if (!glyph)
             {
-                std::cout<<"3"<<std::endl;
                 continue;
             }
 
             if (feedback.glyph == app::SnapGlyph::None)
             {
-                std::cout<<"4"<<std::endl;
                 feedback.glyph = *glyph;
             }
 
-            if (isSet(snap->firstObject)){     std::cout<<"5"<<std::endl; feedback.sources.push_back(snap->firstObject);}
-            if (isSet(snap->secondObject)) {     std::cout<<"6"<<std::endl; feedback.sources.push_back(snap->secondObject);}
+            if (isSet(snap->firstObject)) { feedback.sources.push_back(snap->firstObject); }
+            if (isSet(snap->secondObject)) { feedback.sources.push_back(snap->secondObject); }
         }
 
         if (feedback.glyph == app::SnapGlyph::None)
@@ -169,14 +134,17 @@ protected:
     }
 
     bool applySnapConstraint(const snap::SnapResult& result,
-                             const core::sketch::GeometryRef& newPoint)
+                             const core::sketch::GeometryRef& newPoint) const
     {
         using SK = snap::SnapKind;
         using CT = core::sketch::ConstraintType;
         using core::sketch::GeometryRef;
         using core::sketch::SubElement;
 
-        if (result.empty) return false;
+        if (result.empty)
+        {
+            return false;
+        }
 
         const auto isSet = [](const GeometryRef& r)
         {
@@ -199,9 +167,9 @@ protected:
             core::sketch::ConstraintDefinition def;
             def.type = type;
             def.refs = std::move(refs);
-            if (!document_.sketch().validateConstraint(def)) return;
+            if (!document_.sketch().validateConstraint(def)) { return; }
             const auto res = document_.sketch().addConstraint(def);
-            if (!res || !res.value().constraint) return;
+            if (!res || !res.value().constraint) { return; }
             applied = true;
         };
 
@@ -209,16 +177,16 @@ protected:
         {
         case SK::Coincident:
         case SK::AlignmentCoincident:
-            if (isSet(targetA)) add(CT::Coincident, {newPoint, targetA});
+            if (isSet(targetA)) { add(CT::Coincident, {newPoint, targetA}); }
             break;
 
         case SK::Midpoint:
-            if (isSet(targetA)) add(CT::Midpoint, {newPoint, targetA});
+            if (isSet(targetA)) { add(CT::Midpoint, {newPoint, targetA}); }
             break;
 
         case SK::Intersection:
-            if (isSet(targetA)) add(CT::Coincident, {newPoint, targetA});
-            if (isSet(targetB)) add(CT::Coincident, {newPoint, targetB});
+            if (isSet(targetA)) { add(CT::Coincident, {newPoint, targetA}); }
+            if (isSet(targetB)) { add(CT::Coincident, {newPoint, targetB}); }
             break;
 
         case SK::Horizontal: add(CT::Horizontal, {body});
@@ -285,9 +253,6 @@ protected:
         if (hoverCaptured_) { return false; }
         if (std::chrono::steady_clock::now() - hoverStart_ < std::chrono::milliseconds(500)) { return false; }
 
-        // A picked sub-element activates the whole entity: line/arc body for
-        // an endpoint, circle/arc body for a centre. Snaps work on entities,
-        // so keep the active reference at Whole level.
         const core::sketch::GeometryRef wholeRef{geom->ref.entity, core::sketch::SubElement::Whole};
         const auto it = std::ranges::find_if(activeObjects_,
                                              [&](const auto& r) { return r.entity == wholeRef.entity; });
@@ -328,6 +293,41 @@ public:
     void clearActiveSnap()
     {
         activeObjects_.clear();
+    }
+
+
+    std::optional<app::SnapGlyph> glyphForKind(
+        snap::SnapKind kind,
+        const core::sketch::GeometryRef& primary)
+    {
+        using SK = snap::SnapKind;
+        switch (kind)
+        {
+        case SK::Coincident:
+            return primary.sub == core::sketch::SubElement::Whole
+                       ? app::SnapGlyph::Point
+                       : app::SnapGlyph::Endpoint;
+
+        case SK::Midpoint:
+            return app::SnapGlyph::Midpoint;
+
+        case SK::Intersection:
+            return app::SnapGlyph::Intersection;
+
+        case SK::Tangent:
+            return app::SnapGlyph::Point;
+
+        case SK::Alignment:
+        case SK::AlignmentCoincident:
+        case SK::Parallel:
+        case SK::Perpendicular:
+        case SK::Horizontal:
+        case SK::Vertical:
+            return app::SnapGlyph::Direction;
+
+        default:
+            return std::nullopt;
+        }
     }
 
 

@@ -4,6 +4,7 @@
 #include <type_traits>
 #include <variant>
 
+#include "geometry/integration/SketchTypes.h"
 #include "geometry/intersections/ArcIntersection.h"
 #include "geometry/intersections/CircleCircleIntersection.h"
 #include "geometry/intersections/LineCircleIntersection.h"
@@ -22,7 +23,7 @@ inline IntersectionPoints intersect(const Arc2& a, const Arc2& b, IntersectionOp
 
 // Dispatcher for the geometry variants used by SketchEntity. Unsupported pairs
 // (for example point-vs-line) return an empty result.
-inline IntersectionPoints intersectGeometries(const SketchEntity& a, const SketchEntity& b, IntersectionOptions options = {}) {
+inline IntersectionPoints intersectGeometries(const integration::SketchEntity& a, const integration::SketchEntity& b, IntersectionOptions options = {}) {
     return std::visit(
         [&](const auto& ga, const auto& gb) -> IntersectionPoints {
             using A = std::decay_t<decltype(ga)>;

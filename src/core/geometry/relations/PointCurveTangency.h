@@ -6,8 +6,8 @@
 #include <numbers>
 #include <vector>
 
-#include "geometry/ArcAlgorithms.h"
-#include "geometry/CircleAlgorithms.h"
+#include "geometry/primitives/ArcAlgorithms.h"
+#include "geometry/primitives/CircleAlgorithms.h"
 
 namespace geometry::relations {
 
@@ -17,24 +17,21 @@ struct PointCurveTangentCandidate {
 };
 
 inline bool pointOnArcSweep(const Vec2& point, const Arc2& arc, double epsilon = 1e-8) {
-    const double startAngle = std::atan2(arc.start.y - arc.center.y, arc.start.x - arc.center.x);
-    const double pointAngle = std::atan2(point.y - arc.center.y, point.x - arc.center.x);
-    const double sweep = detail::arcSweep(arc);
-    return detail::normalizeAngle(pointAngle - startAngle) <= sweep + epsilon;
+    return primitives::isPointOnArc(point, arc, epsilon, epsilon);
 }
 
 inline std::vector<PointCurveTangentCandidate> pointTangenciesToCircle(
     const Vec2& anchor, const Vec2& cursor, const Vec2& center, double radius) {
     std::vector<PointCurveTangentCandidate> result;
-    if (!detail::isFinite(anchor) || !detail::isFinite(cursor) || !detail::isFinite(center) ||
-        !std::isfinite(radius) || radius <= EPSILON) {
+    if (!math::isFinite(anchor) || !math::isFinite(cursor) || !math::isFinite(center) ||
+        !std::isfinite(radius) || radius <= math::epsilon) {
         return result;
     }
 
-    const Vec2 offset = detail::subtract(center, anchor);
-    const double distanceSquared = detail::lengthSquared(offset);
+    const Vec2 offset = math::subtract(center, anchor);
+    const double distanceSquared = math::lengthSquared(offset);
     const double radiusSquared = radius * radius;
-    if (distanceSquared <= radiusSquared + EPSILON) {
+    if (distanceSquared <= radiusSquared + math::epsilon) {
         return result;
     }
 
@@ -44,15 +41,19 @@ inline std::vector<PointCurveTangentCandidate> pointTangenciesToCircle(
         const double contactAngle = centerAngle + std::numbers::pi + sign * alpha;
         const Vec2 tangentPoint{center.x + radius * std::cos(contactAngle),
                                 center.y + radius * std::sin(contactAngle)};
-        result.push_back({tangentPoint, detail::distanceSquared(cursor, tangentPoint)});
+        result.push_back({tangentPoint, math::distanceSquared(cursor, tangentPoint)});
     }
     return result;
 }
 
 inline std::vector<PointCurveTangentCandidate> pointTangenciesToArc(
     const Vec2& anchor, const Vec2& cursor, const Arc2& arc) {
-    const double radius = std::sqrt(detail::distanceSquared(arc.center, arc.start));
-    auto candidates = pointTangenciesToCircle(anchor, cursor, arc.center, radius);
+    const auto radius = primitives::arcRadius(arc);
+    if (!radius) {
+        return {};
+    }
+
+    auto candidates = pointTangenciesToCircle(anchor, cursor, arc.center, *radius);
     candidates.erase(std::remove_if(candidates.begin(), candidates.end(), [&](const auto& candidate) {
         return !pointOnArcSweep(candidate.point, arc);
     }), candidates.end());

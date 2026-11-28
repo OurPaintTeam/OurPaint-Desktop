@@ -8,14 +8,15 @@
 #include <variant>
 #include <vector>
 
+#include "geometry/integration/SketchTypes.h"
 #include "geometry/intersections/IntersectionDispatcher.h"
 
 namespace geometry::relations {
 
 struct TangencyPoint {
     Vec2 point;
-    GeometryRef first;
-    GeometryRef second;
+    integration::GeometryRef first;
+    integration::GeometryRef second;
 };
 
 namespace detail_tangency {
@@ -42,18 +43,18 @@ inline bool tangentPair(const A& a, const B& b, const Vec2& p) {
     } else {
         const Vec2 ta = tangentAt(a, p);
         const Vec2 tb = tangentAt(b, p);
-        const double la = std::hypot(ta.x, ta.y);
-        const double lb = std::hypot(tb.x, tb.y);
-        if (la <= EPSILON || lb <= EPSILON) {
+        const double la = math::length(ta);
+        const double lb = math::length(tb);
+        if (la <= math::epsilon || lb <= math::epsilon) {
             return false;
         }
-        const double normalizedCross = std::abs(ta.x * tb.y - ta.y * tb.x) / (la * lb);
+        const double normalizedCross = std::abs(math::cross(ta, tb)) / (la * lb);
         return normalizedCross <= 1e-7;
     }
 }
 
 template <class A, class B>
-inline void collectPair(const A& a, const B& b, const SketchEntity& ea, const SketchEntity& eb, std::vector<TangencyPoint>& out) {
+inline void collectPair(const A& a, const B& b, const integration::SketchEntity& ea, const integration::SketchEntity& eb, std::vector<TangencyPoint>& out) {
     if constexpr ((std::is_same_v<A, Line2> || std::is_same_v<A, Circle2> || std::is_same_v<A, Arc2>) &&
                   (std::is_same_v<B, Line2> || std::is_same_v<B, Circle2> || std::is_same_v<B, Arc2>)) {
         if constexpr (std::is_same_v<A, Line2> && std::is_same_v<B, Line2>) {
@@ -66,10 +67,10 @@ inline void collectPair(const A& a, const B& b, const SketchEntity& ea, const Sk
                 continue;
             }
             const auto duplicate = std::find_if(out.begin(), out.end(), [&](const TangencyPoint& old) {
-                return old.first.entity == ea.id && old.second.entity == eb.id && detail::distanceSquared(old.point, p) <= EPSILON * EPSILON;
+                return old.first.entity == ea.id && old.second.entity == eb.id && math::distanceSquared(old.point, p) <= math::epsilon * math::epsilon;
             });
             if (duplicate == out.end()) {
-                out.push_back({p, GeometryRef{ea.id, SubElement::Whole}, GeometryRef{eb.id, SubElement::Whole}});
+                out.push_back({p, integration::GeometryRef{ea.id, integration::SubElement::Whole}, integration::GeometryRef{eb.id, integration::SubElement::Whole}});
             }
         }
     }
@@ -78,7 +79,7 @@ inline void collectPair(const A& a, const B& b, const SketchEntity& ea, const Sk
 
 // Finds tangent contact points between existing sketch entities. Lines are finite
 // segments by default; set includeLineExtensions=true to test their supporting lines.
-inline std::vector<TangencyPoint> findTangencies(std::span<const SketchEntity> entities, bool includeLineExtensions = false) {
+inline std::vector<TangencyPoint> findTangencies(std::span<const integration::SketchEntity> entities, bool includeLineExtensions = false) {
     std::vector<TangencyPoint> result;
     for (std::size_t i = 0; i < entities.size(); ++i) {
         for (std::size_t j = i + 1; j < entities.size(); ++j) {
@@ -100,9 +101,9 @@ inline std::vector<TangencyPoint> findTangencies(std::span<const SketchEntity> e
                         const Vec2 center = c ? c->center : std::get<Arc2>(b.geometry).center;
                         const Vec2 radial{p.x - center.x, p.y - center.y};
                         const Vec2 direction{la->end.x - la->start.x, la->end.y - la->start.y};
-                        const double den = std::hypot(radial.x, radial.y) * std::hypot(direction.x, direction.y);
-                        if (den > EPSILON && std::abs(radial.x * direction.x + radial.y * direction.y) / den <= 1e-7) {
-                            result.push_back({p, GeometryRef{a.id, SubElement::Whole}, GeometryRef{b.id, SubElement::Whole}});
+                        const double den = math::length(radial) * math::length(direction);
+                        if (den > math::epsilon && std::abs(math::dot(radial, direction)) / den <= 1e-7) {
+                            result.push_back({p, integration::GeometryRef{a.id, integration::SubElement::Whole}, integration::GeometryRef{b.id, integration::SubElement::Whole}});
                         }
                     }
                     continue;
@@ -121,9 +122,9 @@ inline std::vector<TangencyPoint> findTangencies(std::span<const SketchEntity> e
                         const Vec2 center = c ? c->center : std::get<Arc2>(a.geometry).center;
                         const Vec2 radial{p.x - center.x, p.y - center.y};
                         const Vec2 direction{lb->end.x - lb->start.x, lb->end.y - lb->start.y};
-                        const double den = std::hypot(radial.x, radial.y) * std::hypot(direction.x, direction.y);
-                        if (den > EPSILON && std::abs(radial.x * direction.x + radial.y * direction.y) / den <= 1e-7) {
-                            result.push_back({p, GeometryRef{a.id, SubElement::Whole}, GeometryRef{b.id, SubElement::Whole}});
+                        const double den = math::length(radial) * math::length(direction);
+                        if (den > math::epsilon && std::abs(math::dot(radial, direction)) / den <= 1e-7) {
+                            result.push_back({p, integration::GeometryRef{a.id, integration::SubElement::Whole}, integration::GeometryRef{b.id, integration::SubElement::Whole}});
                         }
                     }
                     continue;

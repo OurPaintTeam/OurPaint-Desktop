@@ -28,10 +28,39 @@ struct SnapResult {
         // on a pair (Intersection, Parallel, Perpendicular, Tangent, etc.).
         core::sketch::GeometryRef firstObject{core::sketch::EntityId{0}, core::sketch::SubElement::Whole};
         core::sketch::GeometryRef secondObject{core::sketch::EntityId{0}, core::sketch::SubElement::Whole};
+        bool operator==(const Snap&) const = default;
     };
     std::vector<core::sketch::Line2> guides;
+    // Legacy slots are retained; further independent conditions use additionalSnaps.
     Snap firstSnap;
     Snap secondSnap;
+    std::vector<Snap> additionalSnaps;
+
+    void appendSnap(const Snap& snap) {
+        if (snap.kind == SnapKind::None) {
+            return;
+        }
+        if (firstSnap.kind == SnapKind::None) {
+            firstSnap = snap;
+            return;
+        }
+        if (firstSnap == snap) {
+            return;
+        }
+        if (secondSnap.kind == SnapKind::None) {
+            secondSnap = snap;
+            return;
+        }
+        if (secondSnap == snap) {
+            return;
+        }
+        for (const auto& existing : additionalSnaps) {
+            if (existing == snap) {
+                return;
+            }
+        }
+        additionalSnaps.push_back(snap);
+    }
 };
 struct SnapCandidate {
     SnapResult result;
@@ -43,7 +72,7 @@ public:
     explicit SnapSystem(const core::sketch::Sketch& sketch, const render::Camera2D& camera);
     std::optional<SnapResult> getSnapCandidates(const SnapRequest& request) const;
 private:
-    std::optional<SnapCandidate> parserRequest(const SnapRequest& request) const;
+    std::optional<SnapCandidate> parseRequest(const SnapRequest& request) const;
     std::optional<SnapCandidate> snapForDrawing(const SnapRequest& request) const;
     const core::sketch::Sketch& sketch_;
     const render::Camera2D& camera_;

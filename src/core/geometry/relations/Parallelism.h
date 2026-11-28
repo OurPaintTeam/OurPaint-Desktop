@@ -2,20 +2,20 @@
 
 #include <cmath>
 
-#include "geometry/GeometryTypes.h"
+#include "geometry/primitives/VectorMath.h"
 
 namespace geometry::relations {
 
 // True when two direction vectors are parallel or anti-parallel.
 // angularToleranceRadians is an angular tolerance, not a distance tolerance.
 inline bool areParallel(const Vec2& a, const Vec2& b, double angularToleranceRadians = 1e-6) noexcept {
-    const double aLength = std::hypot(a.x, a.y);
-    const double bLength = std::hypot(b.x, b.y);
+    const double aLength = math::length(a);
+    const double bLength = math::length(b);
     if (aLength <= 1e-12 || bLength <= 1e-12) {
         return false;
     }
 
-    const double normalizedCross = std::abs(a.x * b.y - a.y * b.x) / (aLength * bLength);
+    const double normalizedCross = std::abs(math::cross(a, b)) / (aLength * bLength);
     return normalizedCross <= std::sin(angularToleranceRadians);
 }
 

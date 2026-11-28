@@ -65,20 +65,33 @@ constexpr SnapMask snapMaskFor(PrimitiveType primitive, DrawState state) noexcep
     using M = SnapMask;
     switch (primitive) {
     case PrimitiveType::Point:
-        if (state == DrawState::Start || state == DrawState::End) return PointSnaps;
+        if (state == DrawState::Start || state == DrawState::End) {
+            return PointSnaps;
+        }
         return M::None;
     case PrimitiveType::Line:
-        if (state == DrawState::Start) return LineStartSnaps;
-        if (state == DrawState::End) return LineEndSnaps;
+        if (state == DrawState::Start) {
+            return LineStartSnaps;
+        }
+        if (state == DrawState::End) {
+            return LineEndSnaps;
+        }
         return M::None;
     case PrimitiveType::Circle:
-        if (state == DrawState::Center) return PointSnaps;
-        if (state == DrawState::Body) return CurveBodySnaps;
+        if (state == DrawState::Center) {
+            return PointSnaps;
+        }
+        if (state == DrawState::Body) {
+            return CurveBodySnaps;
+        }
         return M::None;
     case PrimitiveType::Arc:
-        if (state == DrawState::Center || state == DrawState::Start || state == DrawState::End)
+        if (state == DrawState::Center || state == DrawState::Start || state == DrawState::End) {
             return PointSnaps;
-        if (state == DrawState::Body) return CurveBodySnaps;
+        }
+        if (state == DrawState::Body) {
+            return CurveBodySnaps;
+        }
         return M::None;
     case PrimitiveType::None:
         return M::None;
