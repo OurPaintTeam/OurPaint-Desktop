@@ -50,7 +50,13 @@ jobs:
             libxcb-cursor-dev libxcb-icccm4-dev libxcb-image0-dev \
             libxcb-keysyms1-dev libxcb-render-util0-dev libxcb-xkb-dev \
             libxcb-shape0-dev libxcb-xinerama0-dev libxcb-util-dev \
+            libxcb1-dev libxcb-randr0-dev libxcb-render0-dev libxcb-shm0-dev \
+            libxcb-sync-dev libxcb-xfixes0-dev libxcb-glx0-dev libx11-xcb-dev \
             libxkbcommon-dev libxkbcommon-x11-dev libfontconfig1-dev libssl-dev
+          pkg-config --print-errors --exists \
+            xcb xcb-cursor xcb-icccm xcb-util xcb-image xcb-keysyms \
+            xcb-randr xcb-render xcb-renderutil xcb-shape xcb-shm xcb-sync \
+            xcb-xfixes xcb-xkb xcb-glx x11-xcb xkbcommon xkbcommon-x11
 
       - name: Install Windows UCRT64 toolchain
         if: runner.os == 'Windows'
@@ -108,6 +114,19 @@ jobs:
         run: >-
           python3 .github/scripts/PackageStatic.py --build-dir build-static
           --qt-prefix "$RUNNER_TEMP/qt-static" --output-dir dist/static
+
+      - name: Upload configure diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: configure-logs-${{ matrix.platform }}
+          path: |
+            ${{ runner.temp }}/qt-static-build/*-build/config.summary
+            ${{ runner.temp }}/qt-static-build/*-build/CMakeCache.txt
+            ${{ runner.temp }}/qt-static-build/*-build/CMakeFiles/CMakeConfigureLog.yaml
+            build-static/CMakeFiles/CMakeConfigureLog.yaml
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload static Linux or Windows archives
         uses: actions/upload-artifact@v4
