@@ -9,8 +9,8 @@
 
 namespace snap::collectors::coincident {
 namespace {
-constexpr double kSpecialPointTolerancePixels = 18.0;
-constexpr double kBodyTolerancePixels = 18.0;
+constexpr double kSpecialPointTolerancePixels = 12.0;
+constexpr double kBodyTolerancePixels = 12.0;
 }
 
 std::vector<SnapCandidate> collect(const SnapRequest& request,
@@ -32,7 +32,7 @@ std::vector<SnapCandidate> collect(const SnapRequest& request,
         SnapCandidate candidate;
         candidate.result.empty = false;
         candidate.result.point = core::sketch::Point2{point};
-        util::setSnapObjects(candidate.result.firstSnap, kind, ref);
+        util::setSnapObjects(candidate.result.pointSnap, kind, ref);
         candidate.distancePixels = distance;
         candidate.priority = priority;
         candidates.push_back(std::move(candidate));
@@ -40,8 +40,21 @@ std::vector<SnapCandidate> collect(const SnapRequest& request,
 
     // Explicit model point-elements: standalone points, curve endpoints and centers.
     for (const auto& element : util::pointElements(sketch, forbidden)) {
+        int priority = 500; // endpoints and standalone points
+        const auto owner = util::findEntity(sketch, element.ref.entity);
+        if (owner) {
+            if (const auto* circle = std::get_if<core::sketch::Circle2>(&owner->geometry)) {
+                if (geometry::math::distance(element.position, circle->center) <= 1e-8) {
+                    priority = 200;
+                }
+            } else if (const auto* arc = std::get_if<core::sketch::Arc2>(&owner->geometry)) {
+                if (geometry::math::distance(element.position, arc->center) <= 1e-8) {
+                    priority = 200;
+                }
+            }
+        }
         addCandidate(element.position, element.ref, SnapKind::Coincident,
-                     kSpecialPointTolerancePixels, 100);
+                     kSpecialPointTolerancePixels, priority);
     }
 
     auto entities = sketch.entities();
@@ -64,8 +77,8 @@ std::vector<SnapCandidate> collect(const SnapRequest& request,
                 {circle->center.x, circle->center.y - radius}
             };
             for (const auto& point : cardinals) {
-                addCandidate(point, ref, curveBodyMode ? SnapKind::Tangent : SnapKind::Coincident,
-                             kSpecialPointTolerancePixels, 95);
+                addCandidate(point, ref, SnapKind::Coincident,
+                             kSpecialPointTolerancePixels, 600);
             }
         }
 
@@ -76,8 +89,8 @@ std::vector<SnapCandidate> collect(const SnapRequest& request,
         auto closest = util::closestPointOnGeometry(request.cursor, entity.geometry);
         if (closest) {
             addCandidate(*closest, ref,
-                         curveBodyMode ? SnapKind::Tangent : SnapKind::Coincident,
-                         kBodyTolerancePixels, 65);
+                         SnapKind::Coincident,
+                         kBodyTolerancePixels, 100);
         }
     }
 

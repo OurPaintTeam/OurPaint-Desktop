@@ -7,12 +7,16 @@
 
 namespace snap::collectors::midpoint {
 namespace {
-constexpr double kTolerancePixels = 18.0;
+constexpr double kTolerancePixels = 12.0;
 }
 
 std::vector<SnapCandidate> collect(const SnapRequest& request,
     const core::sketch::Sketch& sketch, const render::Camera2D& camera) {
     std::vector<SnapCandidate> candidates;
+    if ((request.primitive == PrimitiveType::Circle || request.primitive == PrimitiveType::Arc) &&
+        request.drawState == DrawState::Body) {
+        return candidates;
+    }
     auto entities = sketch.lines();
     if (!entities) {
         return candidates;
@@ -37,9 +41,9 @@ std::vector<SnapCandidate> collect(const SnapRequest& request,
         SnapCandidate candidate;
         candidate.result.empty = false;
         candidate.result.point = core::sketch::Point2{*midpoint};
-        util::setSnapObjects(candidate.result.firstSnap, SnapKind::Midpoint, ref);
+        util::setSnapObjects(candidate.result.pointSnap, SnapKind::Midpoint, ref);
         candidate.distancePixels = distance;
-        candidate.priority = 90;
+        candidate.priority = 400;
         candidates.push_back(std::move(candidate));
     }
 

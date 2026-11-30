@@ -5,14 +5,17 @@
 #include "SnapObjectUtils.h"
 #include "geometry/primitives/VectorMath.h"
 #include "geometry/primitives/SegmentAlgorithms.h"
+#include "geometry/primitives/ArcAlgorithms.h"
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
+#include <utility>
 #include <variant>
 
 namespace snap::collectors::alignment {
 namespace {
-constexpr double kTolerancePixels = 14.0;
+constexpr double kTolerancePixels = 12.0;
 constexpr double kEpsilon = 1e-12;
 constexpr double kWorldEpsilon = 1e-8;
 
@@ -80,8 +83,18 @@ void appendRay(std::vector<SnapCandidate>& out, const SnapRequest& request,
                 direction, camera.screenLogicalToWorld(100.0) / directionLength));
         }
     }
-    candidate.result.guides.push_back(util::toLine(origin, guideEnd));
-    util::setSnapObjects(candidate.result.firstSnap,
+    const auto guide = util::toLine(origin, guideEnd);
+    TypeRays rayType = continuation ? TypeRays::ContinuationRay :
+        (std::abs(direction.x) >= std::abs(direction.y) ? TypeRays::HorizontalRay : TypeRays::VerticalRay);
+    if (!continuation && sourceLine != nullptr) {
+        const geometry::Vec2 sourceAxis = geometry::math::subtract(sourceLine->end, sourceLine->start);
+        const double scale = geometry::math::length(sourceAxis) * geometry::math::length(direction);
+        if (scale > kEpsilon && std::abs(geometry::math::dot(sourceAxis, direction)) <= 1e-8 * scale) {
+            rayType = TypeRays::PerpendicularRay;
+        }
+    }
+    candidate.participatingRays.push_back(RaySnap{rayType, ref, guide});
+    util::setSnapObjects(candidate.result.directionSnap,
                          continuation ? SnapKind::AlignmentCoincident : SnapKind::Alignment,
                          ref);
     candidate.distancePixels = projection->distancePixels;
@@ -101,8 +114,11 @@ void appendFiniteGuide(std::vector<SnapCandidate>& out, const SnapRequest& reque
     SnapCandidate candidate;
     candidate.result.empty = false;
     candidate.result.point = util::toPoint(projection->point);
-    candidate.result.guides.push_back(util::toLine(origin, projection->point));
-    util::setSnapObjects(candidate.result.firstSnap, SnapKind::Alignment, ref);
+    const auto guide = util::toLine(origin, projection->point);
+    const TypeRays rayType = std::abs(direction.x) >= std::abs(direction.y)
+        ? TypeRays::HorizontalRay : TypeRays::VerticalRay;
+    candidate.participatingRays.push_back(RaySnap{rayType, ref, guide});
+    util::setSnapObjects(candidate.result.directionSnap, SnapKind::Alignment, ref);
     candidate.distancePixels = projection->distancePixels;
     candidate.priority = 65;
     out.push_back(std::move(candidate));
@@ -118,11 +134,14 @@ void appendBidirectional(std::vector<SnapCandidate>& out, const SnapRequest& req
 }
 
 
-bool sameSnap(const SnapResult::Snap& first, const SnapResult::Snap& second)
-{
+bool sameSnap(const PointSnap& first, const PointSnap& second) {
     return first.kind == second.kind &&
            first.firstObject == second.firstObject &&
            first.secondObject == second.secondObject;
+}
+
+bool sameSnap(const DirectionSnap& first, const DirectionSnap& second) {
+    return first.kind == second.kind && first.object == second.object;
 }
 
 bool sameGuideLine(const core::sketch::Line2& first, const core::sketch::Line2& second)
@@ -149,14 +168,16 @@ bool sameCandidate(const SnapCandidate& first, const SnapCandidate& second)
 {
     constexpr double epsilon = 1e-8;
     if (geometry::math::distance(first.result.point.position, second.result.point.position) > epsilon ||
-        !sameSnap(first.result.firstSnap, second.result.firstSnap) ||
-        !sameSnap(first.result.secondSnap, second.result.secondSnap) ||
-        first.result.guides.size() != second.result.guides.size()) {
+        !sameSnap(first.result.directionSnap, second.result.directionSnap) ||
+        !sameSnap(first.result.pointSnap, second.result.pointSnap) ||
+        first.participatingRays.size() != second.participatingRays.size()) {
         return false;
     }
 
-    for (std::size_t index = 0; index < first.result.guides.size(); ++index) {
-        if (!sameGuideLine(first.result.guides[index], second.result.guides[index])) {
+    for (std::size_t index = 0; index < first.participatingRays.size(); ++index) {
+        if (first.participatingRays[index].type != second.participatingRays[index].type ||
+            first.participatingRays[index].sourceObject != second.participatingRays[index].sourceObject ||
+            !sameGuideLine(first.participatingRays[index].ray, second.participatingRays[index].ray)) {
             return false;
         }
     }
@@ -194,13 +215,30 @@ std::vector<SnapCandidate> collect(const SnapRequest& request,
             continue;
         }
 
-        // Every active point-element (standalone point, arc endpoint, circle/arc
-        // center) is an alignment origin, not only standalone Point geometry.
+        const bool lineEndWithActiveCurve =
+            request.primitive == PrimitiveType::Line && request.drawState == DrawState::End &&
+            (std::holds_alternative<core::sketch::Circle2>(*geometry) ||
+             std::holds_alternative<core::sketch::Arc2>(*geometry));
+
+        // Every active point-element is an alignment origin unless Line End
+        // uses the dedicated CircleCenterRay for an active circle or arc.
         for (const auto& element : util::pointElements(sketch, request.forbiddenObjects)) {
             if (element.ref.entity != ref.entity) {
                 continue;
             }
             if (ref.sub != core::sketch::SubElement::Whole && element.ref.sub != ref.sub) {
+                continue;
+            }
+            if (const auto* circle = std::get_if<core::sketch::Circle2>(&*geometry)) {
+                if (geometry::math::distance(element.position, circle->center) > kWorldEpsilon) {
+                    continue;
+                }
+            } else if (const auto* arc = std::get_if<core::sketch::Arc2>(&*geometry)) {
+                if (geometry::math::distance(element.position, arc->center) > kWorldEpsilon) {
+                    continue;
+                }
+            }
+            if (lineEndWithActiveCurve) {
                 continue;
             }
             appendBidirectional(candidates, request, camera, element.position,
@@ -209,10 +247,14 @@ std::vector<SnapCandidate> collect(const SnapRequest& request,
                                 {0.0, 1.0}, ref, nullptr, 55);
         }
 
+        std::optional<std::pair<geometry::Vec2, double>> circularGuide;
         if (const auto* circle = std::get_if<core::sketch::Circle2>(&*geometry)) {
-            const double r = std::abs(circle->radius);
+            circularGuide = std::make_pair(circle->center, std::abs(circle->radius));
+        }
+        if (circularGuide) {
+            const double r = circularGuide->second;
             if (r > kEpsilon) {
-                const auto c = circle->center;
+                const auto c = circularGuide->first;
                 // Axis-aligned square around the circle. From each cardinal
                 // point, draw only the two perpendicular half-edges to corners.
                 const geometry::Vec2 right{c.x + r, c.y}, left{c.x - r, c.y};
@@ -236,15 +278,25 @@ std::vector<SnapCandidate> collect(const SnapRequest& request,
             const geometry::Vec2 perpendicular{-axis.y, axis.x};
             const geometry::Vec2 midpoint = geometry::math::multiply(geometry::math::add(line->start, line->end), 0.5);
             const geometry::Vec2 origins[] = {line->start, line->end, midpoint};
-            for (const auto& origin : origins) {
-                appendBidirectional(candidates, request, camera, origin, axis,
-                                    ref, line, 60);
-                appendBidirectional(candidates, request, camera, origin, perpendicular,
-                                    ref, line, 60);
-                appendBidirectional(candidates, request, camera, origin, {1.0, 0.0},
-                                    ref, line, 60);
-                appendBidirectional(candidates, request, camera, origin, {0.0, 1.0},
-                                    ref, line, 60);
+            const bool axisAligned = std::abs(axis.x) <= kEpsilon || std::abs(axis.y) <= kEpsilon;
+            if (axisAligned) {
+                // An axis-aligned line already supplies its continuation and
+                // perpendicular through the two global axes; do not duplicate them.
+                for (const auto& origin : origins) {
+                    appendBidirectional(candidates, request, camera, origin, {1.0, 0.0}, ref, nullptr, 55);
+                    appendBidirectional(candidates, request, camera, origin, {0.0, 1.0}, ref, nullptr, 55);
+                }
+            } else {
+                const geometry::Vec2 endpoints[] = {line->start, line->end};
+                for (const auto& origin : endpoints) {
+                    // Continuation is generated only from actual line endpoints.
+                    appendBidirectional(candidates, request, camera, origin, axis, ref, line, 60);
+                }
+                for (const auto& origin : origins) {
+                    appendBidirectional(candidates, request, camera, origin, perpendicular, ref, line, 60);
+                    appendBidirectional(candidates, request, camera, origin, {1.0, 0.0}, ref, nullptr, 55);
+                    appendBidirectional(candidates, request, camera, origin, {0.0, 1.0}, ref, nullptr, 55);
+                }
             }
         }
     }

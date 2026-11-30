@@ -13,7 +13,7 @@
 
 namespace snap::collectors::intersection {
 namespace {
-constexpr double kIntersectionTolerancePixels = 10.0;
+constexpr double kIntersectionTolerancePixels = 12.0;
 constexpr double kPointEpsilon = 1e-8;
 
 struct ActiveGeometry {
@@ -30,27 +30,20 @@ bool isIntersectable(const core::sketch::SketchGeometry& geometry) {
     }, geometry);
 }
 
-std::vector<ActiveGeometry> collectActiveGeometries(
+std::vector<ActiveGeometry> collectAllGeometries(
     const SnapRequest& request, const core::sketch::Sketch& sketch) {
     std::vector<ActiveGeometry> result;
-    for (const auto& ref : request.activeObjects) {
-        if (ref.sub != core::sketch::SubElement::Whole ||
-            util::isForbidden(ref, request.forbiddenObjects)) {
+    auto entities = sketch.entities();
+    if (!entities) {
+        return result;
+    }
+    result.reserve(entities.value().size());
+    for (const auto& entity : entities.value()) {
+        const core::sketch::GeometryRef ref{entity.id, core::sketch::SubElement::Whole};
+        if (util::isForbidden(ref, request.forbiddenObjects) || !isIntersectable(entity.geometry)) {
             continue;
         }
-
-        const bool alreadyAdded = std::any_of(result.begin(), result.end(), [&](const auto& item) {
-            return item.ref.entity == ref.entity;
-        });
-        if (alreadyAdded) {
-            continue;
-        }
-
-        auto entity = util::findEntity(sketch, ref.entity);
-        if (!entity || !isIntersectable(entity->geometry)) {
-            continue;
-        }
-        result.push_back(ActiveGeometry{ref, *entity});
+        result.push_back(ActiveGeometry{ref, entity});
     }
     return result;
 }
@@ -62,7 +55,7 @@ void appendIntersectionCandidates(
     const ActiveGeometry& first,
     const ActiveGeometry& second) {
     geometry::IntersectionOptions options;
-    options.lineAsSegment = false;
+    options.lineAsSegment = true;
     const auto intersections = geometry::intersections::intersectGeometries(
         first.entity, second.entity, options);
 
@@ -77,14 +70,14 @@ void appendIntersectionCandidates(
         }
 
         const bool duplicate = std::any_of(candidates.begin(), candidates.end(), [&](const auto& candidate) {
-            if (candidate.result.firstSnap.kind != SnapKind::Intersection) {
+            if (candidate.result.pointSnap.kind != PointSnapTypes::Intersection) {
                 return false;
             }
             return geometry::math::distance(util::toVec(candidate.result.point), point) <= kPointEpsilon &&
-                ((candidate.result.firstSnap.firstObject == first.ref &&
-                  candidate.result.firstSnap.secondObject == second.ref) ||
-                 (candidate.result.firstSnap.firstObject == second.ref &&
-                  candidate.result.firstSnap.secondObject == first.ref));
+                ((candidate.result.pointSnap.firstObject == first.ref &&
+                  candidate.result.pointSnap.secondObject == second.ref) ||
+                 (candidate.result.pointSnap.firstObject == second.ref &&
+                  candidate.result.pointSnap.secondObject == first.ref));
         });
         if (duplicate) {
             continue;
@@ -93,10 +86,10 @@ void appendIntersectionCandidates(
         SnapCandidate candidate;
         candidate.result.empty = false;
         candidate.result.point = util::toPoint(point);
-        util::setSnapObjects(candidate.result.firstSnap, SnapKind::Intersection,
+        util::setSnapObjects(candidate.result.pointSnap, SnapKind::Intersection,
                              first.ref, second.ref);
         candidate.distancePixels = distance;
-        candidate.priority = 90;
+        candidate.priority = 300;
         candidates.push_back(std::move(candidate));
     }
 }
@@ -107,7 +100,7 @@ std::vector<SnapCandidate> collect(
     const core::sketch::Sketch& sketch,
     const render::Camera2D& camera) {
     std::vector<SnapCandidate> candidates;
-    const auto active = collectActiveGeometries(request, sketch);
+    const auto active = collectAllGeometries(request, sketch);
 
     for (std::size_t i = 0; i < active.size(); ++i) {
         for (std::size_t j = i + 1; j < active.size(); ++j) {
