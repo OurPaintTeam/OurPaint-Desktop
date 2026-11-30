@@ -54,12 +54,27 @@ struct SnapResult {
     }
 };
 
+// A strict one-dimensional degree of freedom. The origin and direction are
+// immutable; only the scalar parameter may change.
+struct DirectionalConstraint {
+    core::sketch::Vec2 origin{};
+    core::sketch::Vec2 direction{};
+    bool ray = true; // true: parameter >= 0; false: infinite line
+};
+
+struct SoftPositionConstraint {
+    core::sketch::Vec2 target{};
+    double maxDisplacement = 0.0;
+};
+
 struct SnapCandidate {
     SnapResult result;
     double distancePixels = 0.0;
     int priority = 0;
     // Independently detected active guide rays carried through candidate merging.
     std::vector<RaySnap> participatingRays;
+    std::vector<DirectionalConstraint> directionalConstraints;
+    std::vector<SoftPositionConstraint> softPositionConstraints;
 };
 
 } // namespace snap

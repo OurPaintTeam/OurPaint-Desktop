@@ -101,6 +101,9 @@ void appendRayCandidate(std::vector<SnapCandidate>& out, const SnapRequest& requ
         }
     }
     util::setSnapObjects(candidate.result.directionSnap, kind, ref);
+    // Direction SNAP is a strict parametric constraint: the source direction
+    // is immutable and only the cursor parameter along it may change.
+    candidate.directionalConstraints.push_back({origin, direction, true});
     candidate.distancePixels = projection->distancePixels;
     candidate.priority = priority;
     out.push_back(std::move(candidate));
