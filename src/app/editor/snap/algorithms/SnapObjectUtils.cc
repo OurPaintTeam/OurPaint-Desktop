@@ -1,38 +1,6 @@
 #include "SnapObjectUtils.h"
 
 namespace snap::util {
-namespace {
-PointSnapTypes toPointSnapType(SnapKind kind) noexcept {
-    switch (kind) {
-    case SnapKind::Coincident:
-        return PointSnapTypes::Coincident;
-    case SnapKind::Midpoint:
-        return PointSnapTypes::Midpoint;
-    case SnapKind::Intersection:
-        return PointSnapTypes::Intersection;
-    default:
-        return PointSnapTypes::None;
-    }
-}
-
-DirectionSnapTypes toDirectionSnapType(SnapKind kind) noexcept {
-    switch (kind) {
-    case SnapKind::Tangent:
-        return DirectionSnapTypes::Tangent;
-    case SnapKind::Horizontal:
-        return DirectionSnapTypes::Horizontal;
-    case SnapKind::Vertical:
-        return DirectionSnapTypes::Vertical;
-    case SnapKind::Parallel:
-        return DirectionSnapTypes::Parallel;
-    case SnapKind::Perpendicular:
-        return DirectionSnapTypes::Perpendicular;
-    default:
-        return DirectionSnapTypes::None;
-    }
-}
-}
-
 bool isForbidden(GeometryRef ref, const std::vector<GeometryRef>& forbidden) noexcept {
     for (const auto& blocked : forbidden) {
         if (blocked.entity == ref.entity &&
@@ -47,14 +15,14 @@ bool isForbiddenEntity(core::sketch::EntityId id, const std::vector<GeometryRef>
     return isForbidden(GeometryRef{id, core::sketch::SubElement::Whole}, forbidden);
 }
 
-void setSnapObjects(PointSnap& snap, SnapKind kind, GeometryRef first, GeometryRef second) noexcept {
-    snap.kind = toPointSnapType(kind);
+void setSnapObjects(PointSnap& snap, PointSnapTypes kind, GeometryRef first, GeometryRef second) noexcept {
+    snap.kind = kind;
     snap.firstObject = first;
     snap.secondObject = second;
 }
 
-void setSnapObjects(DirectionSnap& snap, SnapKind kind, GeometryRef first, GeometryRef) noexcept {
-    snap.kind = toDirectionSnapType(kind);
+void setSnapObjects(DirectionSnap& snap, DirectionSnapTypes kind, GeometryRef first, GeometryRef) noexcept {
+    snap.kind = kind;
     snap.object = first;
 }
 

@@ -95,7 +95,7 @@ void appendRay(std::vector<SnapCandidate>& out, const SnapRequest& request,
     }
     candidate.participatingRays.push_back(RaySnap{rayType, ref, guide});
     util::setSnapObjects(candidate.result.directionSnap,
-                         continuation ? SnapKind::AlignmentCoincident : SnapKind::Alignment,
+                         DirectionSnapTypes::None,
                          ref);
     candidate.distancePixels = projection->distancePixels;
     candidate.priority = priority;
@@ -105,9 +105,10 @@ void appendRay(std::vector<SnapCandidate>& out, const SnapRequest& request,
 void appendFiniteGuide(std::vector<SnapCandidate>& out, const SnapRequest& request,
                        const render::Camera2D& camera, geometry::Vec2 origin,
                        geometry::Vec2 direction, double maxLength,
-                       core::sketch::GeometryRef ref) {
+                       core::sketch::GeometryRef ref,
+                       double tolerancePixels = kTolerancePixels) {
     auto projection = util::projectCursorToDirection(request.cursor, origin, direction, true, camera);
-    if (!projection || projection->distancePixels > kTolerancePixels ||
+    if (!projection || projection->distancePixels > tolerancePixels ||
         projection->parameter > maxLength + kWorldEpsilon) {
         return;
     }
@@ -118,7 +119,7 @@ void appendFiniteGuide(std::vector<SnapCandidate>& out, const SnapRequest& reque
     const TypeRays rayType = std::abs(direction.x) >= std::abs(direction.y)
         ? TypeRays::HorizontalRay : TypeRays::VerticalRay;
     candidate.participatingRays.push_back(RaySnap{rayType, ref, guide});
-    util::setSnapObjects(candidate.result.directionSnap, SnapKind::Alignment, ref);
+    util::setSnapObjects(candidate.result.directionSnap, DirectionSnapTypes::None, ref);
     candidate.distancePixels = projection->distancePixels;
     candidate.priority = 65;
     out.push_back(std::move(candidate));
@@ -133,6 +134,24 @@ void appendBidirectional(std::vector<SnapCandidate>& out, const SnapRequest& req
               ref, sourceLine, priority);
 }
 
+
+bool supportsCircularGuideState(const SnapRequest& request) {
+    switch (request.primitive) {
+    case PrimitiveType::Point:
+        return request.drawState == DrawState::Center ||
+               request.drawState == DrawState::Start || request.drawState == DrawState::End;
+    case PrimitiveType::Line:
+        return request.drawState == DrawState::Start || request.drawState == DrawState::End;
+    case PrimitiveType::Circle:
+        return request.drawState == DrawState::Center;
+    case PrimitiveType::Arc:
+        return request.drawState == DrawState::Center ||
+               request.drawState == DrawState::Start || request.drawState == DrawState::End;
+    case PrimitiveType::None:
+        return false;
+    }
+    return false;
+}
 
 bool sameSnap(const PointSnap& first, const PointSnap& second) {
     return first.kind == second.kind &&
@@ -248,25 +267,44 @@ std::vector<SnapCandidate> collect(const SnapRequest& request,
         }
 
         std::optional<std::pair<geometry::Vec2, double>> circularGuide;
+        bool isCircle = false;
         if (const auto* circle = std::get_if<core::sketch::Circle2>(&*geometry)) {
             circularGuide = std::make_pair(circle->center, std::abs(circle->radius));
+            isCircle = true;
+        } else if (const auto* arc = std::get_if<core::sketch::Arc2>(&*geometry)) {
+            const auto radius = geometry::primitives::arcRadius(*arc);
+            if (radius) {
+                circularGuide = std::make_pair(arc->center, *radius);
+            }
         }
-        if (circularGuide) {
+        // Circular perimeter/center guides are available only in the explicitly
+        // supported placement states. Tangent and through-center rays are not
+        // generated here; those belong exclusively to the Line End collector.
+        if (circularGuide && supportsCircularGuideState(request)) {
             const double r = circularGuide->second;
             if (r > kEpsilon) {
                 const auto c = circularGuide->first;
-                // Axis-aligned square around the circle. From each cardinal
-                // point, draw only the two perpendicular half-edges to corners.
-                const geometry::Vec2 right{c.x + r, c.y}, left{c.x - r, c.y};
-                const geometry::Vec2 top{c.x, c.y + r}, bottom{c.x, c.y - r};
-                appendFiniteGuide(candidates, request, camera, right, {0.0, 1.0}, r, ref);
-                appendFiniteGuide(candidates, request, camera, right, {0.0, -1.0}, r, ref);
-                appendFiniteGuide(candidates, request, camera, left, {0.0, 1.0}, r, ref);
-                appendFiniteGuide(candidates, request, camera, left, {0.0, -1.0}, r, ref);
-                appendFiniteGuide(candidates, request, camera, top, {1.0, 0.0}, r, ref);
-                appendFiniteGuide(candidates, request, camera, top, {-1.0, 0.0}, r, ref);
-                appendFiniteGuide(candidates, request, camera, bottom, {1.0, 0.0}, r, ref);
-                appendFiniteGuide(candidates, request, camera, bottom, {-1.0, 0.0}, r, ref);
+                // Internal center axes are available for both circles and arcs.
+                // They are finite: each half-ray ends at the supporting circle.
+                appendFiniteGuide(candidates, request, camera, c, {1.0, 0.0}, r, ref);
+                appendFiniteGuide(candidates, request, camera, c, {-1.0, 0.0}, r, ref);
+                appendFiniteGuide(candidates, request, camera, c, {0.0, 1.0}, r, ref);
+                appendFiniteGuide(candidates, request, camera, c, {0.0, -1.0}, r, ref);
+
+                if (isCircle) {
+                    // Axis-aligned square around a full circle. Each side is
+                    // represented by its two half-edges from the cardinal anchors.
+                    const geometry::Vec2 right{c.x + r, c.y}, left{c.x - r, c.y};
+                    const geometry::Vec2 top{c.x, c.y + r}, bottom{c.x, c.y - r};
+                    appendFiniteGuide(candidates, request, camera, right, {0.0, 1.0}, r, ref, 22.0);
+                    appendFiniteGuide(candidates, request, camera, right, {0.0, -1.0}, r, ref, 22.0);
+                    appendFiniteGuide(candidates, request, camera, left, {0.0, 1.0}, r, ref, 22.0);
+                    appendFiniteGuide(candidates, request, camera, left, {0.0, -1.0}, r, ref, 22.0);
+                    appendFiniteGuide(candidates, request, camera, top, {1.0, 0.0}, r, ref, 22.0);
+                    appendFiniteGuide(candidates, request, camera, top, {-1.0, 0.0}, r, ref, 22.0);
+                    appendFiniteGuide(candidates, request, camera, bottom, {1.0, 0.0}, r, ref, 22.0);
+                    appendFiniteGuide(candidates, request, camera, bottom, {-1.0, 0.0}, r, ref, 22.0);
+                }
             }
         }
 

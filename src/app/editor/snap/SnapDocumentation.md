@@ -26,13 +26,13 @@
 
 ### 1.1. Допуски и масштабирование
 
-- Базовый экранный допуск захвата — **12 px**.
+- Базовый экранный допуск захвата — **12 px**. Для лучей сторон описывающего квадрата круга используется расширенный допуск **22 px**.
 - Допуск учитывает текущий zoom: при изменении масштаба сохраняется экранный радиус захвата 12 px, а соответствующая дистанция в координатах модели пересчитывается.
 - Допуск 12 px применяется при поиске точечных кандидатов и проверке попадания курсора на луч. Он не превращает близкие, но непересекающиеся лучи в пересечение.
 - Для угловых направленных отношений используется отдельный угловой допуск **±15°**.
 - Все расстояния между кандидатом и курсором сравниваются в экранных пикселях.
 - Геометрические пересечения и отношения вычисляются в координатах модели. Экранный допуск используется для захвата кандидата, а не для изменения точной геометрии.
-- Значение 12 px является исходной настройкой и может быть скорректировано по результатам тестирования. Во всех сценариях оно должно учитывать текущий zoom.
+- Значение 12 px является базовой настройкой; для сторон описывающего квадрата круга действует 22 px. Оба значения учитывают текущий zoom.
 
 Если длина строящегося отрезка от `anchors[0]` до курсора равна нулю или настолько мала, что направление нельзя устойчиво определить в пределах экранного допуска, направленный снапинг для этого отрезка отключается.
 
@@ -225,7 +225,6 @@ struct SnapResult
 
 Правила зависят от сценария:
 
-- `Circle / Arc Body`: касание проверяется относительно любого подходящего существующего объекта, независимо от активности.
 - `Line End`: касательные лучи строятся только от активных кругов и дуг.
 - `Parallel / Perpendicular`: рассматриваются линии под курсором, линии под `anchors[0]` и активные линии.
 - `Horizontal / Vertical`: определяются по отрезку от `anchors[0]` до курсора; существующий объект не требуется.
@@ -364,15 +363,9 @@ struct SnapResult
 
 ### 6.6. Tangent
 
-Касание используется в двух сценариях.
+Касательные направления от активных кругов и дуг доступны только в сценарии `Line End`.
 
-**Circle / Arc Body**
-
-Если тело создаваемого круга или дуги касается тела существующего подходящего объекта (`Line`, `Arc`, `Circle`), формируется `DirectionSnap::Tangent`. Проверяются все подходящие объекты независимо от активности. Если геометрически возможны несколько решений, выбирается решение, ближайшее к курсору.
-
-**Line End**
-
-Касательные лучи строятся от активных кругов и дуг. Если пользователь ведёт конец линии по касательной, формируется `DirectionSnap::Tangent`. Соответствующий `TangentRay` может одновременно участвовать в `RaysSnap`.
+Касательные лучи строятся от активных кругов и дуг. Если пользователь ведёт конец линии по касательной, формируется `DirectionSnap::Tangent`. Соответствующий `TangentRay` может одновременно участвовать в `RaysSnap`. Для `Point`, `Line Start`, `Circle Center` и `Arc Center / Start / End` касательные лучи и касательное направление от активной окружности не создаются.
 
 Дополнительные правила:
 
@@ -462,9 +455,11 @@ struct SnapResult
 
 ### 7.5. Лучи активной дуги
 
-От активной дуги строятся лучи из центра, но описывающий квадрат не строится. Для сценария `Line End` касательные рассчитываются по полной опорной окружности дуги, включая невидимую часть за пределами углового диапазона.
+От активной дуги доступны горизонтальные и вертикальные направляющие из центра. Они ограничены радиусом опорной окружности и доступны для `Point`, `Line Start / End` и `Arc Center / Start / End`.
 
-Это правило относится к касательным направлениям. При поиске реального геометрического пересечения дуги с объектом всегда учитывается фактический угловой диапазон дуги.
+Описывающий квадрат для дуги не строится. Только для `Line End` дополнительно доступны касательные, рассчитанные по полной опорной окружности дуги, включая невидимую часть за пределами углового диапазона. Также только для `Line End` строится отдельный луч через центр к противоположной стороне опорной окружности.
+
+При поиске реального геометрического пересечения дуги с объектом всегда учитывается фактический угловой диапазон дуги.
 
 ### 7.6. Лучи активной точки
 
@@ -475,9 +470,9 @@ struct SnapResult
 
 Они строятся в обе стороны, но в результат передаётся сегмент со стороны курсора.
 
-### 7.7. Лучи от активного круга или дуги для Line End
+### 7.7. Дополнительные лучи от активного круга или дуги только для Line End
 
-При построении `Line End`, если среди активных объектов есть круг или дуга, дополнительно строятся:
+Периметральные лучи описывающего квадрата круга и внутренние горизонтальная/вертикальная оси центра доступны также в других разрешённых сценариях. Но следующие дополнительные лучи существуют исключительно при построении `Line End`. Если среди активных объектов есть круг или дуга, дополнительно строятся:
 
 - два `TangentRay`;
 - один `CircleCenterRay`.
@@ -491,7 +486,7 @@ struct SnapResult
 Проверяются следующие случаи:
 
 1. Курсор попадает на один вспомогательный луч.
-2. Два вспомогательных луча геометрически пересекаются, а курсор находится в пределах 12 px от их точного пересечения.
+2. Два вспомогательных луча геометрически пересекаются, а курсор находится в пределах допуска от их точного пересечения (для сторон описывающего квадрата круга — до 22 px).
 3. Вспомогательный луч пересекает реальный объект.
 4. Курсор попадает на луч и одновременно выполняется независимая точечная привязка.
 
@@ -515,13 +510,13 @@ struct SnapResult
 
 ## 8. Сценарии построения
 
-### 8.1. Point Start / End
+### 8.1. Point
 
-Выполняются независимые проверки `PointSnap` и `RaysSnap`. Если лучи участвуют в привязке, передаётся сегмент луча в сторону курсора.
+Для `Point Start / End` (а также `Point Center`, если этот этап используется вызывающим инструментом) выполняются независимые проверки `PointSnap` и `RaysSnap`. Доступны лучи описывающего квадрата круга и внутренние горизонтальная/вертикальная оси круга или дуги. Касательные и отдельный луч через центр не создаются.
 
 ### 8.2. Line Start
 
-Выполняются `PointSnap` и `RaysSnap`. Передаётся сегмент соответствующего луча в сторону курсора.
+Выполняются `PointSnap` и `RaysSnap`. Доступны лучи описывающего квадрата круга и внутренние горизонтальная/вертикальная оси круга или дуги. Касательные и отдельный луч через центр не создаются.
 
 ### 8.3. Line End
 
@@ -537,33 +532,28 @@ struct SnapResult
 
 ### 8.4. Circle Center
 
-Выполняются `PointSnap` и `RaysSnap`. Передаётся сегмент луча в сторону курсора.
+Выполняются `PointSnap` и `RaysSnap`. Доступны лучи описывающего квадрата круга и внутренние горизонтальная/вертикальная оси круга или дуги. Касательные и отдельный луч через центр не создаются.
 
 ### 8.5. Arc Center / Start / End
 
-Выполняются `PointSnap` и `RaysSnap`. Передаётся сегмент луча в сторону курсора.
+Выполняются `PointSnap` и `RaysSnap`. Доступны лучи описывающего квадрата активного круга и внутренние горизонтальная/вертикальная оси круга или дуги. Для самой дуги описывающий квадрат не строится. Касательные и отдельный луч через центр не создаются.
 
 ### 8.6. Circle / Arc Body
 
-Выполняются:
-
-- `PointSnap` по телам, конечным точкам и центрам;
-- `DirectionSnap::Tangent` для касания тел.
-
-`RaysSnap` в этом сценарии не используется. `Midpoint` отключён.
+Выполняется `PointSnap` по телам, конечным точкам и центрам. Касательные лучи от активных кругов/дуг и отдельный луч через центр в этом сценарии не используются. `RaysSnap` не используется. `Midpoint` отключён.
 
 ### 8.7. Сводная таблица сценариев
 
 | Primitive | DrawState | Проверки |
 |---|---|---|
 | `None` | `None` | Привязки не выполняются |
-| `Point` | `Start / End` | `PointSnap + RaysSnap` |
+| `Point` | `Center / Start / End` | `PointSnap + RaysSnap` |
 | `Line` | `Start` | `PointSnap + RaysSnap` |
 | `Line` | `End` | `PointSnap + DirectionSnap + RaysSnap`, затем согласование |
 | `Arc` | `Center / Start / End` | `PointSnap + RaysSnap` |
 | `Circle` | `Center` | `PointSnap + RaysSnap` |
-| `Circle` | `Body` | `PointSnap + DirectionSnap::Tangent` |
-| `Arc` | `Body` | `PointSnap + DirectionSnap::Tangent` |
+| `Circle` | `Body` | `PointSnap` |
+| `Arc` | `Body` | `PointSnap` |
 
 ## 9. Особые правила Line End
 
@@ -579,15 +569,9 @@ struct SnapResult
 
 Для `HorizontalRay`, `VerticalRay`, `PerpendicularRay` и `ContinuationRay` сегмент заканчивается у соответствующего пересечения с новой линией — у её начала или конца в зависимости от положения источника.
 
-Для `CircleCenterRay`:
+Для `CircleCenterRay` и `TangentRay` направление всегда фиксируется геометрией и не может поворачиваться вслед за курсором. Сначала строится полный сегмент от `anchors[0]` до прогнозируемой точки пересечения с окружностью (для касательной — до точки касания, для центрального луча — до противоположной точки окружности).
 
-- при ведении к кругу передаётся сегмент от курсора до точки пересечения с телом круга по направлению через центр;
-- при обратном направлении — от точки пересечения с телом круга до соответствующей точки строящейся линии.
-
-Для `TangentRay`:
-
-- при ведении к кругу — от курсора до точки касания;
-- при ведении от круга — от точки касания до стартовой точки новой линии.
+Затем курсор ортогонально проецируется на этот сегмент. Если проекция лежит внутри сегмента и курсор находится ближе к прогнозируемой точке окружности, чем `anchors[0]`, видимый сегмент обрезается от проекции до прогнозируемой точки. Во всех остальных случаях отображается полный сегмент от `anchors[0]` до прогнозируемой точки. Положение курсора никогда не используется напрямую как конец луча: оно влияет только на длину через проекцию, поэтому угол луча остаётся неизменным. Если `anchors[0]` уже совпадает с точкой касания (anchor лежит на окружности), касательный сегмент не схлопывается в ноль: он отображается от anchor до проекции курсора на ту же фиксированную касательную.
 
 ### 9.2. CircleCenterRay
 
@@ -737,3 +721,64 @@ struct SnapResult
 - работу с активными объектами в количестве не более двух.
 
 Перемещение существующей геометрии (`ActionType::Move`) не входит в текущую реализацию и требует отдельного описания алгоритма.
+
+
+## Tangent priority over H/V (Direction and Rays)
+
+For `Line End`, a tangent guide has priority over a competing horizontal or
+vertical guide in both `DirectionSnap` and `RaysSnap`.
+
+The selector recognizes a tangent by either `DirectionSnapTypes::Tangent` or
+`TypeRays::TangentRay`, and recognizes H/V by either the public direction kind
+or `HorizontalRay` / `VerticalRay` metadata. When these candidates conflict,
+the tangent candidate is retained and the H/V candidate is not merged into it.
+
+This is important when both guides originate at the same Line Start anchor:
+intersecting a tangent and an H/V guide at that shared origin would select the
+anchor as their common point and collapse the tangent. The selector therefore
+does not run common-point solving for this priority conflict. The tangent angle
+remains the one computed from the supporting circle; only its displayed length
+may be clipped by the cursor projection in `SnapSystem`.
+
+
+## Typed snap categories
+
+Point snap metadata uses `PointSnapTypes` directly, and directional snap
+metadata uses `DirectionSnapTypes` directly. Internal guide rays that do not
+represent a public direction snap keep `DirectionSnapTypes::None`; their
+identity is carried by `TypeRays`. This avoids a second enum that duplicates
+the public categories.
+
+Collector dispatch is expressed in `SnapSystem` from the active primitive and
+draw state. There is no separate bitmask layer: the conditions that enable
+each collector are visible at the call site.
+
+
+## Snap policy matrix
+
+Collector availability is centralized in `SnapPolicy.h`. The matrix below
+describes the behavior established by the existing collector logic.
+
+| Primitive | Draw state | Coincident | Midpoint | Intersection | Alignment | Direction | Tangent / center ray |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Point | Center / Start / End | Yes | Yes | Yes | Yes | No | No |
+| Line | Start | Yes | Yes | Yes | Yes | No | No |
+| Line | End | Yes | Yes | Yes | Yes | Yes | Yes |
+| Circle | Center | Yes | Yes | Yes | Yes | No | No |
+| Circle | Body | Yes | No | Yes | No | No | No |
+| Arc | Center / Start / End | Yes | Yes | Yes | Yes | No | No |
+| Arc | Body | Yes | No | Yes | No | No | No |
+| Any | None / unsupported state | No | No | No | No | No | No |
+
+`Direction` is the line-end direction collector (H/V, parallel and
+perpendicular relationships). `Tangent / center ray` is the line-end
+circle/arc collector. Both are intentionally restricted to `Line / End`.
+
+Alignment for `Circle / Center` and `Arc / Center` is enabled. Its active
+geometry source determines whether the generated finite guides are circle- or
+arc-derived. The same alignment collector supplies cardinal/square guides for
+a full circle and center H/V guides for a circle or arc. Arc body mode does not
+enable alignment.
+
+This matrix is the explicit policy used by `SnapSystem`; collector-local
+guards remain as defensive checks and do not broaden the matrix.

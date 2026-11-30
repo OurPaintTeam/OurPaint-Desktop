@@ -41,7 +41,7 @@ std::vector<SnapCandidate> collect(const SnapRequest& request,
         SnapCandidate candidate;
         candidate.result.empty = false;
         candidate.result.point = core::sketch::Point2{*midpoint};
-        util::setSnapObjects(candidate.result.pointSnap, SnapKind::Midpoint, ref);
+        util::setSnapObjects(candidate.result.pointSnap, PointSnapTypes::Midpoint, ref);
         candidate.distancePixels = distance;
         candidate.priority = 400;
         candidates.push_back(std::move(candidate));

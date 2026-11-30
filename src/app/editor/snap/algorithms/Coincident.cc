@@ -23,7 +23,7 @@ std::vector<SnapCandidate> collect(const SnapRequest& request,
         request.drawState == DrawState::Body;
 
     auto addCandidate = [&](core::sketch::Vec2 point, core::sketch::GeometryRef ref,
-                            SnapKind kind, double tolerance, int priority, bool soft = false) {
+                            PointSnapTypes kind, double tolerance, int priority, bool soft = false) {
         const double distance = util::distancePixels(camera, request.cursor, point);
         if (distance > tolerance) {
             return;
@@ -57,7 +57,7 @@ std::vector<SnapCandidate> collect(const SnapRequest& request,
                 }
             }
         }
-        addCandidate(element.position, element.ref, SnapKind::Coincident,
+        addCandidate(element.position, element.ref, PointSnapTypes::Coincident,
                      kSpecialPointTolerancePixels, priority);
     }
 
@@ -81,7 +81,7 @@ std::vector<SnapCandidate> collect(const SnapRequest& request,
                 {circle->center.x, circle->center.y - radius}
             };
             for (const auto& point : cardinals) {
-                addCandidate(point, ref, SnapKind::Coincident,
+                addCandidate(point, ref, PointSnapTypes::Coincident,
                              kSpecialPointTolerancePixels, 600);
             }
         }
@@ -93,7 +93,7 @@ std::vector<SnapCandidate> collect(const SnapRequest& request,
         auto closest = util::closestPointOnGeometry(request.cursor, entity.geometry);
         if (closest) {
             addCandidate(*closest, ref,
-                         SnapKind::Coincident,
+                         PointSnapTypes::Coincident,
                          kBodyTolerancePixels, 100, true);
         }
     }

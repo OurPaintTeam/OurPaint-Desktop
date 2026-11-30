@@ -86,7 +86,7 @@ void appendIntersectionCandidates(
         SnapCandidate candidate;
         candidate.result.empty = false;
         candidate.result.point = util::toPoint(point);
-        util::setSnapObjects(candidate.result.pointSnap, SnapKind::Intersection,
+        util::setSnapObjects(candidate.result.pointSnap, PointSnapTypes::Intersection,
                              first.ref, second.ref);
         candidate.distancePixels = distance;
         candidate.priority = 300;

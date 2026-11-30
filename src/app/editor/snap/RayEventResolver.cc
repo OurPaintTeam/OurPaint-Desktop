@@ -24,7 +24,7 @@
 namespace snap::resolution {
 namespace {
 
-constexpr double kEventTolerancePixels = 12.0;
+constexpr double kEventTolerancePixels = 22.0;
 constexpr double kRayParameterTolerance = 1e-8;
 constexpr double kRayCollinearityTolerance = 1e-7;
 constexpr double kGeometryMatchTolerance = 1e-7;
@@ -280,7 +280,7 @@ void resolveRayEvents(
                 }
 
                 SnapResult coincident;
-                util::setSnapObjects(coincident.pointSnap, SnapKind::Coincident, pointElement.ref);
+                util::setSnapObjects(coincident.pointSnap, PointSnapTypes::Coincident, pointElement.ref);
                 addRayEvent(
                     candidates,
                     request,
@@ -295,7 +295,7 @@ void resolveRayEvents(
 
             if (!hasEntityPointElementAtIntersection) {
                 SnapResult coincident;
-                util::setSnapObjects(coincident.pointSnap, SnapKind::Coincident, entityRef);
+                util::setSnapObjects(coincident.pointSnap, PointSnapTypes::Coincident, entityRef);
                 addRayEvent(
                     candidates,
                     request,

@@ -68,7 +68,7 @@ std::optional<geometry::Vec2> projectToSegmentIfNear(
 
 void appendRayCandidate(std::vector<SnapCandidate>& out, const SnapRequest& request,
                         const render::Camera2D& camera, geometry::Vec2 origin,
-                        geometry::Vec2 direction, SnapKind kind,
+                        geometry::Vec2 direction, DirectionSnapTypes kind,
                         core::sketch::GeometryRef ref, int priority) {
     const geometry::Vec2 cursorVector = geometry::math::subtract(request.cursor, origin);
     const double cursorLength = geometry::math::length(cursorVector);
@@ -111,7 +111,7 @@ void appendRayCandidate(std::vector<SnapCandidate>& out, const SnapRequest& requ
 
 void appendBothDirections(std::vector<SnapCandidate>& out, const SnapRequest& request,
                           const render::Camera2D& camera, geometry::Vec2 origin,
-                          geometry::Vec2 direction, SnapKind kind,
+                          geometry::Vec2 direction, DirectionSnapTypes kind,
                           core::sketch::GeometryRef ref, int priority) {
     appendRayCandidate(out, request, camera, origin, direction, kind, ref, priority);
     appendRayCandidate(out, request, camera, origin, geometry::math::multiply(direction, -1.0),
@@ -122,9 +122,9 @@ void appendAxes(std::vector<SnapCandidate>& out, const SnapRequest& request,
                 const render::Camera2D& camera, geometry::Vec2 origin,
                 core::sketch::GeometryRef ref, int priority) {
     appendBothDirections(out, request, camera, origin, {1.0, 0.0},
-                         SnapKind::Horizontal, ref, priority);
+                         DirectionSnapTypes::Horizontal, ref, priority);
     appendBothDirections(out, request, camera, origin, {0.0, 1.0},
-                         SnapKind::Vertical, ref, priority + 1);
+                         DirectionSnapTypes::Vertical, ref, priority + 1);
 }
 
 std::vector<std::tuple<core::sketch::GeometryRef, core::sketch::Line2, int>> collectRelevantLines(
@@ -283,7 +283,7 @@ void appendDirectionCoincidences(
                 SnapCandidate combined;
                 combined.result.empty = false;
                 combined.result.point = util::toPoint(point);
-                util::setSnapObjects(combined.result.pointSnap, SnapKind::Coincident, ref);
+                util::setSnapObjects(combined.result.pointSnap, PointSnapTypes::Coincident, ref);
                 combined.result.directionSnap = directionCandidate.result.directionSnap;
                 combined.distancePixels = util::distancePixels(camera, request.cursor, point);
                 combined.priority = 150;
@@ -328,15 +328,15 @@ std::vector<SnapCandidate> collect(const SnapRequest& request,
         // Endpoints and midpoints of the reference line are Alignment origins;
         // they must not create additional Parallel/Perpendicular rays.
         appendRayCandidate(candidates, request, camera, anchor, axis,
-                           SnapKind::Parallel, ref, relationPriority);
+                           DirectionSnapTypes::Parallel, ref, relationPriority);
         appendRayCandidate(candidates, request, camera, anchor,
-                           geometry::math::multiply(axis, -1.0), SnapKind::Parallel,
+                           geometry::math::multiply(axis, -1.0), DirectionSnapTypes::Parallel,
                            ref, relationPriority);
         appendRayCandidate(candidates, request, camera, anchor, perpendicular,
-                           SnapKind::Perpendicular, ref, relationPriority);
+                           DirectionSnapTypes::Perpendicular, ref, relationPriority);
         appendRayCandidate(candidates, request, camera, anchor,
                            geometry::math::multiply(perpendicular, -1.0),
-                           SnapKind::Perpendicular, ref, relationPriority);
+                           DirectionSnapTypes::Perpendicular, ref, relationPriority);
     }
 
     // Point and circle center/cardinal alignments are supplied by alignment collector.
