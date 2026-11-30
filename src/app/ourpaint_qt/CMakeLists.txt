@@ -13,10 +13,18 @@ add_executable(ourpaint_qt
 )
 
 get_target_property(qt_core_type Qt6::Core TYPE)
+option(OURPAINT_REQUIRE_STATIC_QT "Reject shared Qt in static desktop builds" OFF)
+if (OURPAINT_REQUIRE_STATIC_QT AND NOT qt_core_type STREQUAL "STATIC_LIBRARY")
+    message(FATAL_ERROR "OURPAINT_REQUIRE_STATIC_QT requires a Qt SDK built with BUILD_SHARED_LIBS=OFF")
+endif ()
 if (MINGW AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND qt_core_type STREQUAL "STATIC_LIBRARY")
     target_link_options(ourpaint_qt PRIVATE -static)
     # Keep the implicit MinGW runtime libraries at the end of the link line static.
     set_target_properties(ourpaint_qt PROPERTIES LINK_SEARCH_START_STATIC ON LINK_SEARCH_END_STATIC ON)
+endif ()
+
+if (qt_core_type STREQUAL "STATIC_LIBRARY")
+    cmake_language(DEFER DIRECTORY "${CMAKE_SOURCE_DIR}" CALL qt_finalize_executable ourpaint_qt)
 endif ()
 
 set_target_properties(ourpaint_qt PROPERTIES UNITY_BUILD OFF)

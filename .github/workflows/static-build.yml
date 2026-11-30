@@ -1,0 +1,118 @@
+name: Static desktop builds
+
+on:
+  push:
+    branches: [build/static-build]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: static-desktop-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  static:
+    if: github.ref == 'refs/heads/build/static-build'
+    name: ${{ matrix.platform }} / static Release
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            platform: linux
+            shell: bash
+          - runner: windows-2022
+            platform: windows
+            shell: msys2 {0}
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: 2
+    steps:
+      - name: Checkout sources and pinned submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            build-essential cmake ninja-build python3 pkg-config curl \
+            libgl1-mesa-dev libegl1-mesa-dev xorg-dev \
+            libxcb-cursor-dev libxcb-icccm4-dev libxcb-image0-dev \
+            libxcb-keysyms1-dev libxcb-render-util0-dev libxcb-xkb-dev \
+            libxcb-shape0-dev libxcb-xinerama0-dev libxcb-util-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libfontconfig1-dev libssl-dev
+
+      - name: Install Windows UCRT64 toolchain
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            curl
+            git
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-pkgconf
+
+      - name: Identify compiler for the Qt cache
+        id: compiler
+        run: echo "version=$(g++ -dumpfullversion)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore static Qt SDK
+        id: qt-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/qt-static
+          key: qt-static-${{ runner.os }}-${{ runner.arch }}-gcc${{ steps.compiler.outputs.version }}-${{ hashFiles('.github/scripts/BuildStaticQt.py') }}
+
+      - name: Build static Qt SDK on cache miss
+        if: steps.qt-cache.outputs.cache-hit != 'true'
+        run: >-
+          python3 .github/scripts/BuildStaticQt.py
+          --prefix "$RUNNER_TEMP/qt-static"
+          --work-dir "$RUNNER_TEMP/qt-static-build"
+
+      - name: Save Qt before building the application
+        if: steps.qt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/qt-static
+          key: ${{ steps.qt-cache.outputs.cache-primary-key }}
+
+      - name: Configure static Release
+        run: >-
+          cmake -S . -B build-static -G Ninja
+          -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF
+          -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/qt-static"
+          -DQt6_DIR="$RUNNER_TEMP/qt-static/lib/cmake/Qt6"
+          -DOURPAINT_REQUIRE_STATIC_QT=ON -DGLFW_BUILD_WAYLAND=OFF
+          "-DCMAKE_EXE_LINKER_FLAGS=-static-libgcc -static-libstdc++"
+
+      - name: Build both clients
+        run: cmake --build build-static --target ourpaint_qt ourpaint_imgui --parallel 2
+
+      - name: Inspect and package executables
+        run: >-
+          python3 .github/scripts/PackageStatic.py --build-dir build-static
+          --qt-prefix "$RUNNER_TEMP/qt-static" --output-dir dist/static
+
+      - name: Upload static Linux or Windows archives
+        uses: actions/upload-artifact@v4
+        with:
+          name: OurPaint-${{ matrix.platform }}-x64-static
+          path: dist/static/*
+          if-no-files-found: error
+          retention-days: 14
