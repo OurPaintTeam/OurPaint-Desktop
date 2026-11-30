@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
 #include <vector>
+#include <algorithm>
+#include <ranges>
 
 #include "DocumentView.h"
 
@@ -13,6 +15,7 @@ protected:
         view_.camera2D_.setViewport(800, 600);
         view_.camera2D_.setCenter({0, 0});
         view_.editorSession_.selectTool(ToolId::Polyline);
+        view_.editorSession_.snapTool()->setSnapFlag(false);
     }
 
     void click(double x, double y, input::Modifiers modifiers = input::Modifiers::None) {
@@ -37,12 +40,20 @@ TEST_F(PolylineDrawing, RepeatedVertexKeepsChainAndShiftSegmentHasCoincidentStar
     ASSERT_TRUE(lines);
     ASSERT_TRUE(joints);
     ASSERT_EQ(lines.value().size(), 2U);
-    ASSERT_EQ(joints.value().size(), 1U);
+    ASSERT_EQ(joints.value().size(), 2U);
+
     const auto& first = lines.value()[0];
     const auto& second = lines.value()[1];
     const std::vector<GeometryRef> expected{{first.id, SubElement::End}, {second.id, SubElement::Start}};
-    EXPECT_EQ(joints.value()[0].definition.type, ConstraintType::Coincident);
-    EXPECT_EQ(joints.value()[0].definition.refs, expected);
+    const auto joint = std::ranges::find_if(
+        joints.value(),
+        [](const auto& constraint)
+        {
+            return constraint.definition.type == ConstraintType::Coincident;
+        });
+
+    ASSERT_NE(joint, joints.value().end());
+    EXPECT_EQ(joint->definition.refs, expected);
     const auto& segment = std::get<Line2>(second.geometry);
     EXPECT_NEAR(segment.start.x, segment.end.x, 1e-8);
     ASSERT_EQ(view_.overlay_.lines_.size(), 1U);
@@ -54,7 +65,7 @@ TEST_F(PolylineDrawing, RepeatedVertexKeepsChainAndShiftSegmentHasCoincidentStar
     click(500, 400);
     click(600, 400);
     EXPECT_EQ(sketch_.entityCount(), 3U);
-    EXPECT_EQ(sketch_.constraintCount(), 1U);
+    EXPECT_EQ(sketch_.constraintCount(), 2U);
 }
 
 TEST_F(PolylineDrawing, UndoAndRedoEndPendingChainAndRestoreOneSegmentAtATime) {

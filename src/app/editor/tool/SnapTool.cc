@@ -23,6 +23,10 @@ void SnapTool::snapVisualClear()
 
 void SnapTool::snapVisual(const snap::SnapRequest& request)
 {
+    if (!isSnap)
+    {
+        return;
+    }
     snapVisualClear();
     lastRequest_ = request;
 
@@ -127,6 +131,10 @@ void SnapTool::snapVisual(const snap::SnapRequest& request)
 bool SnapTool::applySnapConstraint(const snap::SnapResult& result,
                                    const core::sketch::GeometryRef& newPoint) const
 {
+    if (!isSnap)
+    {
+        return false;
+    }
     using PT = snap::PointSnapTypes;
     using DT = snap::DirectionSnapTypes;
     using TR = snap::TypeRays;
@@ -220,6 +228,10 @@ bool SnapTool::applySnapConstraint(const snap::SnapResult& result,
 
 bool SnapTool::updateActiveFromPicker(const input::MouseMoveEvent& e)
 {
+    if (!isSnap)
+    {
+        return false;
+    }
     lastMouseEvent_ = e;
     hasLastMouseEvent_ = true;
 
@@ -285,6 +297,10 @@ void SnapTool::clearActiveSnap()
 
 bool SnapTool::refreshActiveObject()
 {
+    if (!isSnap)
+    {
+        return false;;
+    }
     if (!hasLastMouseEvent_)
     {
         return false;
@@ -295,9 +311,18 @@ bool SnapTool::refreshActiveObject()
 
 void SnapTool::refreshActiveVisual()
 {
+    if (!isSnap)
+    {
+        return;
+    }
     if (lastRequest_.action != snap::ActionType::None)
     {
         lastRequest_.activeObjects = activeObjects_;
         snapVisual(lastRequest_);
     }
+}
+
+void SnapTool::setSnapFlag(const bool flag)
+{
+    isSnap = flag;
 }

@@ -143,7 +143,10 @@ void LineTool::onMouseButton(const input::MouseButtonEvent& e)
     const core::sketch::GeometryRef endRef{lineId, core::sketch::SubElement::End};
 
     if (!previousEnd_ && !firstSnap_.empty) { snapTool_.applySnapConstraint(firstSnap_, startRef); }
-    if (!currentSnap.empty) { snapTool_.applySnapConstraint(currentSnap, endRef); }
+    if (!currentSnap.empty)
+    {
+        snapTool_.applySnapConstraint(currentSnap, endRef);
+    }
     else if (input::has_flag(e.modifiers, input::Modifiers::Shift))
     {
         if (point.y == firstPoint_.y && point.x != firstPoint_.x)
@@ -186,7 +189,6 @@ void LineTool::onMouseButton(const input::MouseButtonEvent& e)
         if (end)
         {
             previousEnd_ = endRef;
-            firstSnap_ = currentSnap;
             beginSegmentPreview({end.value().x, end.value().y});
             return;
         }

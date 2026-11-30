@@ -51,6 +51,8 @@ private:
     input::MouseMoveEvent lastMouseEvent_{};
     bool hasLastMouseEvent_ = false;
 
+    bool isSnap = true;
+
 public:
     snap::SnapResult snap_results_;
     std::vector<core::sketch::GeometryRef> activeObjects_;
@@ -71,6 +73,7 @@ public:
 
     bool refreshActiveObject();
     void refreshActiveVisual();
+    void setSnapFlag(const bool flag);
 };
 
 
