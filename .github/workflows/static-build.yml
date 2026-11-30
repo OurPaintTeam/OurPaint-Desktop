@@ -31,8 +31,6 @@ jobs:
           - runner: windows-2022
             platform: windows
             shell: msys2 {0}
-    env:
-      CMAKE_BUILD_PARALLEL_LEVEL: 2
     steps:
       - name: Checkout sources and pinned submodules
         uses: actions/checkout@v4
@@ -73,9 +71,21 @@ jobs:
             mingw-w64-ucrt-x86_64-python
             mingw-w64-ucrt-x86_64-pkgconf
 
-      - name: Identify compiler for the Qt cache
+      - name: Identify compiler and available CPUs
         id: compiler
-        run: echo "version=$(g++ -dumpfullversion)" >> "$GITHUB_OUTPUT"
+        run: |
+          python3 - <<'PYTHON'
+          import os
+          import subprocess
+
+          version = subprocess.check_output(["g++", "-dumpfullversion"], text=True).strip()
+          jobs = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 2)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write(f"version={version}\n")
+          with open(os.environ["GITHUB_ENV"], "a") as environment:
+              environment.write(f"CMAKE_BUILD_PARALLEL_LEVEL={jobs}\n")
+          print(f"Parallel build jobs: {jobs}")
+          PYTHON
 
       - name: Restore static Qt SDK
         id: qt-cache
@@ -108,7 +118,7 @@ jobs:
           "-DCMAKE_EXE_LINKER_FLAGS=-static-libgcc -static-libstdc++"
 
       - name: Build both clients
-        run: cmake --build build-static --target ourpaint_qt ourpaint_imgui --parallel 2
+        run: cmake --build build-static --target ourpaint_qt ourpaint_imgui --parallel "$CMAKE_BUILD_PARALLEL_LEVEL"
 
       - name: Inspect and package executables
         run: >-
