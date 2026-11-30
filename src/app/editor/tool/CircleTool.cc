@@ -2,14 +2,12 @@
 
 #include <algorithm>
 #include <cmath>
-#include <iostream>
 
 #include "Document.h"
 
-CircleTool::CircleTool(core::Document& document, render::Camera2D& camera, snap::SnapSystem& snap, Cpu2dPicker& picker,
-                       OverlayModel& overlay,
-                       const app::ConstraintLayout& constraintLayout)
-    : IInteractionTool(document, camera, snap, overlay, picker, constraintLayout)
+CircleTool::CircleTool(core::Document& document, render::Camera2D& camera, SnapTool& snap, Cpu2dPicker& picker,
+                       OverlayModel& overlay)
+    : IInteractionTool(), snapTool_(snap), overlay_(overlay), document_(document), picker_(picker), camera_(camera)
 {
 }
 
@@ -24,68 +22,6 @@ void CircleTool::setMode(Mode mode)
     reset();
 }
 
-
-glm::dvec2 CircleTool::initSnap(const input::MouseMoveEvent& e)
-{
-    updateActiveFromPicker(e);
-    glm::dvec2 cursor = screenToWorld(e.x, e.y);
-    snap::SnapRequest request{
-        core::sketch::Vec2{cursor.x, cursor.y},
-        snap::ActionType::Draw,
-        snap::PrimitiveType::Circle,
-    };
-
-    switch (mode_)
-    {
-    case Mode::CenterRadius:
-    case Mode::CenterDiameter:
-        request.drawState = snap::DrawState::Center;
-        if (step_ == Step::WaitingSecondInput)
-        {
-            request.drawState = snap::DrawState::Body;
-            request.anchors.push_back(
-                sketch::Point2{sketch::Vec2{points_[0].x, points_[0].y}});
-        }
-        break;
-
-    case Mode::DiameterTwoPoints:
-        request.drawState = snap::DrawState::Body;
-        if (step_ == Step::WaitingSecondInput)
-            request.anchors.push_back(
-                sketch::Point2{sketch::Vec2{points_[0].x, points_[0].y}});
-        break;
-
-    case Mode::ThreePoints:
-        request.drawState = snap::DrawState::Body;
-        if (step_ == Step::WaitingSecondInput)
-        {
-            request.anchors.push_back(
-                sketch::Point2{sketch::Vec2{points_[0].x, points_[0].y}});
-        }
-        else if (step_ == Step::WaitingThirdInput)
-        {
-            request.anchors.push_back(
-                sketch::Point2{sketch::Vec2{points_[0].x, points_[0].y}});
-            request.anchors.push_back(
-                sketch::Point2{sketch::Vec2{points_[1].x, points_[1].y}});
-        }
-        break;
-
-    case Mode::TangentTwoObjectsRadius:
-    case Mode::TangentThreeObjects:
-        break;
-    }
-
-    snapVisual(request);
-
-    if (!snap_results_.empty)
-    {
-        cursor.x = snap_results_.point.position.x;
-        cursor.y = snap_results_.point.position.y;
-    }
-
-    return cursor;
-}
 
 void CircleTool::onMouseMove(const input::MouseMoveEvent& e)
 {
@@ -168,6 +104,90 @@ void CircleTool::onMouseMove(const input::MouseMoveEvent& e)
     }
 }
 
+glm::dvec2 CircleTool::initSnap(const input::MouseMoveEvent& e) const
+{
+    snapTool_.updateActiveFromPicker(e);
+    glm::dvec2 cursor = screenToWorld(e.x, e.y);
+    snap::SnapRequest request{
+        core::sketch::Vec2{cursor.x, cursor.y},
+        snap::ActionType::Draw,
+        snap::PrimitiveType::Circle,
+    };
+
+    switch (mode_)
+    {
+    case Mode::CenterRadius:
+    case Mode::CenterDiameter:
+        request.drawState = snap::DrawState::Center;
+        if (step_ == Step::WaitingSecondInput)
+        {
+            request.drawState = snap::DrawState::Body;
+            request.anchors.push_back(
+                {
+                    sketch::Vec2{points_[0].x, points_[0].y},
+                    snap::AnchorRole::Center
+                }
+            );
+        }
+        break;
+
+    case Mode::DiameterTwoPoints:
+        request.drawState = snap::DrawState::Body;
+        if (step_ == Step::WaitingSecondInput)
+        {
+            request.anchors.push_back(
+                {
+                    sketch::Vec2{points_[0].x, points_[0].y},
+                    snap::AnchorRole::Body
+                }
+            );
+        }
+        break;
+
+    case Mode::ThreePoints:
+        request.drawState = snap::DrawState::Body;
+        if (step_ == Step::WaitingSecondInput)
+        {
+            request.anchors.push_back(
+                {
+                    sketch::Vec2{points_[0].x, points_[0].y},
+                    snap::AnchorRole::Body
+                }
+            );
+        }
+        else if (step_ == Step::WaitingThirdInput)
+        {
+            request.anchors.push_back(
+                {
+                    sketch::Vec2{points_[0].x, points_[0].y},
+                    snap::AnchorRole::Body
+                }
+            );
+            request.anchors.push_back(
+                {
+                    sketch::Vec2{points_[1].x, points_[1].y},
+                    snap::AnchorRole::Body
+                }
+            );
+        }
+        break;
+
+    case Mode::TangentTwoObjectsRadius:
+    case Mode::TangentThreeObjects:
+        break;
+    }
+
+    snapTool_.snapVisual(request);
+
+    if (!snapTool_.snap_results_.empty)
+    {
+        cursor.x = snapTool_.snap_results_.point.position.x;
+        cursor.y = snapTool_.snap_results_.point.position.y;
+    }
+
+    return cursor;
+}
+
 bool intersectLines(glm::dvec2 p1, glm::dvec2 d1, glm::dvec2 p2, glm::dvec2 d2, glm::dvec2& out)
 {
     double det = d1.x * d2.y - d1.y * d2.x;
@@ -194,7 +214,7 @@ void CircleTool::onMouseButton(const input::MouseButtonEvent& e)
 
     glm::dvec2 cursor = screenToWorld(e.x, e.y);
 
-    const auto currentSnap = snap_results_;
+    const auto currentSnap = snapTool_.snap_results_;
 
     if (!currentSnap.empty)
     {
@@ -221,17 +241,17 @@ void CircleTool::onMouseButton(const input::MouseButtonEvent& e)
 
         if (!firstSnap_.empty)
         {
-            applySnapConstraint(firstSnap_,
-                                centerFirstSnap ? centerRef : bodyRef);
+            snapTool_.applySnapConstraint(firstSnap_,
+                                          centerFirstSnap ? centerRef : bodyRef);
         }
 
         if (!secondSnap_.empty)
         {
-            applySnapConstraint(secondSnap_, bodyRef);
+            snapTool_.applySnapConstraint(secondSnap_, bodyRef);
         }
         if (!thirdSnap_.empty)
         {
-            applySnapConstraint(thirdSnap_, bodyRef);
+            snapTool_.applySnapConstraint(thirdSnap_, bodyRef);
         }
     };
 
@@ -415,7 +435,7 @@ void CircleTool::onKey(const input::KeyEvent& e)
 
 bool CircleTool::cancel()
 {
-    snapVisualClear();
+    snapTool_.snapVisualClear();
     if (points_.empty())
     {
         return {};

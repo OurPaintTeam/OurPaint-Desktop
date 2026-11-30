@@ -7,14 +7,20 @@
 #include "Camera2D.h"
 #include "OverlayModel.h"
 #include "IInteractionTool.h"
+#include "SnapResult.h"
 #include "ToolId.h"
 
-namespace app { class ConstraintLayout; }
+class SnapTool;
 
-class LineTool : public IInteractionTool {
+namespace app
+{
+    class ConstraintLayout;
+}
+
+class LineTool : public IInteractionTool
+{
 public:
-    explicit LineTool(core::Document& document, render::Camera2D& camera, snap::SnapSystem& snap, OverlayModel& overlay, Cpu2dPicker& picker,
-                     const app::ConstraintLayout& constraintLayout);
+    explicit LineTool(core::Document& document, render::Camera2D& camera, SnapTool& snap, OverlayModel& overlay);
 
     void onMouseMove(const input::MouseMoveEvent& e) override;
     void onMouseButton(const input::MouseButtonEvent& e) override;
@@ -24,7 +30,8 @@ public:
     void setSubToolType(ToolId subTool);
 
 private:
-    enum class State {
+    enum class State
+    {
         WaitingFirstPoint,
         WaitingSecondPoint
     };
@@ -42,6 +49,11 @@ private:
 
     ToolId subTool_ = ToolId::Line;
     std::optional<core::sketch::GeometryRef> previousEnd_;
+
+    SnapTool& snapTool_;
+    OverlayModel& overlay_;
+    core::Document& document_;
+    render::Camera2D& camera_;
 };
 
 #endif // ! OURPAINT_APPLICATION_LINE_TOOL_H_

@@ -137,12 +137,11 @@ void UIController::selectActiveObjects(ViewId view)
     if (it == views_.end() || !it->second){ return;}
 
     DocumentView& v = *it->second;
-    IInteractionTool* tool = v.editorSession_.activeTool();
-    if (!tool) {return;}
+    SnapTool* snap_tool = v.editorSession_.snapTool();
+    if (!snap_tool) {return;}
 
-    const bool captured = tool->refreshActiveObject();
-    if (captured) {
-        tool->refreshActiveVisual();
+    if (snap_tool->refreshActiveObject()) {
+        snap_tool->refreshActiveVisual();
     }
 
     for (const auto sibling : documentViews(v.id_)) {

@@ -1,0 +1,303 @@
+#include "SnapTool.h"
+
+#include "Cpu2dPicker.h"
+#include "Document.h"
+#include "OverlayModel.h"
+#include "SnapSystem.h"
+#include "constraints/ConstraintLayout.h"
+#include "GeometryTypes.h"
+
+SnapTool::SnapTool(core::Document& document, render::Camera2D& camera, snap::SnapSystem& snap,
+                   OverlayModel& overlay, Cpu2dPicker& picker,
+                   const app::ConstraintLayout& constraint_layout)
+    : document_(document), camera_(camera), overlay_(overlay),
+      picker_(picker), constraintLayout_(constraint_layout), snap_(snap)
+{
+}
+
+void SnapTool::snapVisualClear()
+{
+    snap_results_ = {};
+    overlay_.clearSnap();
+}
+
+void SnapTool::snapVisual(const snap::SnapRequest& request)
+{
+    snapVisualClear();
+    lastRequest_ = request;
+
+    const auto result = snap_.getSnapCandidates(request);
+
+    app::SnapFeedback feedback;
+    for (const auto& ref : activeObjects_)
+    {
+        feedback.sources.push_back(ref);
+    }
+
+    if (!result || result->empty)
+    {
+        overlay_.setSnapFeedback(std::move(feedback));
+        return;
+    }
+
+    snap_results_ = *result;
+    feedback.position = snap_results_.point.position;
+
+    const auto isSet = [](const core::sketch::GeometryRef& r)
+    {
+        return r.entity != core::sketch::EntityId{0};
+    };
+
+    // PointSnap
+    {
+        const auto& ps = snap_results_.pointSnap;
+        if (ps.kind != snap::PointSnapTypes::None)
+        {
+            if (isSet(ps.firstObject)) { feedback.sources.push_back(ps.firstObject); }
+            if (isSet(ps.secondObject)) { feedback.sources.push_back(ps.secondObject); }
+
+            if (feedback.glyph == app::SnapGlyph::None)
+            {
+                using PT = snap::PointSnapTypes;
+                switch (ps.kind)
+                {
+                case PT::Coincident:
+                    feedback.glyph = ps.firstObject.sub == core::sketch::SubElement::Whole
+                                         ? app::SnapGlyph::Point
+                                         : app::SnapGlyph::Endpoint;
+                    break;
+                case PT::Midpoint:
+                    feedback.glyph = app::SnapGlyph::Midpoint;
+                    break;
+                case PT::Intersection:
+                    feedback.glyph = app::SnapGlyph::Intersection;
+                    break;
+                default:
+                    break;
+                }
+            }
+        }
+    }
+
+    // DirectionSnap
+    {
+        const auto& ds = snap_results_.directionSnap;
+        if (ds.kind != snap::DirectionSnapTypes::None)
+        {
+            if (isSet(ds.object)) { feedback.sources.push_back(ds.object); }
+
+            if (feedback.glyph == app::SnapGlyph::None)
+            {
+                using DT = snap::DirectionSnapTypes;
+                switch (ds.kind)
+                {
+                case DT::Tangent:
+                    feedback.glyph = app::SnapGlyph::Point;
+                    break;
+                case DT::Horizontal:
+                case DT::Vertical:
+                case DT::Parallel:
+                case DT::Perpendicular:
+                    feedback.glyph = app::SnapGlyph::Direction;
+                    break;
+                default:
+                    break;
+                }
+            }
+        }
+    }
+
+    // RaysSnap
+    const auto addRayGuide = [&](const snap::RaySnap& r)
+    {
+        if (r.type == snap::TypeRays::None) { return; }
+        feedback.guides.push_back({r.ray, app::SnapGuideExtent::Segment});
+    };
+    addRayGuide(snap_results_.raysSnap.firstRaySnap);
+    addRayGuide(snap_results_.raysSnap.secondRaySnap);
+
+    if (feedback.glyph == app::SnapGlyph::None)
+    {
+        feedback.glyph = app::SnapGlyph::Direction;
+    }
+
+    overlay_.setSnapFeedback(std::move(feedback));
+}
+
+bool SnapTool::applySnapConstraint(const snap::SnapResult& result,
+                                   const core::sketch::GeometryRef& newPoint) const
+{
+    using PT = snap::PointSnapTypes;
+    using DT = snap::DirectionSnapTypes;
+    using TR = snap::TypeRays;
+    using CT = core::sketch::ConstraintType;
+    using core::sketch::GeometryRef;
+    using core::sketch::SubElement;
+
+    if (result.empty) { return false; }
+
+    const auto isSet = [](const GeometryRef& r)
+    {
+        return r.entity != core::sketch::EntityId{0};
+    };
+
+    const GeometryRef body{newPoint.entity, SubElement::Whole};
+
+    bool applied = false;
+    const auto add = [&](CT type, std::vector<GeometryRef> refs)
+    {
+        core::sketch::ConstraintDefinition def;
+        def.type = type;
+        def.refs = std::move(refs);
+        if (!document_.sketch().validateConstraint(def)) { return; }
+        const auto res = document_.sketch().addConstraint(def);
+        if (!res || !res.value().constraint) { return; }
+        applied = true;
+    };
+
+    // PointSnap -> Coincident / Midpoint / Coincident=2 for Intersection
+    const auto& ps = result.pointSnap;
+    switch (ps.kind)
+    {
+    case PT::Coincident:
+        if (isSet(ps.firstObject))
+        {
+            add(CT::Coincident, {newPoint, ps.firstObject});
+        }
+        break;
+
+    case PT::Midpoint:
+        if (isSet(ps.firstObject))
+        {
+            add(CT::Midpoint, {newPoint, ps.firstObject});
+        }
+        break;
+
+    case PT::Intersection:
+        if (isSet(ps.firstObject)) { add(CT::Coincident, {newPoint, ps.firstObject}); }
+        if (isSet(ps.secondObject)) { add(CT::Coincident, {newPoint, ps.secondObject}); }
+        break;
+
+    default:
+        break;
+    }
+
+    // DirectionSnap
+    const auto& ds = result.directionSnap;
+    switch (ds.kind)
+    {
+    case DT::Tangent:
+        if (isSet(ds.object)) add(CT::Tangent, {body, ds.object});
+        break;
+    case DT::Horizontal:
+        add(CT::Horizontal, {body});
+        break;
+    case DT::Vertical:
+        add(CT::Vertical, {body});
+        break;
+    case DT::Parallel:
+        if (isSet(ds.object)) add(CT::Parallel, {body, ds.object});
+        break;
+    case DT::Perpendicular:
+        if (isSet(ds.object)) add(CT::Perpendicular, {body, ds.object});
+        break;
+    default:
+        break;
+    }
+
+    // RaysSnap — only ContinuationRay
+    const auto applyContinuation = [&](const snap::RaySnap& r)
+    {
+        if (r.type != TR::ContinuationRay) { return; }
+        if (!isSet(r.sourceObject)) { return; }
+        add(CT::Coincident, {newPoint, r.sourceObject});
+    };
+    applyContinuation(result.raysSnap.firstRaySnap);
+    applyContinuation(result.raysSnap.secondRaySnap);
+
+    return applied;
+}
+
+bool SnapTool::updateActiveFromPicker(const input::MouseMoveEvent& e)
+{
+    lastMouseEvent_ = e;
+    hasLastMouseEvent_ = true;
+
+    const auto hit = picker_.pickAtScreenLogical(e.x, e.y, constraintLayout_);
+
+    if (!hit)
+    {
+        hoveredRef_ = geometry::GeometryRef();
+        hoverCaptured_ = false;
+        return false;
+    }
+
+    const auto* geom = std::get_if<GeometryPickResult>(&*hit);
+    if (!geom)
+    {
+        hoveredRef_ = geometry::GeometryRef();
+        hoverCaptured_ = false;
+        return false;
+    }
+
+    if (!document_.sketch().entity(geom->ref.entity))
+    {
+        hoveredRef_ = geometry::GeometryRef();
+        hoverCaptured_ = false;
+        return false;
+    }
+
+    if (hoveredRef_.entity != geom->ref.entity)
+    {
+        hoveredRef_ = geom->ref;
+        hoverStart_ = std::chrono::steady_clock::now();
+        hoverCaptured_ = false;
+        return false;
+    }
+
+    hoveredRef_ = geom->ref;
+
+    if (hoverCaptured_) { return false; }
+    if (std::chrono::steady_clock::now() - hoverStart_ < std::chrono::milliseconds(500)) { return false; }
+
+    const core::sketch::GeometryRef wholeRef{geom->ref.entity, core::sketch::SubElement::Whole};
+    const auto it = std::ranges::find_if(activeObjects_,
+                                         [&](const auto& r) { return r.entity == wholeRef.entity; });
+    if (it != activeObjects_.end())
+    {
+        activeObjects_.erase(it);
+        activeObjects_.push_back(wholeRef);
+    }
+    else
+    {
+        if (activeObjects_.size() >= 2) activeObjects_.erase(activeObjects_.begin());
+        activeObjects_.push_back(wholeRef);
+    }
+    hoverCaptured_ = true;
+    return true;
+}
+
+
+void SnapTool::clearActiveSnap()
+{
+    activeObjects_.clear();
+}
+
+bool SnapTool::refreshActiveObject()
+{
+    if (!hasLastMouseEvent_)
+    {
+        return false;
+    }
+    return updateActiveFromPicker(lastMouseEvent_);
+}
+
+
+void SnapTool::refreshActiveVisual()
+{
+    if (lastRequest_.action != snap::ActionType::None)
+    {
+        lastRequest_.activeObjects = activeObjects_;
+        snapVisual(lastRequest_);
+    }
+}

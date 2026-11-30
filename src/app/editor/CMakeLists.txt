@@ -32,6 +32,8 @@ add_library(ourpaint_editor STATIC
         tool/ArcTool.cc
         tool/ConstraintTool.cc
         tool/ConstructionTool.cc
+        tool/SnapTool.cc
+
         pick/Cpu2dPicker.cc
         SelectionModel.cc
         render/AxisTexts.cc

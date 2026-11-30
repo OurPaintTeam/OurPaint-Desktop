@@ -9,22 +9,31 @@
 #include "IInteractionTool.h"
 #include "ToolId.h"
 
+namespace core
+{
+    namespace sketch
+    {
+        class Sketch;
+    }
+
+    class Document;
+}
+
 class ConstraintActions;
 class Cpu2dPicker;
 class OverlayModel;
 
-namespace {
+namespace
+{
     using namespace core;
 }
 
-class ConstraintTool : public IInteractionTool {
+class ConstraintTool : public IInteractionTool
+{
 public:
     ConstraintTool(Document& document,
-                   render::Camera2D& camera,
-                   snap::SnapSystem& snap,
                    OverlayModel& overlay,
-                   Cpu2dPicker& picker,
-                   const app::ConstraintLayout& constraintLayout);
+                   Cpu2dPicker& picker);
 
     void onMouseMove(const input::MouseMoveEvent& e) override;
     void onMouseButton(const input::MouseButtonEvent& e) override;
@@ -51,7 +60,10 @@ private:
 
     std::vector<sketch::GeometryRef> refs_;
 
+    Document& document_;
     sketch::Sketch& sketch_;
+    OverlayModel& overlay_;
+    Cpu2dPicker& picker_;
 };
 
 #endif  // ! OURPAINT_APPLICATION_CONSTRAINT_TOOL_H_

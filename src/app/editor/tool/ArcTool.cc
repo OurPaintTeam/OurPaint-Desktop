@@ -2,16 +2,22 @@
 
 #include <iostream>
 
+#include "SnapRequest.h"
+#include "SnapTool.h"
 #include "../../../core/Document.h"
 #include "../../../render/RenderScene.h"
 #include "objects/Objects.h"
 
-ArcTool::ArcTool(Document& document, render::Camera2D& camera, snap::SnapSystem& snap, Cpu2dPicker& picker, OverlayModel& overlay,
-                     const app::ConstraintLayout& constraintLayout)
-    : IInteractionTool(document, camera, snap, overlay, picker, constraintLayout) {}
+ArcTool::ArcTool(Document& document, render::Camera2D& camera, SnapTool& snap,
+                 OverlayModel& overlay)
+    : IInteractionTool(), snapTool_(snap), overlay_(overlay), document_(document), camera_(camera)
+{
+}
 
-void ArcTool::setMode(Mode mode) {
-    if (mode_ == mode) {
+void ArcTool::setMode(Mode mode)
+{
+    if (mode_ == mode)
+    {
         return;
     }
 
@@ -19,7 +25,8 @@ void ArcTool::setMode(Mode mode) {
     reset();
 }
 
-void ArcTool::reset() {
+void ArcTool::reset()
+{
     points_.clear();
     step_ = Step::WaitingFirstInput;
     overlay_.clearPreview();
@@ -30,7 +37,7 @@ void ArcTool::reset() {
 
 glm::dvec2 ArcTool::initSnap(const input::MouseMoveEvent& e)
 {
-    updateActiveFromPicker(e);
+    snapTool_.updateActiveFromPicker(e);
 
     glm::dvec2 cursor = screenToWorld(e.x, e.y);
 
@@ -51,71 +58,95 @@ glm::dvec2 ArcTool::initSnap(const input::MouseMoveEvent& e)
         {
             request.drawState = snap::DrawState::Body;
             request.anchors.push_back(
-                core::sketch::Point2{core::sketch::Vec2{points_[0].x, points_[0].y}});
+                {
+                    sketch::Vec2{points_[0].x, points_[0].y},
+                    snap::AnchorRole::Start
+                }
+            );
         }
         else if (step_ == Step::WaitingThirdInput)
         {
             request.drawState = snap::DrawState::End;
             request.anchors.push_back(
-                core::sketch::Point2{core::sketch::Vec2{points_[0].x, points_[0].y}});
+                {
+                    sketch::Vec2{points_[0].x, points_[0].y},
+                    snap::AnchorRole::Start
+                }
+            );
             request.anchors.push_back(
-                core::sketch::Point2{core::sketch::Vec2{points_[1].x, points_[1].y}});
+                {
+                    sketch::Vec2{points_[0].x, points_[0].y},
+                    snap::AnchorRole::Body
+                }
+            );
         }
         break;
     }
 
-    snapVisual(request);
+    snapTool_.snapVisual(request);
 
-    if (!snap_results_.empty)
+    if (!snapTool_.snap_results_.empty)
     {
-        cursor.x = snap_results_.point.position.x;
-        cursor.y = snap_results_.point.position.y;
+        cursor.x = snapTool_.snap_results_.point.position.x;
+        cursor.y = snapTool_.snap_results_.point.position.y;
     }
 
     return cursor;
 }
 
-void ArcTool::onMouseMove(const input::MouseMoveEvent& e) {
+void ArcTool::onMouseMove(const input::MouseMoveEvent& e)
+{
     glm::dvec2 cursor = screenToWorld(e.x, e.y); // if !snap
     cursor = initSnap(e);
 
-    switch (mode_) {
-        case Mode::ThreePoints:
-            if (step_ == Step::WaitingFirstInput) {
-            }else  if (step_ == Step::WaitingSecondInput) {
-            }else if (step_ == Step::WaitingThirdInput) {
-
-                Arc ca = buildArcFromThreePoints(points_[0], points_[1], cursor);
-                if (ca.valid) {
-                    if (!overlay_.arcs_.empty()) {
-                        overlay_.arcs_[0].r = ca.r;
-                        overlay_.arcs_[0].cx = ca.cx;
-                        overlay_.arcs_[0].cy = ca.cy;
-                        overlay_.arcs_[0].startAngle = ca.startAngle;
-                        overlay_.arcs_[0].endAngle = ca.endAngle;
-                    }
-                    if (overlay_.points_.size() > 3) {
-                        overlay_.points_[2].x = cursor.x;
-                        overlay_.points_[2].y = cursor.y;
-                        overlay_.points_[3].x = ca.cx;
-                        overlay_.points_[3].y = ca.cy;
-                    }
+    switch (mode_)
+    {
+    case Mode::ThreePoints:
+        if (step_ == Step::WaitingFirstInput)
+        {
+        }
+        else if (step_ == Step::WaitingSecondInput)
+        {
+        }
+        else if (step_ == Step::WaitingThirdInput)
+        {
+            Arc ca = buildArcFromThreePoints(points_[0], points_[1], cursor);
+            if (ca.valid)
+            {
+                if (!overlay_.arcs_.empty())
+                {
+                    overlay_.arcs_[0].r = ca.r;
+                    overlay_.arcs_[0].cx = ca.cx;
+                    overlay_.arcs_[0].cy = ca.cy;
+                    overlay_.arcs_[0].startAngle = ca.startAngle;
+                    overlay_.arcs_[0].endAngle = ca.endAngle;
                 }
-
-            } else if (step_ == Step::WaitingSecondInput) {
+                if (overlay_.points_.size() > 3)
+                {
+                    overlay_.points_[2].x = cursor.x;
+                    overlay_.points_[2].y = cursor.y;
+                    overlay_.points_[3].x = ca.cx;
+                    overlay_.points_[3].y = ca.cy;
+                }
             }
-            break;
+        }
+        else if (step_ == Step::WaitingSecondInput)
+        {
+        }
+        break;
     }
 }
 
-void ArcTool::onMouseButton(const input::MouseButtonEvent& e) {
-    if (!(e.button == input::MouseButton::Left && e.action == input::MouseButtonAction::Press)) {
+void ArcTool::onMouseButton(const input::MouseButtonEvent& e)
+{
+    if (!(e.button == input::MouseButton::Left && e.action == input::MouseButtonAction::Press))
+    {
         return;
     }
 
     glm::dvec2 cursor = screenToWorld(e.x, e.y);
 
-    const auto currentSnap = snap_results_;
+    const auto currentSnap = snapTool_.snap_results_;
 
     if (!currentSnap.empty)
     {
@@ -142,81 +173,92 @@ void ArcTool::onMouseButton(const input::MouseButtonEvent& e) {
     {
         if (!startSnap.empty)
         {
-            applySnapConstraint(startSnap,
-                core::sketch::GeometryRef{arcId, core::sketch::SubElement::Start});
+            snapTool_.applySnapConstraint(startSnap,
+                                          core::sketch::GeometryRef{arcId, core::sketch::SubElement::Start});
         }
 
         if (!endSnap.empty)
         {
-            applySnapConstraint(endSnap,
-                core::sketch::GeometryRef{arcId, core::sketch::SubElement::End});
+            snapTool_.applySnapConstraint(endSnap,
+                                          core::sketch::GeometryRef{arcId, core::sketch::SubElement::End});
         }
 
         if (!bodySnap.empty)
         {
-            applySnapConstraint(bodySnap,
-                core::sketch::GeometryRef{arcId, core::sketch::SubElement::Whole});
+            snapTool_.applySnapConstraint(bodySnap,
+                                          core::sketch::GeometryRef{arcId, core::sketch::SubElement::Whole});
         }
     };
 
-    switch (mode_) {
-        case Mode::ThreePoints:
-            if (step_ == Step::WaitingFirstInput) {
+    switch (mode_)
+    {
+    case Mode::ThreePoints:
+        if (step_ == Step::WaitingFirstInput)
+        {
+            points_.push_back(cursor);
+            overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
+            step_ = Step::WaitingSecondInput;
+        }
+        else if (step_ == Step::WaitingSecondInput)
+        {
+            points_.push_back(cursor);
+            overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
+            overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
+            overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
+            overlay_.arcs_.push_back(OverlayModel::Arc()); // just init
+            step_ = Step::WaitingThirdInput;
+        }
+        else if (step_ == Step::WaitingThirdInput)
+        {
+            points_.push_back(cursor);
 
-                points_.push_back(cursor);
-                overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
-                step_ = Step::WaitingSecondInput;
-            } else if (step_ == Step::WaitingSecondInput) {
+            Arc a = buildArcFromThreePoints(points_[0], points_[1], points_[2]);
 
-                points_.push_back(cursor);
-                overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
-                overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
-                overlay_.points_.push_back(OverlayModel::Point(cursor.x, cursor.y));
-                overlay_.arcs_.push_back(OverlayModel::Arc());  // just init
-                step_ = Step::WaitingThirdInput;
-            } else if (step_ == Step::WaitingThirdInput) {
-
-                points_.push_back(cursor);
-
-                Arc a = buildArcFromThreePoints(points_[0], points_[1], points_[2]);
-
-                if (!a.valid) {
-                    reset();
-                    break;
-                }
-
-                sketch::Vec2 center = {a.cx, a.cy};
-                sketch::Vec2 start  = {a.cx + a.r * std::cos(a.startAngle),
-                                       a.cy + a.r * std::sin(a.startAngle)};
-                sketch::Vec2 end    = {a.cx + a.r * std::cos(a.endAngle),
-                                       a.cy + a.r * std::sin(a.endAngle)};
-
-                auto arcResult = document_.sketch().addArc(center, start, end);
-
-                const auto arcId = arcResult.value();
-
-                const bool swapEnds = start.x > end.x;
-
-                const auto& startSnap = swapEnds ? thirdSnap_ : firstSnap_;
-                const auto& endSnap   = swapEnds ? firstSnap_ : thirdSnap_;
-                const auto& bodySnap  = secondSnap_;
-
-                applyArcSnaps(arcId, startSnap, endSnap, bodySnap);
-
+            if (!a.valid)
+            {
                 reset();
-
-                document_.sketch().pushState(); // FOR UNDO/REDO
+                break;
             }
-            break;
+
+            sketch::Vec2 center = {a.cx, a.cy};
+            sketch::Vec2 start = {
+                a.cx + a.r * std::cos(a.startAngle),
+                a.cy + a.r * std::sin(a.startAngle)
+            };
+            sketch::Vec2 end = {
+                a.cx + a.r * std::cos(a.endAngle),
+                a.cy + a.r * std::sin(a.endAngle)
+            };
+
+            auto arcResult = document_.sketch().addArc(center, start, end);
+
+            const auto arcId = arcResult.value();
+
+            const bool swapEnds = start.x > end.x;
+
+            const auto& startSnap = swapEnds ? thirdSnap_ : firstSnap_;
+            const auto& endSnap = swapEnds ? firstSnap_ : thirdSnap_;
+            const auto& bodySnap = secondSnap_;
+
+            applyArcSnaps(arcId, startSnap, endSnap, bodySnap);
+
+            reset();
+
+            document_.sketch().pushState(); // FOR UNDO/REDO
+        }
+        break;
     }
 }
 
-void ArcTool::onKey(const input::KeyEvent& e) {
+void ArcTool::onKey(const input::KeyEvent& e)
+{
     (void)e;
 }
 
-bool ArcTool::cancel() {
-    if (points_.empty()) {
+bool ArcTool::cancel()
+{
+    if (points_.empty())
+    {
         return {};
     }
 
@@ -224,11 +266,13 @@ bool ArcTool::cancel() {
     return false;
 }
 
-glm::dvec2 ArcTool::screenToWorld(double x, double y) const {
+glm::dvec2 ArcTool::screenToWorld(double x, double y) const
+{
     return camera_.screenLogicalToWorld({x, y});
 }
 
-ArcTool::Arc ArcTool::buildArcFromThreePoints(const glm::dvec2& p0, const glm::dvec2& p1, const glm::dvec2& p2) {
+ArcTool::Arc ArcTool::buildArcFromThreePoints(const glm::dvec2& p0, const glm::dvec2& p1, const glm::dvec2& p2)
+{
     const double x0 = p0.x;
     const double y0 = p0.y;
     const double x1 = p1.x;
@@ -246,7 +290,8 @@ ArcTool::Arc ArcTool::buildArcFromThreePoints(const glm::dvec2& p0, const glm::d
 
     // Points are (almost) collinear -> circle is undefined
     const double eps = 1e-10;
-    if (std::fabs(det) < eps) {
+    if (std::fabs(det) < eps)
+    {
         return {0, 0, 0, 0, 0, false};
     }
 
@@ -278,10 +323,12 @@ ArcTool::Arc ArcTool::buildArcFromThreePoints(const glm::dvec2& p0, const glm::d
     const double r = std::hypot(x0 - cx, y0 - cy);
 
     // Normalize angle to [0, 2pi)
-    auto normalizeAngle = [&](double a) -> double {
+    auto normalizeAngle = [&](double a) -> double
+    {
         constexpr double TAU = 2.0 * M_PI;
         a = std::fmod(a, TAU);
-        if (a < 0.0) {
+        if (a < 0.0)
+        {
             a += TAU;
         }
         return a;
@@ -291,7 +338,7 @@ ArcTool::Arc ArcTool::buildArcFromThreePoints(const glm::dvec2& p0, const glm::d
     auto angleOf = [&](double x, double y) -> double { return normalizeAngle(std::atan2(y - cy, x - cx)); };
 
     const double a0 = angleOf(x0, y0);
-    const double a1m = angleOf(x1, y1);  // middle point
+    const double a1m = angleOf(x1, y1); // middle point
     const double a2 = angleOf(x2, y2);
 
     double startAngle;
@@ -304,14 +351,18 @@ ArcTool::Arc ArcTool::buildArcFromThreePoints(const glm::dvec2& p0, const glm::d
     - If start <= end: simple interval [start, end]
     - If start > end: arc crosses 2pi -> angle >= start OR angle <= end
     */
-    auto angleOnCCWArc = [&](double angle, double start, double end) -> bool {
+    auto angleOnCCWArc = [&](double angle, double start, double end) -> bool
+    {
         angle = normalizeAngle(angle);
         start = normalizeAngle(start);
         end = normalizeAngle(end);
 
-        if (start <= end) {
+        if (start <= end)
+        {
             return angle >= start && angle <= end;
-        } else {
+        }
+        else
+        {
             return angle >= start || angle <= end;
         }
     };
@@ -323,10 +374,13 @@ ArcTool::Arc ArcTool::buildArcFromThreePoints(const glm::dvec2& p0, const glm::d
 
     We select the arc that contains p1.
     */
-    if (angleOnCCWArc(a1m, a0, a2)) {
+    if (angleOnCCWArc(a1m, a0, a2))
+    {
         startAngle = a0;
         endAngle = a2;
-    } else {
+    }
+    else
+    {
         startAngle = a2;
         endAngle = a0;
     }

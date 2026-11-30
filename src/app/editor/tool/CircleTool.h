@@ -10,12 +10,18 @@
 #include "../OverlayModel.h"
 #include "Document.h"
 #include "IInteractionTool.h"
+#include "SnapTool.h"
 
-namespace app { class ConstraintLayout; }
+namespace app
+{
+    class ConstraintLayout;
+}
 
-class CircleTool : public IInteractionTool {
+class CircleTool : public IInteractionTool
+{
 public:
-    enum class Mode {
+    enum class Mode
+    {
         CenterRadius,
         CenterDiameter,
         DiameterTwoPoints,
@@ -25,12 +31,8 @@ public:
     };
 
 public:
-    explicit CircleTool(Document& document,
-                        render::Camera2D& camera,
-                        snap::SnapSystem& snap,
-                        Cpu2dPicker& picker,
-                        OverlayModel& overlay,
-                     const app::ConstraintLayout& constraintLayout);
+    explicit CircleTool(core::Document& document, render::Camera2D& camera, SnapTool& snap, Cpu2dPicker& picker,
+                        OverlayModel& overlay);
 
     void setMode(Mode mode);
 
@@ -40,7 +42,8 @@ public:
     bool cancel() override;
 
 private:
-    enum class Step {
+    enum class Step
+    {
         WaitingFirstInput,
         WaitingSecondInput,
         WaitingThirdInput
@@ -50,14 +53,17 @@ private:
     glm::dvec2 screenToWorld(double x, double y) const;
     void reset();
 
-    struct Circle {
+    struct Circle
+    {
         double cx;
         double cy;
         double r;
     };
-    static std::optional<Circle> buildCircleFromThreePoints(const glm::dvec2& p0, const glm::dvec2& p1, const glm::dvec2& p2);
+
+    static std::optional<Circle> buildCircleFromThreePoints(const glm::dvec2& p0, const glm::dvec2& p1,
+                                                            const glm::dvec2& p2);
     core::sketch::Result<core::sketch::EntityId> pushCircleToModel(const Circle& c) const;
-    glm::dvec2 initSnap(const input::MouseMoveEvent& e);
+    glm::dvec2 initSnap(const input::MouseMoveEvent& e) const;
 
 private:
     Mode mode_ = Mode::CenterRadius;
@@ -69,6 +75,12 @@ private:
     snap::SnapResult firstSnap_;
     snap::SnapResult secondSnap_;
     snap::SnapResult thirdSnap_;
+
+    SnapTool& snapTool_;
+    OverlayModel& overlay_;
+    Document& document_;
+    Cpu2dPicker& picker_;
+    render::Camera2D& camera_;
 };
 
 #endif // ! OURPAINT_APPLICATION_CIRCLE_TOOL_H_

@@ -2,23 +2,29 @@
 
 #include <iostream>
 
+#include "SnapTool.h"
 #include "../../../core/Document.h"
-#include "objects/Objects.h"
 
-PointTool::PointTool(core::Document& document, render::Camera2D& camera, snap::SnapSystem& snap, OverlayModel& overlay, Cpu2dPicker& picker,
-                     const app::ConstraintLayout& constraintLayout)
-    : IInteractionTool(document, camera, snap, overlay, picker, constraintLayout) {}
-
-void PointTool::onMouseMove(const input::MouseMoveEvent& e) {
-    // SNAP
-    updateActiveFromPicker(e);
-    glm::dvec2 v = camera_.screenLogicalToWorld({e.x, e.y});
-    snap::SnapRequest request{core::sketch::Vec2{v.x, v.y}, snap::ActionType::Draw, snap::PrimitiveType::Point, snap::DrawState::Start};
-    snapVisual(request);
+PointTool::PointTool(core::Document& document, render::Camera2D& camera, SnapTool& snap)
+    : IInteractionTool(), snapTool_(snap), camera_(camera), document_(document)
+{
 }
 
-void PointTool::onMouseButton(const input::MouseButtonEvent& e) {
-    if (e.button != input::MouseButton::Left || e.action != input::MouseButtonAction::Press) {
+void PointTool::onMouseMove(const input::MouseMoveEvent& e)
+{
+    // SNAP
+    snapTool_.updateActiveFromPicker(e);
+    glm::dvec2 v = camera_.screenLogicalToWorld({e.x, e.y});
+    snap::SnapRequest request{
+        core::sketch::Vec2{v.x, v.y}, snap::ActionType::Draw, snap::PrimitiveType::Point, snap::DrawState::Start
+    };
+    snapTool_.snapVisual(request);
+}
+
+void PointTool::onMouseButton(const input::MouseButtonEvent& e)
+{
+    if (e.button != input::MouseButton::Left || e.action != input::MouseButtonAction::Press)
+    {
         return;
     }
 
@@ -26,14 +32,18 @@ void PointTool::onMouseButton(const input::MouseButtonEvent& e) {
 
 
     auto addResult = document_.sketch().addPoint({v.x, v.y});
-    if (!addResult) {
+    if (!addResult)
+    {
         std::cout << "addPoint failed\n";
         return;
     }
     const auto newPointId = addResult.value();
 
-    if (!snap_results_.empty) {
-        if (const core::sketch::GeometryRef ref{newPointId, core::sketch::SubElement::Whole}; applySnapConstraint(snap_results_, ref)) {
+    if (!snapTool_.snap_results_.empty)
+    {
+        if (const core::sketch::GeometryRef ref{newPointId, core::sketch::SubElement::Whole};
+            snapTool_.applySnapConstraint(snapTool_.snap_results_, ref))
+        {
         }
     }
 

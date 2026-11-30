@@ -4,13 +4,11 @@
 #include <iostream>
 
 #include "Document.h"
-#include "DocumentManager.h"
+#include "SnapTool.h"
 #include "objects/Objects.h"
 
-LineTool::LineTool(core::Document& document, render::Camera2D& camera, snap::SnapSystem& snap,
-                   OverlayModel& overlay, Cpu2dPicker& picker,
-                   const app::ConstraintLayout& constraintLayout)
-    : IInteractionTool(document, camera, snap, overlay, picker, constraintLayout)
+LineTool::LineTool(core::Document& document, render::Camera2D& camera, SnapTool& snap, OverlayModel& overlay)
+    : IInteractionTool(), snapTool_(snap), overlay_(overlay), document_(document), camera_(camera)
 {
 }
 
@@ -18,7 +16,7 @@ void LineTool::beginSegmentPreview(glm::dvec2 start)
 {
     firstPoint_ = start;
     state_ = State::WaitingSecondPoint;
-    snapVisualClear();
+    snapTool_.snapVisualClear();
     overlay_.clearPreview();
     overlay_.points_.emplace_back(start.x, start.y);
     overlay_.points_.emplace_back(start.x, start.y);
@@ -37,17 +35,22 @@ glm::dvec2 LineTool::updateCursor(glm::dvec2 cursor, input::Modifiers modifiers)
     if (state_ == State::WaitingSecondPoint)
     {
         request.drawState = snap::DrawState::End;
-        request.anchors.push_back({{firstPoint_.x, firstPoint_.y}});
+        request.anchors.push_back(
+            {
+                core::sketch::Vec2{firstPoint_.x, firstPoint_.y},
+                snap::AnchorRole::Start
+            }
+        );
     }
-    request.activeObjects = activeObjects_;
+    request.activeObjects = snapTool_.activeObjects_;
 
-    snapVisual(request);
+    snapTool_.snapVisual(request);
 
     cursorPoint_ = cursor;
-    if (!snap_results_.empty)
+    if (!snapTool_.snap_results_.empty)
     {
-        cursorPoint_.x = snap_results_.point.position.x;
-        cursorPoint_.y = snap_results_.point.position.y;
+        cursorPoint_.x = snapTool_.snap_results_.point.position.x;
+        cursorPoint_.y = snapTool_.snap_results_.point.position.y;
     }
 
     return updatePreview();
@@ -92,7 +95,7 @@ glm::dvec2 LineTool::applyShiftConstraint(glm::dvec2 cursor, input::Modifiers mo
 
 void LineTool::onMouseMove(const input::MouseMoveEvent& e)
 {
-    updateActiveFromPicker(e);
+    snapTool_.updateActiveFromPicker(e);
     updateCursor(camera_.screenLogicalToWorld({e.x, e.y}), e.modifiers);
 }
 
@@ -105,7 +108,7 @@ void LineTool::onMouseButton(const input::MouseButtonEvent& e)
 
     glm::dvec2 point = updateCursor(camera_.screenLogicalToWorld({e.x, e.y}), e.modifiers);
 
-    const auto currentSnap = snap_results_;
+    const auto currentSnap = snapTool_.snap_results_;
 
     if (!currentSnap.empty)
     {
@@ -139,8 +142,8 @@ void LineTool::onMouseButton(const input::MouseButtonEvent& e)
     const core::sketch::GeometryRef startRef{lineId, core::sketch::SubElement::Start};
     const core::sketch::GeometryRef endRef{lineId, core::sketch::SubElement::End};
 
-    if (!firstSnap_.empty) { applySnapConstraint(firstSnap_, startRef); }
-    if (!currentSnap.empty) { applySnapConstraint(currentSnap, endRef); }
+    if (!firstSnap_.empty) { snapTool_.applySnapConstraint(firstSnap_, startRef); }
+    if (!currentSnap.empty) { snapTool_.applySnapConstraint(currentSnap, endRef); }
     else if (input::has_flag(e.modifiers, input::Modifiers::Shift))
     {
         if (point.y == firstPoint_.y && point.x != firstPoint_.x)
@@ -201,7 +204,7 @@ void LineTool::onKey(const input::KeyEvent& e)
 
 bool LineTool::cancel()
 {
-    snapVisualClear();
+    snapTool_.snapVisualClear();
     overlay_.clearPreview();
 
     if (state_ == State::WaitingSecondPoint)
