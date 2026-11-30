@@ -17,14 +17,15 @@ SketchEditor::SketchEditor(Document& document, render::Camera2D& camera, Overlay
     , overlay_(overlay)
     , snap_(document_.sketch(), camera_)
     , picker_(document_.sketch(), camera_)
-    , cursorTool_(document_, camera_, snap_, picker_, overlay_, constraintLayout, constraintPresentation)
-    , pointTool_(document_, camera_, snap_, overlay_, picker_)
-    , lineTool_(document_, camera_, snap_, overlay_, picker_)
-    , circleTool_(document_, camera_, snap_, picker_, overlay_)
-    , arcTool_(document_, camera_, snap_, picker_, overlay_)
-    , bezierTool_(document_, camera_, snap_, overlay_, picker_)
-    , constraintTool_(document_, camera_, snap_, overlay_, picker_)
-    , constructionTool_(document_, camera_, snap_, overlay_, picker_, constraintLayout) {
+    , snapTool_(document,camera,snap_,overlay_,picker_,constraintLayout)
+    , cursorTool_(document_, camera_, snapTool_, picker_, overlay_, constraintPresentation, constraintLayout)
+    , pointTool_(document_, camera_, snapTool_)
+    , lineTool_(document_, camera_, snapTool_, overlay_)
+    , circleTool_(document_, camera_, snapTool_, picker_, overlay_)
+    , arcTool_(document_, camera_, snapTool_, overlay_)
+    , bezierTool_(document_, camera_, snapTool_, overlay_)
+    , constraintTool_(document_, overlay_, picker_)
+    , constructionTool_(document_, overlay_, picker_, constraintLayout) {
     activeTool_ = &cursorTool_;
 }
 
@@ -36,6 +37,8 @@ void SketchEditor::selectTool(ToolId id, std::optional<double> value) {
         return;
     }
     activeTool_->cancel();
+    snapTool_.clearActiveSnap();
+    snapTool_.snapVisualClear();
 
     switch (id) {
         // First group
@@ -125,6 +128,11 @@ void SketchEditor::selectTool(ToolId id, std::optional<double> value) {
 
 IInteractionTool* SketchEditor::activeTool() {
     return activeTool_;
+}
+
+SnapTool* SketchEditor::snapTool()
+{
+    return &snapTool_;
 }
 
 ToolId SketchEditor::activeToolId() const noexcept { return activeToolId_; }

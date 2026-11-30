@@ -6,7 +6,24 @@ add_library(ourpaint_editor STATIC
         render/constraints/DimensionLayout.cc
         ViewportController.cc
         SketchEditor.cc
+
         snap/SnapSystem.cc
+        snap/SnapCandidateSelector.cc
+        snap/RayEventResolver.cc
+        snap/algorithms/Tangent.cc
+        snap/algorithms/SnapObjectUtils.cc
+        snap/algorithms/SnapCollectorUtils.cc
+        snap/algorithms/SketchGeometryProvider.cc
+        snap/algorithms/Midpoint.cc
+        snap/algorithms/Intersection.cc
+        snap/algorithms/GeometryRefUtils.cc
+        snap/algorithms/GeometryQueries.cc
+        snap/algorithms/DirectionProjection.cc
+        snap/algorithms/Direction.cc
+        snap/algorithms/Coincident.cc
+        snap/algorithms/CameraMetrics.cc
+        snap/algorithms/Alignment.cc
+
         tool/PointTool.cc
         tool/LineTool.cc
         tool/CircleTool.cc
@@ -15,6 +32,8 @@ add_library(ourpaint_editor STATIC
         tool/ArcTool.cc
         tool/ConstraintTool.cc
         tool/ConstructionTool.cc
+        tool/SnapTool.cc
+
         pick/Cpu2dPicker.cc
         SelectionModel.cc
         render/AxisTexts.cc

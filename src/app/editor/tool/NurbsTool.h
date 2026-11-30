@@ -8,10 +8,14 @@
 #include "../../../render/RenderScene.h"
 #include "../OverlayModel.h"
 #include "IInteractionTool.h"
+#include "constraints/ConstraintLayout.h"
 
-class NurbsTool : public IInteractionTool {
+class SnapTool;
+
+class NurbsTool : public IInteractionTool
+{
 public:
-    explicit NurbsTool(core::Document& document, render::Camera2D& camera, snap::SnapSystem& snap, OverlayModel& overlay, Cpu2dPicker& picker);
+    explicit NurbsTool(core::Document& document, render::Camera2D& camera, SnapTool& snap, OverlayModel& overlay);
 
     void onMouseMove(const input::MouseMoveEvent& e) override;
     void onMouseButton(const input::MouseButtonEvent& e) override;
@@ -21,6 +25,11 @@ public:
 private:
     unsigned int degree = 3;
     std::vector<glm::dvec2> points_;
+
+    SnapTool& snapTool_;
+    OverlayModel& overlay_;
+    core::Document& document_;
+    render::Camera2D& camera_;
 };
 
 #endif // ! OURPAINT_APPLICATION_CUBIC_BEZIER_TOOL_H_

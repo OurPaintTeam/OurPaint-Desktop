@@ -34,6 +34,7 @@ public:
     bool canToggleConstruction() const { return constructionTool_.canToggle(); }
 
     IInteractionTool* activeTool();
+    SnapTool* snapTool();
     ToolId activeToolId() const noexcept;
     // Called synchronously after a tool or mode change; does not replay the current state.
     void setToolChangedCallback(ToolChangedCallback callback);
@@ -58,6 +59,7 @@ private:
     CircleTool circleTool_;
     ArcTool arcTool_;
     NurbsTool bezierTool_;
+    SnapTool snapTool_;
 
     ConstraintTool constraintTool_;
     ConstructionTool constructionTool_;

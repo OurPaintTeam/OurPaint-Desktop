@@ -9,6 +9,7 @@ namespace app {
 
 // Presentation symbols, independent of the snap engine's candidate types.
 enum class SnapGlyph {
+    None,
     Point,
     Endpoint,
     Midpoint,
@@ -33,7 +34,7 @@ struct SnapGuide {
 // The producer must replace or clear it when its input/model context changes.
 struct SnapFeedback {
     core::sketch::Vec2 position;
-    SnapGlyph glyph = SnapGlyph::Point;
+    SnapGlyph glyph = SnapGlyph::None;
     // Whole highlights a curve; Start/End/Center highlight only that point site.
     std::vector<core::sketch::GeometryRef> sources;
     std::vector<SnapGuide> guides;

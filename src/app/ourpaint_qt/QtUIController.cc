@@ -95,6 +95,12 @@ QtUIController::Window& QtUIController::createWindow(bool light) {
             controller_.setActiveDocumentView(result.active);
         }
     };
+    result.viewport->mouseStopped = [this, &result] {
+        if (!result.closing && result.active != app::InvalidViewId) {
+            controller_.selectActiveObjects(result.active);
+        }
+    };
+
     return result;
 }
 

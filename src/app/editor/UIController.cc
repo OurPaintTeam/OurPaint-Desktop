@@ -129,6 +129,26 @@ void UIController::setActiveDocumentView(ViewId view) {
     }
 }
 
+void UIController::selectActiveObjects(ViewId view)
+{
+    if (view == InvalidViewId) {return;}
+
+    const auto it = views_.find(view);
+    if (it == views_.end() || !it->second){ return;}
+
+    DocumentView& v = *it->second;
+    SnapTool* snap_tool = v.editorSession_.snapTool();
+    if (!snap_tool) {return;}
+
+    if (snap_tool->refreshActiveObject()) {
+        snap_tool->refreshActiveVisual();
+    }
+
+    for (const auto sibling : documentViews(v.id_)) {
+        requestRedraw(sibling);
+    }
+}
+
 void UIController::selectTool(ViewId view, ToolId tool, std::optional<double> value) {
     if (const auto it = views_.find(view); it != views_.end()) {
         it->second->editorSession_.selectTool(tool, value);
