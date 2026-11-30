@@ -15,9 +15,13 @@ namespace snap::util
                            const std::vector<GeometryRef>& forbidden) noexcept;
 
     void setSnapObjects(PointSnap& snap, PointSnapTypes kind, GeometryRef first,
-                        GeometryRef second = GeometryRef{core::sketch::EntityId{0}, core::sketch::SubElement::Whole}) noexcept;
+                        GeometryRef second = GeometryRef{
+                            core::sketch::EntityId{0}, core::sketch::SubElement::Whole
+                        }) noexcept;
     void setSnapObjects(DirectionSnap& snap, DirectionSnapTypes kind, GeometryRef first,
-                        GeometryRef second = GeometryRef{core::sketch::EntityId{0}, core::sketch::SubElement::Whole}) noexcept;
+                        GeometryRef second = GeometryRef{
+                            core::sketch::EntityId{0}, core::sketch::SubElement::Whole
+                        }) noexcept;
     std::vector<GeometryRef> snapObjects(const PointSnap& snap);
     std::vector<GeometryRef> snapObjects(const DirectionSnap& snap);
 } // namespace snap::util

@@ -21,7 +21,6 @@ namespace core::sketch
 
 namespace snap
 {
-
     class SnapSystem
     {
     public:
