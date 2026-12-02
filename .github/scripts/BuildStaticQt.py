@@ -53,7 +53,8 @@ def main():
                     "system_png", "system_jpeg", "system_sqlite"):
         options.append(f"-DFEATURE_{feature}=OFF")
     if os.name == "nt":
-        options += ["-DFEATURE_static_runtime=ON", "-DINPUT_openssl=no", "-DFEATURE_schannel=ON"]
+        options += ["-DFEATURE_static_runtime=ON", "-DINPUT_openssl=no", "-DFEATURE_schannel=ON",
+                    "-DFEATURE_system_libb2=OFF", "-DFEATURE_brotli=OFF"]
     else:
         options += ["-DFEATURE_xcb=ON", "-DFEATURE_glib=OFF", "-DFEATURE_icu=OFF",
                     "-DINPUT_openssl=linked", "-DOPENSSL_USE_STATIC_LIBS=TRUE"]
