@@ -24,7 +24,7 @@ if (MINGW AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND qt_core_type STREQUAL "ST
 endif ()
 
 if (qt_core_type STREQUAL "STATIC_LIBRARY")
-    cmake_language(DEFER DIRECTORY "${CMAKE_SOURCE_DIR}" CALL qt_finalize_executable ourpaint_qt)
+    cmake_language(DEFER CALL qt_finalize_executable ourpaint_qt)
 endif ()
 
 set_target_properties(ourpaint_qt PROPERTIES UNITY_BUILD OFF)

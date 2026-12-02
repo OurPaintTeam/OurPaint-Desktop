@@ -31,6 +31,11 @@ def inspect_binary(binary):
         external = [name for name in libraries if name.startswith(("libQt", "libstdc++", "libgcc_s"))]
     if external:
         raise RuntimeError(f"Unexpected shared libraries in {binary.name}: {external}")
+    if binary.stem == "ourpaint_qt":
+        plugin = "QWindowsIntegrationPlugin" if os.name == "nt" else "QXcbIntegrationPlugin"
+        symbols = run("nm", "--defined-only", "--demangle", str(binary))
+        if f"qt_static_plugin_{plugin}()" not in symbols:
+            raise RuntimeError(f"Missing static Qt platform plugin in {binary.name}: {plugin}")
     return "\n".join(libraries) + "\n"
 
 
