@@ -92,10 +92,12 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/qt-static
-          key: qt-static-${{ runner.os }}-${{ runner.arch }}-gcc${{ steps.compiler.outputs.version }}-${{ hashFiles('.github/scripts/BuildStaticQt.py') }}
+          key: qt-static-${{ runner.os }}-${{ runner.arch }}-gcc${{ steps.compiler.outputs.version }}-${{ hashFiles('.github/scripts/BuildStaticQt.py') }}${{ runner.os == 'Windows' && format('-{0}', hashFiles('.github/cmake/WindowsStaticQt.cmake')) || '' }}
 
       - name: Build static Qt SDK on cache miss
         if: steps.qt-cache.outputs.cache-hit != 'true'
+        env:
+          CMAKE_TOOLCHAIN_FILE: ${{ runner.os == 'Windows' && format('{0}/.github/cmake/WindowsStaticQt.cmake', github.workspace) || '' }}
         run: >-
           python3 .github/scripts/BuildStaticQt.py
           --prefix "$RUNNER_TEMP/qt-static"
