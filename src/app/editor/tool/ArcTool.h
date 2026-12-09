@@ -6,18 +6,27 @@
 #include "../pick/Cpu2dPicker.h"
 #include "../OverlayModel.h"
 #include "IInteractionTool.h"
+#include "SnapResult.h"
 
-class ArcTool : public IInteractionTool {
+class SnapTool;
+
+namespace app
+{
+    class ConstraintLayout;
+}
+
+class ArcTool : public IInteractionTool
+{
 public:
-    enum class Mode {
+    enum class Mode
+    {
         ThreePoints
     };
 
 public:
     explicit ArcTool(Document& document,
                      render::Camera2D& camera,
-                     snap::SnapSystem& snap,
-                     Cpu2dPicker& picker,
+                     SnapTool& snap,
                      OverlayModel& overlay);
 
     void setMode(Mode mode);
@@ -30,9 +39,11 @@ public:
 private:
     glm::dvec2 screenToWorld(double x, double y) const;
     void reset();
+    glm::dvec2 initSnap(const input::MouseMoveEvent& e);
 
 
-    struct Arc {
+    struct Arc
+    {
         double cx, cy, r;
         double startAngle, endAngle;
         bool valid;
@@ -41,7 +52,8 @@ private:
     static Arc buildArcFromThreePoints(const glm::dvec2& p0, const glm::dvec2& p1, const glm::dvec2& p2);
 
 private:
-    enum class Step {
+    enum class Step
+    {
         WaitingFirstInput,
         WaitingSecondInput,
         WaitingThirdInput
@@ -56,7 +68,10 @@ private:
     snap::SnapResult secondSnap_;
     snap::SnapResult thirdSnap_;
 
-
+    SnapTool& snapTool_;
+    OverlayModel& overlay_;
+    Document& document_;
+    render::Camera2D& camera_;
 };
 
 #endif // ! OURPAINT_APPLICATION_ARC_TOOL_H_

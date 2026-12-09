@@ -6,32 +6,57 @@
 
 #include "IInteractionTool.h"
 
-namespace app {
-class ConstraintLayout;
+class OverlayModel;
 
-class ConstructionTool : public IInteractionTool {
-public:
-    ConstructionTool(core::Document& document,
-                     render::Camera2D& camera,
-                     snap::SnapSystem& snap,
-                     OverlayModel& overlay,
-                     Cpu2dPicker& picker,
-                     const ConstraintLayout& constraintLayout);
+namespace core
+{
+    namespace sketch
+    {
+        struct GeometryRef;
+    }
 
-    bool canToggle() const;
-    void toggleSelection();
+    class Document;
+}
 
-    void onMouseButton(const input::MouseButtonEvent& event) override;
-    void onMouseMove(const input::MouseMoveEvent&) override {}
-    void onKey(const input::KeyEvent&) override {}
-    bool cancel() override { return false; }
+class Cpu2dPicker;
 
-private:
-    std::optional<bool> curveConstruction(core::sketch::GeometryRef ref) const;
-    void toggleCurves(std::span<const core::sketch::GeometryRef> refs);
+namespace app
+{
+    class ConstraintLayout;
 
-    const ConstraintLayout& constraintLayout_;
-};
-}  // namespace app
+    class ConstructionTool : public IInteractionTool
+    {
+    public:
+        ConstructionTool(core::Document& document,
+                         OverlayModel& overlay,
+                         Cpu2dPicker& picker,
+                         const app::ConstraintLayout& constraintLayout);
+
+        bool canToggle() const;
+        void toggleSelection();
+
+        void onMouseButton(const input::MouseButtonEvent& event) override;
+
+        void onMouseMove(const input::MouseMoveEvent&) override
+        {
+        }
+
+        void onKey(const input::KeyEvent&) override
+        {
+        }
+
+        bool cancel() override { return false; }
+
+    private:
+        std::optional<bool> curveConstruction(core::sketch::GeometryRef ref) const;
+        void toggleCurves(std::span<const core::sketch::GeometryRef> refs);
+
+
+        OverlayModel& overlay_;
+        core::Document& document_;
+        Cpu2dPicker& picker_;
+        const app::ConstraintLayout& constraintLayout_;
+    };
+} // namespace app
 
 #endif

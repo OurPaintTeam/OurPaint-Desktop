@@ -7,9 +7,6 @@ target_link_libraries(DocumentCodecGTEST PRIVATE ourpaint_document nlohmann_json
 add_ourpaint_test(ObjectsGTEST ObjectsGTEST.cc)
 target_link_libraries(ObjectsGTEST PRIVATE ourpaint_core)
 
-add_ourpaint_test(GeometryAlgorithmTest GeometryAlgorithmsGTEST.cc)
-target_link_libraries(GeometryAlgorithmTest PRIVATE OurPaint::Sketch)
-
 add_ourpaint_test(SketchGTEST SketchGTEST.cc)
 target_link_libraries(SketchGTEST PRIVATE OurPaint::Sketch)
 

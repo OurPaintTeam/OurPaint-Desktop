@@ -5,6 +5,7 @@
 
 #include "CursorTool.h"
 #include "RectSelectionMode.h"
+#include "SnapTool.h"
 #include "render/constraints/ConstraintLayout.h"
 
 namespace {
@@ -62,9 +63,12 @@ TEST_F(MarqueeSelection, ReversingDragChangesPreviewAndReleaseUsesFinalDirection
 
     app::ConstraintLayout layout;
     app::ConstraintPresentationState presentation;
-    snap::SnapSystem snap{sketch_, camera_};
+    snap::SnapSystem snapSystem{sketch_, camera_};
     OverlayModel overlay{};
-    app::CursorTool tool{document_, camera_, snap, picker_, overlay, layout, presentation};
+    SnapTool snapTool{document_, camera_, snapSystem, overlay, picker_, layout};
+    app::CursorTool tool{
+        document_, camera_, snapTool, picker_, overlay, presentation, layout
+    };
     auto& selection = overlay.selection_.model;
     const GeometryRef prior{point.value()};
     const GeometryRef longWhole{longLine.value()};

@@ -20,7 +20,7 @@ protected:
     snap::SnapSystem snap_{sketch_, camera_};
     OverlayModel overlay_{};
     Cpu2dPicker picker_{sketch_, camera_};
-    ConstraintTool tool_{document_, camera_, snap_, overlay_, picker_};
+    ConstraintTool tool_{document_, overlay_, picker_};
 };
 
 TEST_F(ConstraintToolBehavior, AppliesHorizontalToBothSelectedLinesInOneUndoStep) {

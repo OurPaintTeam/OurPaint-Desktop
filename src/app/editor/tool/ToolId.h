@@ -1,7 +1,8 @@
 #ifndef OURPAINT_APPLICATION_TOOL_ID_H_
 #define OURPAINT_APPLICATION_TOOL_ID_H_
 
-enum class ToolId {
+enum class ToolId
+{
     // First group
     Cursor,
 
@@ -49,4 +50,3 @@ enum class ToolId {
 };
 
 #endif // ! OURPAINT_APPLICATION_TOOL_ID_H_
-

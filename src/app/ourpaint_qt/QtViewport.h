@@ -5,6 +5,7 @@
 #include <QOpenGLWindow>
 #include <functional>
 #include <set>
+#include <QTimer>
 
 namespace app {
 class ViewportController;
@@ -20,6 +21,7 @@ public:
     void releaseViewport(app::ViewportController* controller);
     void releaseAll();
     std::function<void()> activated;
+    std::function<void()> mouseStopped;
 
 protected:
     void initializeGL() override;
@@ -31,6 +33,7 @@ protected:
     void keyPressEvent(QKeyEvent* event) override;
     void keyReleaseEvent(QKeyEvent* event) override;
     void focusInEvent(QFocusEvent* event) override;
+    bool event(QEvent* event) override;
 
 private:
     void mouseButton(QMouseEvent* event, bool pressed);
@@ -39,4 +42,5 @@ private:
     // Inactive tabs can still own GPU objects in this context.
     std::set<app::ViewportController*> residents_;
     bool glReady_ = false;
+    QTimer* mouseStopTimer_ = nullptr;
 };
