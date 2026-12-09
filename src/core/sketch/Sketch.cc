@@ -250,6 +250,14 @@ public:
         });
     }
 
+    void setSolverType(SolverType type) {
+        manager_.setSolver(static_cast<du::SolverType>(type));
+    }
+
+    SolverType getSolverType() const {
+        return static_cast<SolverType>(manager_.getSolver());
+    }
+
     Status removeEntity(EntityId id) {
         const auto it = entities_.find(id);
         if (it == entities_.end()) {
@@ -1886,6 +1894,15 @@ Result<SolveDiagnostics> Sketch::diagnose() const {
     return impl_->diagnose();
 }
 
+void Sketch::setSolverType(SolverType type) {
+    solverType_ = type;
+    impl_->setSolverType(type);
+}
+
+SolverType Sketch::getSolverType() const {
+    return impl_->getSolverType();
+}
+
 Result<SketchSnapshot> Sketch::snapshot() const {
     auto geometry = impl_->entities();
     if (!geometry) {
@@ -1896,7 +1913,12 @@ Result<SketchSnapshot> Sketch::snapshot() const {
         return Result<SketchSnapshot>::failure(definitions.error().code, definitions.error().message);
     }
     return Result<SketchSnapshot>::success(
-        {std::move(geometry.value()), std::move(definitions.value()), entityIds_.getLast().get(), constraintIds_.getLast().get()});
+        {std::move(geometry.value()),
+            std::move(definitions.value()),
+            entityIds_.getLast().get(),
+            constraintIds_.getLast().get(),
+            solverType_.has_value() ? solverType_ : std::nullopt
+        });
 }
 
 Status Sketch::installState(const SketchSnapshot& state) {
@@ -1940,10 +1962,15 @@ Status Sketch::installState(const SketchSnapshot& state) {
     impl_.swap(staging.impl_);
     entityIds_.reset(std::max(entityIds_.getLast().get(), state.lastEntityId));
     constraintIds_.reset(std::max(constraintIds_.getLast().get(), state.lastConstraintId));
+    if (state.solverType_.has_value()) {
+        setSolverType(state.solverType_.value());
+    }
     return Status::success();
 }
 
-Status Sketch::replaceState(const SketchSnapshot& state) { return installState(state); }
+Status Sketch::replaceState(const SketchSnapshot& state) {
+    return installState(state);
+}
 
 void Sketch::undo() {
     if (undo_.empty()) {
