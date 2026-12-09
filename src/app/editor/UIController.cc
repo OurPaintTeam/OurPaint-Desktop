@@ -217,3 +217,21 @@ int UIController::getDOFs(DocumentId id) const {
     }
     return result.value().degreesOfFreedom.value();
 }
+
+void UIController::setSolverType(DocumentId id, SolverType type) {
+    auto* document = manager_.at(id);
+    if (!document) {
+        return;
+    }
+    document->sketch().setSolverType(type);
+}
+
+UIController::SolverType UIController::getSolverType(DocumentId id) const {
+    auto* document = manager_.at(id);
+    if (!document) {
+        return SolverType::UNKNOWN;
+    }
+    return document->sketch().getSolverType();
+}
+
+
