@@ -22,3 +22,6 @@ target_include_directories(ConstraintLayoutGTEST PRIVATE ../../src/core/sketch .
 
 add_ourpaint_test(UIControllerViewsGTEST UIControllerViewsGTEST.cc UIControllerDocumentsGTEST.cc)
 target_link_libraries(UIControllerViewsGTEST PRIVATE ourpaint_project)
+
+add_ourpaint_test(Camera3DGTEST Camera3DGTEST.cc)
+target_link_libraries(Camera3DGTEST PRIVATE ourpaint_render)

@@ -70,10 +70,10 @@ public:
     virtual ~IRenderer() = default;
 
     // Keep the result within the lifetime of its creating renderer. Null indicates failure.
-    [[nodiscard]] virtual std::unique_ptr<GeometryResource> createGeometry(const GeometryData& data) = 0;
+    virtual std::unique_ptr<GeometryResource> createGeometry(const GeometryData& data) = 0;
 
     // Replace the contents while preserving the resource identity. On failure keep the previous contents.
-    [[nodiscard]] virtual bool updateGeometry(GeometryResource& resource, const GeometryData& data) = 0;
+    virtual bool updateGeometry(GeometryResource& resource, const GeometryData& data) = 0;
 
     // Draw into the host-selected target. Items and their resources are borrowed for this call.
     // Markers face the camera. Stroke width and marker radius are measured in logical pixels.

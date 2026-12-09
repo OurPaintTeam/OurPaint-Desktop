@@ -18,7 +18,7 @@ add_subdirectory(src/core)
 add_subdirectory(src/core/tinynurbs)
 
 add_subdirectory(src/render)
-add_subdirectory(src/render/sketch_viewer)
+add_subdirectory(src/render/render_viewer)
 
 add_subdirectory(src/tessellation)
 
