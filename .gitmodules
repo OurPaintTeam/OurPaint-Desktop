@@ -1,7 +1,7 @@
 [submodule "src/core/DCM"]
 	path = third_party/DCM
 	url = https://github.com/OurPaintTeam/OurPaintDCM.git
-	branch = main
+	branch = dev
 
 [submodule "src/UI"]
 	path = third_party/UI
