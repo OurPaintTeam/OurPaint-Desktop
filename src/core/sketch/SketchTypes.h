@@ -182,7 +182,8 @@ enum class ConstraintType {
     Length,             // Line, Arc, Nurbs
     Radius,             // Circle, Arc
     Diameter,           // Circle, Arc
-    Angle               // Two lines, Arc
+    Angle,              // Two lines, Arc
+    CurveG2
 };
 
 // Positive/negative sides refer to the left/right of Line Start -> End.
@@ -213,6 +214,8 @@ enum class TangencyBranch {
 // Midpoint uses a point-like ref followed by a whole finite line segment,
 // constraining the point to (start + end) / 2. No value or fixedPosition.
 // Curve midpoint measures are not implied by this segment-only relation.
+// CurveG2 joins two NURBS ends, including opposite ends of one curve. Whole selects the nearest endpoint
+// pair on creation. Stored Start/End refs identify parameter ends, not controls.
 struct ConstraintDefinition {
     ConstraintType type = ConstraintType::Coincident;
     std::vector<GeometryRef> refs;

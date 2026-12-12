@@ -677,7 +677,45 @@ private:
         return converged;
     }
 
+    void resolveCurveEnds(ConstraintDefinition& definition) const {
+        auto& refs = definition.refs;
+        if (refs[0].sub != SubElement::Whole && refs[1].sub != SubElement::Whole) {
+            return;
+        }
+        const auto endpoints = [&](EntityId id) {
+            const auto handle = entities_.at(id).handle;
+            const auto curve = figure(handle);
+            const auto at = [&](double parameter) {
+                const auto p = manager_.getStorage().evaluateCurve(handle, parameter);
+                return Vec2{p.x(), p.y()};
+            };
+            return std::array{at(curve.knots.at(curve.degree)), at(curve.knots.at(curve.pointIds.size()))};
+        };
+        const auto a = endpoints(refs[0].entity);
+        const auto b = endpoints(refs[1].entity);
+        const auto allowed = [](SubElement sub, SubElement end) { return sub == SubElement::Whole || sub == end; };
+        auto best = std::numeric_limits<double>::infinity();
+        auto ends = refs;
+        for (auto from : {SubElement::End, SubElement::Start}) {
+            for (auto to : {SubElement::Start, SubElement::End}) {
+                if ((refs[0].entity == refs[1].entity && from == to) || !allowed(refs[0].sub, from) || !allowed(refs[1].sub, to)) {
+                    continue;
+                }
+                const double gap = distance(a[from == SubElement::End], b[to == SubElement::End]);
+                if (gap < best) {
+                    best = gap;
+                    ends[0].sub = from;
+                    ends[1].sub = to;
+                }
+            }
+        }
+        refs = std::move(ends);
+    }
+
     ConstraintDefinition resolveDefinition(ConstraintDefinition definition) const {
+        if (definition.type == ConstraintType::CurveG2) {
+            resolveCurveEnds(definition);
+        }
         if (definition.type == ConstraintType::Tangent && !definition.tangencyBranch) {
             const auto first = readEntity(definition.refs[0].entity, entities_.at(definition.refs[0].entity)).geometry;
             const auto second = readEntity(definition.refs[1].entity, entities_.at(definition.refs[1].entity)).geometry;
@@ -717,6 +755,11 @@ private:
 
         try {
             switch (definition.type) {
+                case ConstraintType::CurveG2: {
+                    const auto end = [&](size_t i) { return definition.refs[i].sub == SubElement::Start ? du::CurveEnd::START : du::CurveEnd::END; };
+                    add(du::RequirementDescriptor::curveG2(whole(0), whole(1), end(0), end(1)));
+                    break;
+                }
                 case ConstraintType::Coincident: {
                     auto kind1 = entities_.at(definition.refs[0].entity).kind;
                     auto id1 = entities_.at(definition.refs[0].entity).handle;
@@ -1384,6 +1427,7 @@ Status Sketch::validateConstraint(const ConstraintDefinition& definition) const 
     size_t count = 0;
     bool dimensional = false;
     switch (type) {
+        case ConstraintType::CurveG2:
         case ConstraintType::Coincident:
         case ConstraintType::Parallel:
         case ConstraintType::Perpendicular:
@@ -1481,6 +1525,13 @@ Status Sketch::validateConstraint(const ConstraintDefinition& definition) const 
             return Status::failure(target.error().code, target.error().message);
         }
         const auto kind = entityKind(target.value().geometry);
+        if (type == ConstraintType::CurveG2) {
+            if (kind != EntityKind::Nurbs || ref.index != 0 ||
+                (ref.sub != SubElement::Whole && ref.sub != SubElement::Start && ref.sub != SubElement::End)) {
+                return invalid("Curve continuity requires open NURBS or their endpoints");
+            }
+            continue;
+        }
         if (!detail::validGeometryRef(target.value().geometry, ref)) {
             return invalid("Invalid sub-element or control point index");
         }
@@ -1493,6 +1544,9 @@ Status Sketch::validateConstraint(const ConstraintDefinition& definition) const 
     }
     bool valid = false;
     switch (type) {
+        case ConstraintType::CurveG2:
+            valid = !definition.fixedPosition;
+            break;
         case ConstraintType::Coincident:
             valid = (points[0] && points[1]) ||
                     (points[0] && lines[1]) ||

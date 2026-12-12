@@ -52,6 +52,7 @@ public:
     std::optional<GeometryPickResult> pickLineAtScreenLogical(double screenX, double screenY) const;
     std::optional<GeometryPickResult> pickCircleAtScreenLogical(double screenX, double screenY) const;
     std::optional<GeometryPickResult> pickArcAtScreenLogical(double screenX, double screenY) const;
+    std::optional<GeometryPickResult> pickNurbsEndAtScreenLogical(double screenX, double screenY) const;
 
     std::optional<GeometryPickResult> pickAtScreenFramebuffer(double screenX, double screenY) const;
     std::optional<GeometryPickResult> pickPointAtScreenFramebuffer(double screenX, double screenY) const;
@@ -72,6 +73,7 @@ private:
     std::optional<GeometryPickResult> pickLineAt(double worldX, double worldY) const;
     std::optional<GeometryPickResult> pickCircleAt(double worldX, double worldY) const;
     std::optional<GeometryPickResult> pickArcAt(double worldX, double worldY) const;
+    std::optional<GeometryPickResult> pickNurbsEndAt(double worldX, double worldY) const;
 
     static bool lineIntersectsRectFast(double x1, double y1, double x2, double y2, double xMin, double yMin, double xMax, double yMax);
 

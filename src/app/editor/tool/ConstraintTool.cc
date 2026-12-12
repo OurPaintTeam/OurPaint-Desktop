@@ -6,6 +6,7 @@
 
 #include "../pick/Cpu2dPicker.h"
 #include "../OverlayModel.h"
+#include "../NurbsPolyline.h"
 #include "Document.h"
 
 ConstraintTool::ConstraintTool(Document& document,
@@ -18,10 +19,7 @@ ConstraintTool::ConstraintTool(Document& document,
 
 void ConstraintTool::onMouseMove(const input::MouseMoveEvent& e)
 {
-    overlay_.points_.clear();
-    overlay_.lines_.clear();
-    overlay_.circles_.clear();
-    overlay_.arcs_.clear();
+    overlay_.clearPreview();
 
     // Highlighting entities that already in refs_
     for (const auto& ref : refs_)
@@ -486,7 +484,11 @@ void ConstraintTool::onMouseMove(const input::MouseMoveEvent& e)
         }
     case ToolId::Curvature:
         {
-            return;
+            if (const auto hit = picker_.pickNurbsEndAtScreenLogical(e.x, e.y))
+            {
+                pushEntityToOverlay(hit->ref);
+            }
+            break;
         }
     default:
         {
@@ -1645,7 +1647,30 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
         }
     case ToolId::Curvature:
         {
-            return;
+            if (selectedGeometry.empty())
+            {
+                const auto hit = picker_.pickNurbsEndAtScreenLogical(e.x, e.y);
+                if (!hit || (!refs_.empty() && refs_.front() == hit->ref))
+                {
+                    return;
+                }
+                refs_.push_back(hit->ref);
+            }
+            else
+            {
+                refs_ = selectedGeometry;
+            }
+            if (refs_.size() == 1)
+            {
+                const auto first = sketch_.entity(refs_[0].entity);
+                if (first && std::holds_alternative<sketch::NurbsCurve2>(first.value().geometry))
+                {
+                    overlay_.selection_.model.clear();
+                    pushEntityToOverlay(refs_.front());
+                    return;
+                }
+            }
+            definitions.push_back({.type = ConstraintType::CurveG2, .refs = refs_});
             break;
         }
     default:
@@ -1739,6 +1764,20 @@ void ConstraintTool::pushEntityToOverlay(const sketch::GeometryRef& ref) const
     auto result = sketch_.entity(ref.entity);
     if (!result)
     {
+        return;
+    }
+    if (const auto* curve = std::get_if<sketch::NurbsCurve2>(&result.value().geometry))
+    {
+        overlay_.constraintRefs_.push_back({ref.entity, sketch::SubElement::Whole});
+        if (ref.sub == sketch::SubElement::Start || ref.sub == sketch::SubElement::End)
+        {
+            const auto points = app::sampleNurbsPolyline(*curve);
+            if (!points.empty())
+            {
+                const auto end = ref.sub == sketch::SubElement::Start ? points.front() : points.back();
+                pushPointToOverlay(end.x, end.y);
+            }
+        }
         return;
     }
     if (const auto* point = std::get_if<sketch::Point2>(&result.value().geometry))

@@ -467,6 +467,7 @@ void ConstraintLayout::rebuild(const sketch::Sketch& sketch, const render::Camer
                     }
                 }
                 break;
+            case sketch::ConstraintType::CurveG2:
             case sketch::ConstraintType::Tangent:
             case sketch::ConstraintType::Equal:
             case sketch::ConstraintType::Concentric:

@@ -23,6 +23,49 @@ protected:
     ConstraintTool tool_{document_, overlay_, picker_};
 };
 
+TEST_F(ConstraintToolBehavior, G2AllowsOnlyOppositeEndsForClosure) {
+    const auto curve = sketch_.addEntity(NurbsCurve2{3, {{{0, 0}}, {{1, 0}}, {{4, 1}}, {{5, 0}}}, {1, 1, 1, 1}, {0, 0, 0, 0, 1, 1, 1, 1}});
+    ASSERT_TRUE(curve);
+    const auto start = camera_.worldToScreenLogical({0, 0});
+    const auto end = camera_.worldToScreenLogical({5, 0});
+    const auto first = picker_.pickNurbsEndAtScreenLogical(start.x, start.y);
+    const auto last = picker_.pickNurbsEndAtScreenLogical(end.x, end.y);
+    ASSERT_TRUE(first);
+    ASSERT_TRUE(last);
+    EXPECT_EQ(first->ref.sub, SubElement::Start);
+    EXPECT_EQ(last->ref.sub, SubElement::End);
+    EXPECT_TRUE(sketch_.validateConstraint({ConstraintType::CurveG2, {first->ref, last->ref}}));
+    EXPECT_FALSE(sketch_.validateConstraint({ConstraintType::CurveG2, {first->ref, first->ref}}));
+}
+
+TEST_F(ConstraintToolBehavior, G2PicksTwoCurvesThroughOverlappingGeometryAndRemembersTheirEnds) {
+    ASSERT_TRUE(sketch_.addLine({0, 0}, {6, 0}));
+    const auto a = sketch_.addEntity(NurbsCurve2{3, {{{0, 0}}, {{1, 0}}, {{2, 0}}, {{3, 0}}}, {1, 1, 1, 1}, {0, 0, 0, 0, 1, 1, 1, 1}});
+    const auto b = sketch_.addEntity(NurbsCurve2{3, {{{6, 0}}, {{5, 0}}, {{4, 0}}, {{3, 0}}}, {1, 1, 1, 1}, {0, 0, 0, 0, 1, 1, 1, 1}});
+    ASSERT_TRUE(a);
+    ASSERT_TRUE(b);
+    sketch_.pushState();
+    tool_.setSubToolType(ToolId::Curvature);
+    const auto click = [&](double x) {
+        const auto p = camera_.worldToScreenLogical({x, 0});
+        tool_.onMouseButton({p.x, p.y, input::MouseButton::Left});
+    };
+    click(2.5);
+    click(2.5);
+    EXPECT_EQ(sketch_.constraintCount(), 0u);
+    click(3.5);
+    const auto constraints = sketch_.constraints();
+    ASSERT_TRUE(constraints);
+    ASSERT_EQ(constraints.value().size(), 1u);
+    const auto& definition = constraints.value().front().definition;
+    EXPECT_EQ(definition.type, ConstraintType::CurveG2);
+    EXPECT_EQ(definition.refs, (std::vector<GeometryRef>{{a.value(), SubElement::End}, {b.value(), SubElement::End}}));
+    sketch_.undo();
+    EXPECT_EQ(sketch_.constraintCount(), 0u);
+    sketch_.redo();
+    EXPECT_EQ(sketch_.constraintCount(), 1u);
+}
+
 TEST_F(ConstraintToolBehavior, AppliesHorizontalToBothSelectedLinesInOneUndoStep) {
     const auto first = sketch_.addLine({0, 0}, {4, 0});
     const auto second = sketch_.addLine({0, 3}, {5, 3});

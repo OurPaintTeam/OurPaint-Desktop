@@ -239,6 +239,11 @@ std::optional<GeometryPickResult> Cpu2dPicker::pickCircleAtScreenLogical(double 
     return pickCircleAt(world.x, world.y);
 }
 
+std::optional<GeometryPickResult> Cpu2dPicker::pickNurbsEndAtScreenLogical(double screenX, double screenY) const {
+    const auto world = camera_.screenLogicalToWorld({screenX, screenY});
+    return pickNurbsEndAt(world.x, world.y);
+}
+
 std::optional<GeometryPickResult> Cpu2dPicker::pickArcAtScreenLogical(double screenX, double screenY) const {
     glm::dvec2 world = camera_.screenLogicalToWorld({screenX, screenY});
     return pickArcAt(world.x, world.y);
@@ -375,6 +380,37 @@ std::optional<GeometryPickResult> Cpu2dPicker::pickCurveAt(double worldX, double
         }
     }
     return std::nullopt;
+}
+
+std::optional<GeometryPickResult> Cpu2dPicker::pickNurbsEndAt(double worldX, double worldY) const {
+    const auto curves = sketch_.entities(sketch::EntityKind::Nurbs);
+    if (!curves) {
+        return std::nullopt;
+    }
+    const glm::dvec2 cursor{worldX, worldY};
+    double best = 5.0 / camera_.zoom();
+    std::optional<GeometryPickResult> hit;
+    for (const auto& entity : curves.value()) {
+        const auto points = app::sampleNurbsPolyline(std::get<sketch::NurbsCurve2>(entity.geometry));
+        double length = 0;
+        std::optional<double> along;
+        for (size_t i = 1; i < points.size(); ++i) {
+            const glm::dvec2 a{points[i - 1].x, points[i - 1].y};
+            const glm::dvec2 b{points[i].x, points[i].y};
+            const double span = glm::length(b - a);
+            const double distance = segmentDistance(cursor, a, b);
+            if (span > 0 && distance < best) {
+                best = distance;
+                along = length + std::clamp(glm::dot(cursor - a, b - a) / span, 0.0, span);
+            }
+            length += span;
+        }
+        if (along) {
+            const auto end = *along < length / 2 ? sketch::SubElement::Start : sketch::SubElement::End;
+            hit = GeometryPickResult{{entity.id, end}};
+        }
+    }
+    return hit;
 }
 
 std::optional<GeometryPickResult> Cpu2dPicker::pickPointAt(double worldX, double worldY) const {

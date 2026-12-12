@@ -23,7 +23,8 @@ using Decoded = CodecResult<std::unique_ptr<Document>>;
 constexpr size_t MaxCborDepth = 64;
 constexpr size_t MaxCborItems = 1'000'000;
 
-constexpr std::array<std::pair<sketch::ConstraintType, std::string_view>, 19> ConstraintNames{{
+constexpr std::array<std::pair<sketch::ConstraintType, std::string_view>, 20> ConstraintNames{{
+    {sketch::ConstraintType::CurveG2, "curve-g2"},
     {sketch::ConstraintType::Coincident, "coincident"},
     {sketch::ConstraintType::Horizontal, "horizontal"},
     {sketch::ConstraintType::Vertical, "vertical"},
