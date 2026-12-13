@@ -97,6 +97,31 @@ protected:
     std::unique_ptr<Sketch> sketch_;
 };
 
+TEST_F(SketchBehavior, CoincidentPlacesBothLineEndpointsOnTheSupportingCircle) {
+    const auto line = sketch_->addLine({-2, 0}, {2, 0});
+    const auto arc = sketch_->addArc({0, 0}, {2, 0}, {0, 2});
+    ASSERT_TRUE(line);
+    ASSERT_TRUE(arc);
+    const auto result = sketch_->addConstraint({ConstraintType::Coincident, {{arc.value()}, {line.value()}}});
+    ASSERT_TRUE(result);
+    EXPECT_TRUE(result.value().constraint);
+}
+
+TEST_F(SketchBehavior, CoincidentPlacesAPointOnACurveInEitherOrder) {
+    const auto curve = sketch_->addEntity(NurbsCurve2{3, {{{0, 0}}, {{1, 0}}, {{2, 0}}, {{3, 0}}}, {1, 1, 1, 1}, {0, 0, 0, 0, 1, 1, 1, 1}});
+    const auto point = sketch_->addPoint({1.5, 0});
+    ASSERT_TRUE(curve);
+    ASSERT_TRUE(point);
+    for (const bool reverse : {true, false}) {
+        const auto first = reverse ? curve.value() : point.value();
+        const auto second = reverse ? point.value() : curve.value();
+        const auto result = sketch_->addConstraint({ConstraintType::Coincident, {{first}, {second}}});
+        ASSERT_TRUE(result);
+        ASSERT_TRUE(result.value().constraint);
+        ASSERT_TRUE(sketch_->removeConstraint(*result.value().constraint));
+    }
+}
+
 TEST_F(SketchBehavior, MidpointMatchesArcToSegmentOrArcButRejectsCircles) {
     const auto a = sketch_->addArc({0, 0}, {2, 0}, {-2, 0});
     const auto b = sketch_->addArc({0, 1}, {1, 1}, {-1, 1});

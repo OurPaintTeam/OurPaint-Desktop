@@ -180,6 +180,18 @@ void ConstraintTool::onMouseMove(const input::MouseMoveEvent& e)
                 else
                 {
                     pick = picker_.pickPointAtScreenLogical(e.x, e.y);
+                    if (!pick && std::holds_alternative<sketch::Line2>(ent.geometry))
+                    {
+                        pick = picker_.pickCircleAtScreenLogical(e.x, e.y);
+                        if (!pick)
+                        {
+                            pick = picker_.pickArcAtScreenLogical(e.x, e.y);
+                        }
+                    }
+                    else if (!pick && (std::holds_alternative<sketch::Circle2>(ent.geometry) || std::holds_alternative<sketch::Arc2>(ent.geometry)))
+                    {
+                        pick = picker_.pickLineAtScreenLogical(e.x, e.y);
+                    }
                 }
             }
             if (!pick)
@@ -767,8 +779,19 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
                     }
                     else
                     {
-                        // first entity isn't point -> pick point
                         pick = picker_.pickPointAtScreenLogical(e.x, e.y);
+                        if (!pick && std::holds_alternative<sketch::Line2>(ent.geometry))
+                        {
+                            pick = picker_.pickCircleAtScreenLogical(e.x, e.y);
+                            if (!pick)
+                            {
+                                pick = picker_.pickArcAtScreenLogical(e.x, e.y);
+                            }
+                        }
+                        else if (!pick && (std::holds_alternative<sketch::Circle2>(ent.geometry) || std::holds_alternative<sketch::Arc2>(ent.geometry)))
+                        {
+                            pick = picker_.pickLineAtScreenLogical(e.x, e.y);
+                        }
                     }
                 }
 

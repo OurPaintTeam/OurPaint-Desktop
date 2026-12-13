@@ -780,16 +780,23 @@ private:
                     auto id2 = entities_.at(definition.refs[1].entity).handle;
                     auto type_subEt2 = definition.refs[1].sub;
 
-                    // lp1 cp1 ap1
-                        // lp2 cp2 ap2
-
-                        // p2 l2 c2 a2
-
-                    // p1 l1 c1 a1
-                        // lp2 cp2 ap2
-
-                        // p2 l2 c2 a2
-
+                    if (kind1 == EntityKind::Nurbs && type_subEt1 == SubElement::Whole) {
+                        add(du::RequirementDescriptor::pointOnCurve(pointAt(1), id1));
+                        break;
+                    }
+                    if (kind2 == EntityKind::Nurbs && type_subEt2 == SubElement::Whole) {
+                        add(du::RequirementDescriptor::pointOnCurve(pointAt(0), id2));
+                        break;
+                    }
+                    if (type_subEt1 == SubElement::Whole && type_subEt2 == SubElement::Whole &&
+                        kind1 != EntityKind::Point && kind2 != EntityKind::Point) {
+                        const bool lineFirst = kind1 == EntityKind::Line;
+                        const auto line = lineFirst ? id1 : id2;
+                        const auto curve = lineFirst ? id2 : id1;
+                        add((lineFirst ? kind2 : kind1) == EntityKind::Arc ? du::RequirementDescriptor::lineOnArc(line, curve)
+                                                                          : du::RequirementDescriptor::lineOnCircle(line, curve));
+                        break;
+                    }
 
                     if (type_subEt1 != SubElement::Whole) {
                         if (type_subEt2 != SubElement::Whole) {
@@ -1574,7 +1581,9 @@ Status Sketch::validateConstraint(const ConstraintDefinition& definition) const 
                     (points[0] && lines[1]) ||
                     (points[1] && lines[0]) ||
                     (points[0] && circles[1]) ||
-                    (points[1] && circles[0]);
+                    (points[1] && circles[0]) ||
+                    (points[0] && kinds[1] == EntityKind::Nurbs) || (points[1] && kinds[0] == EntityKind::Nurbs) ||
+                    (lines[0] && circles[1]) || (lines[1] && circles[0]);
             break;
         case ConstraintType::Distance:
         case ConstraintType::HorizontalDistance:
