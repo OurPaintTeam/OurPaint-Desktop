@@ -23,6 +23,22 @@ protected:
     ConstraintTool tool_{document_, overlay_, picker_};
 };
 
+TEST_F(ConstraintToolBehavior, DistanceConstrainsTheSelectedArcRadius) {
+    const auto arc = sketch_.addArc({0, 0}, {3, 0}, {0, 3});
+    ASSERT_TRUE(arc);
+    overlay_.selection_.model.replace(GeometryRef{arc.value()});
+    tool_.setValue(4);
+    tool_.setSubToolType(ToolId::Distance);
+    const auto constraints = sketch_.constraints();
+    ASSERT_TRUE(constraints);
+    ASSERT_EQ(constraints.value().size(), 1u);
+    EXPECT_EQ(constraints.value()[0].definition.type, ConstraintType::Radius);
+    const auto result = sketch_.entity(arc.value());
+    ASSERT_TRUE(result);
+    const auto& value = std::get<Arc2>(result.value().geometry);
+    EXPECT_NEAR(std::hypot(value.start.x - value.center.x, value.start.y - value.center.y), 4, 1e-5);
+}
+
 TEST_F(ConstraintToolBehavior, G2AllowsOnlyOppositeEndsForClosure) {
     const auto curve = sketch_.addEntity(NurbsCurve2{3, {{{0, 0}}, {{1, 0}}, {{4, 1}}, {{5, 0}}}, {1, 1, 1, 1}, {0, 0, 0, 0, 1, 1, 1, 1}});
     ASSERT_TRUE(curve);

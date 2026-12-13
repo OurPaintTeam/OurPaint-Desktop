@@ -48,6 +48,10 @@ void ConstraintTool::onMouseMove(const input::MouseMoveEvent& e)
                         pick = picker_.pickCircleAtScreenLogical(e.x, e.y);
                         if (!pick)
                         {
+                            pick = picker_.pickArcAtScreenLogical(e.x, e.y);
+                        }
+                        if (!pick)
+                        {
                             return;
                         }
                     }
@@ -528,6 +532,10 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
                         pick = picker_.pickCircleAtScreenLogical(e.x, e.y);
                         if (!pick)
                         {
+                            pick = picker_.pickArcAtScreenLogical(e.x, e.y);
+                        }
+                        if (!pick)
+                        {
                             return;
                         }
                     }
@@ -538,7 +546,7 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
                     refs_.push_back(pick.value().ref);
                 }
 
-                // Circle radius case or one line case
+                // Circle or arc radius case or one line case
                 if (refs_.size() == 1)
                 {
                     auto result = sketch_.entity(refs_[0].entity);
@@ -549,8 +557,8 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
                         return;
                     }
                     auto& ent = result.value();
-                    if (std::holds_alternative<sketch::Circle2>(ent.geometry) && refs_[0].sub ==
-                        sketch::SubElement::Whole)
+                    if (refs_[0].sub == sketch::SubElement::Whole &&
+                        (std::holds_alternative<sketch::Circle2>(ent.geometry) || std::holds_alternative<sketch::Arc2>(ent.geometry)))
                     {
                         definitions.push_back({.type = ConstraintType::Radius, .refs = refs_, .value = dimension});
                         break;
@@ -627,7 +635,7 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
             {
                 refs_ = selectedGeometry; // should be two lines
 
-                // Circle radius case
+                // Circle or arc radius case
                 if (refs_.size() == 1)
                 {
                     auto result = sketch_.entity(refs_[0].entity);
@@ -638,8 +646,8 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
                         return;
                     }
                     auto& ent = result.value();
-                    if (std::holds_alternative<sketch::Circle2>(ent.geometry) && refs_[0].sub ==
-                        sketch::SubElement::Whole)
+                    if (refs_[0].sub == sketch::SubElement::Whole &&
+                        (std::holds_alternative<sketch::Circle2>(ent.geometry) || std::holds_alternative<sketch::Arc2>(ent.geometry)))
                     {
                         definitions.push_back({.type = ConstraintType::Radius, .refs = refs_, .value = dimension});
                         break;
