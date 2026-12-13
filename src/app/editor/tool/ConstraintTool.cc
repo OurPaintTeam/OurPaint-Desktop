@@ -1680,15 +1680,15 @@ void ConstraintTool::pushEntityToOverlay(const sketch::GeometryRef& ref) const
     }
     if (const auto* curve = std::get_if<sketch::NurbsCurve2>(&result.value().geometry))
     {
-        overlay_.constraintRefs_.push_back({ref.entity, sketch::SubElement::Whole});
-        if (ref.sub == sketch::SubElement::Start || ref.sub == sketch::SubElement::End)
+        const auto points = app::sampleNurbsPolyline(*curve);
+        for (size_t i = 1; i < points.size(); ++i)
         {
-            const auto points = app::sampleNurbsPolyline(*curve);
-            if (!points.empty())
-            {
-                const auto end = ref.sub == sketch::SubElement::Start ? points.front() : points.back();
-                pushPointToOverlay(end.x, end.y);
-            }
+            pushLineToOverlay(points[i - 1].x, points[i - 1].y, points[i].x, points[i].y);
+        }
+        if (!points.empty() && (ref.sub == sketch::SubElement::Start || ref.sub == sketch::SubElement::End))
+        {
+            const auto end = ref.sub == sketch::SubElement::Start ? points.front() : points.back();
+            pushPointToOverlay(end.x, end.y);
         }
         return;
     }
