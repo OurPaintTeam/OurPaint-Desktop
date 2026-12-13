@@ -221,6 +221,10 @@ void ConstraintTool::onMouseMove(const input::MouseMoveEvent& e)
     case ToolId::Perpendicular:
         {
             auto pick = picker_.pickLineAtScreenLogical(e.x, e.y);
+            if (!pick && refs_.empty() && subTool_ == ToolId::Angle)
+            {
+                pick = picker_.pickArcAtScreenLogical(e.x, e.y);
+            }
             if (!pick && subTool_ == ToolId::Perpendicular)
             {
                 pick = picker_.pickCircleAtScreenLogical(e.x, e.y);
@@ -936,6 +940,15 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
             {
                 std::optional<GeometryPickResult> pick;
                 pick = picker_.pickLineAtScreenLogical(e.x, e.y);
+                if (!pick && refs_.empty() && subTool_ == ToolId::Angle)
+                {
+                    pick = picker_.pickArcAtScreenLogical(e.x, e.y);
+                    if (pick)
+                    {
+                        definitions.push_back({.type = ConstraintType::Angle, .refs = {pick->ref}, .value = dimension});
+                        break;
+                    }
+                }
                 if (!pick && subTool_ == ToolId::Perpendicular)
                 {
                     pick = picker_.pickCircleAtScreenLogical(e.x, e.y);
@@ -970,7 +983,12 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
             // Selection entities
             else
             {
-                refs_ = selectedGeometry; // should be two lines
+                refs_ = selectedGeometry;
+                if (subTool_ == ToolId::Angle && refs_.size() == 1)
+                {
+                    definitions.push_back({.type = ConstraintType::Angle, .refs = refs_, .value = dimension});
+                    break;
+                }
                 if (refs_.size() != 2)
                 {
                     refs_.clear();

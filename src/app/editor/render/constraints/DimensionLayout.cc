@@ -366,11 +366,12 @@ void leaderToLabel(ConstraintMarker& marker, glm::dvec2 start, const ConstraintL
 }
 
 void angularDimension(ConstraintMarker& marker, const Line& first, const Line& second, ConstraintLabel label,
-                      const ConstraintLabelPlacement* localPlacement, double pixelsPerUnit, const DimensionMarkerStyle& style) {
+                      const ConstraintLabelPlacement* localPlacement, double pixelsPerUnit, const DimensionMarkerStyle& style,
+                      std::optional<double> arcSweep = {}) {
     const auto u = unit(first.end - first.start);
     const auto v = unit(second.end - second.start);
     const double determinant = cross(u, v);
-    if (std::abs(determinant) <= 1e-6) {
+    if (!arcSweep && std::abs(determinant) <= 1e-6) {
         // Parallel lines have no unique vertex; use two leaders instead of inventing an arc center.
         const auto a = first.start + (first.end - first.start) * 0.5;
         const auto b = second.start + (second.end - second.start) * 0.5;
@@ -380,13 +381,13 @@ void angularDimension(ConstraintMarker& marker, const Line& first, const Line& s
         marker.labels.push_back(std::move(label));
         return;
     }
-    const auto center = first.start + u * (cross(second.start - first.start, v) / determinant);
+    const auto center = arcSweep ? first.start : first.start + u * (cross(second.start - first.start, v) / determinant);
     if (!finite(center)) {
         return;
     }
     const double firstAngle = std::atan2(-u.y, u.x);
     const double secondAngle = std::atan2(-v.y, v.x);
-    const double delta = std::remainder(secondAngle - firstAngle, kTau);
+    const double delta = arcSweep.value_or(std::remainder(secondAngle - firstAngle, kTau));
     const double start = delta < 0.0 ? secondAngle : firstAngle;
     const double sweep = std::abs(delta);
     const double middle = start + sweep * 0.5;
@@ -567,6 +568,17 @@ void appendDimension(const sketch::SketchConstraint& constraint,
             break;
         }
         case sketch::ConstraintType::Angle: {
+            if (definition.refs.size() == 1) {
+                const auto curve = screenCurve(sketch, definition.refs.front(), camera);
+                if (!curve) {
+                    return;
+                }
+                const double sweep = 2.0 * (curve->defaultAngle - curve->referenceAngle);
+                const auto radiusLine = [&](double angle) { return Line{curve->center, curve->center + radial(angle) * curve->radius}; };
+                angularDimension(marker, radiusLine(curve->referenceAngle), radiusLine(curve->referenceAngle + sweep),
+                                 *label, localPlacement, camera.zoom(), style.dimension, sweep);
+                break;
+            }
             if (definition.refs.size() != 2) {
                 return;
             }

@@ -957,7 +957,11 @@ private:
                     break;
                 }
                 case ConstraintType::Angle:
-                    add(du::RequirementDescriptor::lineLineAngle(whole(0), whole(1), dcmParameter(definition)));
+                    if (definition.refs.size() == 1) {
+                        add(du::RequirementDescriptor::arcAngle(whole(0), dcmParameter(definition)));
+                    } else {
+                        add(du::RequirementDescriptor::lineLineAngle(whole(0), whole(1), dcmParameter(definition)));
+                    }
                     break;
                 case ConstraintType::Equal: {
                     const auto handle1 = entities_.at(definition.refs[0].entity).handle;
@@ -1489,8 +1493,11 @@ Status Sketch::validateConstraint(const ConstraintDefinition& definition) const 
         case ConstraintType::Distance:
         case ConstraintType::HorizontalDistance:
         case ConstraintType::VerticalDistance:
-        case ConstraintType::Angle:
             count = 2;
+            dimensional = true;
+            break;
+        case ConstraintType::Angle:
+            count = definition.refs.size() == 1 ? 1 : 2;
             dimensional = true;
             break;
         case ConstraintType::Length:
@@ -1528,9 +1535,6 @@ Status Sketch::validateConstraint(const ConstraintDefinition& definition) const 
             v == 0) {
             return invalid("This dimension must be positive");
         }
-        // if (type == ConstraintType::Angle && v > 180) {
-        //     return invalid("Angle must be in [0, 2pi] degrees");
-        // }
     }
     // if (definition.fixedPosition.has_value() != (type == ConstraintType::Fix)) {
     //     return invalid("Only Fix requires a fixed position");
@@ -1617,8 +1621,11 @@ Status Sketch::validateConstraint(const ConstraintDefinition& definition) const 
         case ConstraintType::Perpendicular:
             valid = (lines[0] && (lines[1] || circles[1])) || (lines[1] && circles[0]);
             break;
-        case ConstraintType::Parallel:
         case ConstraintType::Angle:
+            valid = count == 1 ? kinds[0] == EntityKind::Arc && *definition.value > 0 && *definition.value < 2 * std::numbers::pi
+                               : lines[0] && lines[1] && *definition.value <= std::numbers::pi;
+            break;
+        case ConstraintType::Parallel:
         case ConstraintType::Collinear:
             valid = lines[0] && lines[1];
             break;

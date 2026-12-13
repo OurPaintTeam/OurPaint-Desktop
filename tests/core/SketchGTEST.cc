@@ -97,6 +97,17 @@ protected:
     std::unique_ptr<Sketch> sketch_;
 };
 
+TEST_F(SketchBehavior, ArcAngleAcceptsMajorSweepAndRejectsFullTurn) {
+    const auto arc = sketch_->addArc({0, 0}, {2, 0}, {0, -2});
+    ASSERT_TRUE(arc);
+    const GeometryRef ref{arc.value()};
+    EXPECT_FALSE(sketch_->validateConstraint({ConstraintType::Angle, {ref}, 0}));
+    EXPECT_FALSE(sketch_->validateConstraint({ConstraintType::Angle, {ref}, 2 * std::numbers::pi}));
+    const auto result = sketch_->addConstraint({ConstraintType::Angle, {ref}, 1.5 * std::numbers::pi});
+    ASSERT_TRUE(result);
+    EXPECT_TRUE(result.value().constraint);
+}
+
 TEST_F(SketchBehavior, PerpendicularAlsoConstrainsCircularNormals) {
     const auto line = sketch_->addEntity(Line2{{0, 0}, {3, 0}}).value();
     const auto arc = sketch_->addEntity(Arc2{{0, 0}, {2, 0}, {0, 2}}).value();
