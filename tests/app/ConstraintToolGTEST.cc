@@ -23,6 +23,18 @@ protected:
     ConstraintTool tool_{document_, overlay_, picker_};
 };
 
+TEST_F(ConstraintToolBehavior, AlignsTwoPointsWithoutTreatingThemAsTwoLines) {
+    const auto a = sketch_.addPoint({0, 0});
+    const auto b = sketch_.addLine({3, 1}, {5, 2});
+    ASSERT_TRUE(a);
+    ASSERT_TRUE(b);
+    const GeometryRef first{a.value()}, second{b.value(), SubElement::Start};
+    overlay_.selection_.model.replace(std::vector<GeometryRef>{first, second});
+    tool_.setSubToolType(ToolId::Horizontal);
+    ASSERT_EQ(sketch_.constraintCount(), 1u);
+    EXPECT_NEAR(sketch_.pointPosition(first).value().y, sketch_.pointPosition(second).value().y, 1e-5);
+}
+
 TEST_F(ConstraintToolBehavior, DistanceConstrainsTheSelectedArcRadius) {
     const auto arc = sketch_.addArc({0, 0}, {3, 0}, {0, 3});
     ASSERT_TRUE(arc);

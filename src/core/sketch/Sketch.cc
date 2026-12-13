@@ -847,10 +847,12 @@ private:
                     break;
                 }
                 case ConstraintType::Horizontal:
-                    add(du::RequirementDescriptor::horizontal(whole(0)));
+                    add(definition.refs.size() == 1 ? du::RequirementDescriptor::horizontal(whole(0))
+                                                    : du::RequirementDescriptor::pointPointHorizontal(pointAt(0), pointAt(1)));
                     break;
                 case ConstraintType::Vertical:
-                    add(du::RequirementDescriptor::vertical(whole(0)));
+                    add(definition.refs.size() == 1 ? du::RequirementDescriptor::vertical(whole(0))
+                                                    : du::RequirementDescriptor::pointPointVertical(pointAt(0), pointAt(1)));
                     break;
                 case ConstraintType::Parallel:
                     add(du::RequirementDescriptor::lineLineParallel(whole(0), whole(1)));
@@ -1467,6 +1469,8 @@ Status Sketch::validateConstraint(const ConstraintDefinition& definition) const 
             break;
         case ConstraintType::Horizontal:
         case ConstraintType::Vertical:
+            count = definition.refs.size() == 2 ? 2 : 1;
+            break;
         case ConstraintType::Fix:
             count = 1;
             break;
@@ -1596,6 +1600,8 @@ Status Sketch::validateConstraint(const ConstraintDefinition& definition) const 
             break;
         case ConstraintType::Horizontal:
         case ConstraintType::Vertical:
+            valid = count == 1 ? lines[0] : points[0] && points[1];
+            break;
         case ConstraintType::Length:
             valid = lines[0];
             break;
