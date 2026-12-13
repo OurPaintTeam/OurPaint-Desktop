@@ -222,6 +222,10 @@ void ConstraintTool::onMouseMove(const input::MouseMoveEvent& e)
                     pick = picker_.pickCircleAtScreenLogical(e.x, e.y);
                     if (!pick)
                     {
+                        pick = picker_.pickArcAtScreenLogical(e.x, e.y);
+                    }
+                    if (!pick)
+                    {
                         return;
                     }
                 }
@@ -236,7 +240,7 @@ void ConstraintTool::onMouseMove(const input::MouseMoveEvent& e)
                 }
                 auto& ent = result.value();
 
-                bool firstIsCircle = std::holds_alternative<sketch::Circle2>(ent.geometry);
+                bool firstIsCircle = std::holds_alternative<sketch::Circle2>(ent.geometry) || std::holds_alternative<sketch::Arc2>(ent.geometry);
                 bool firstIsLine = std::holds_alternative<sketch::Line2>(ent.geometry);
 
                 if (firstIsLine)
@@ -251,6 +255,10 @@ void ConstraintTool::onMouseMove(const input::MouseMoveEvent& e)
                 else if (firstIsCircle)
                 {
                     auto pick = picker_.pickCircleAtScreenLogical(e.x, e.y);
+                    if (!pick)
+                    {
+                        pick = picker_.pickArcAtScreenLogical(e.x, e.y);
+                    }
                     if (!pick)
                     {
                         return;
@@ -1115,6 +1123,10 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
                     pick = picker_.pickCircleAtScreenLogical(e.x, e.y);
                     if (!pick)
                     {
+                        pick = picker_.pickArcAtScreenLogical(e.x, e.y);
+                    }
+                    if (!pick)
+                    {
                         return;
                     }
                 }
@@ -1148,8 +1160,8 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
 
                     bool firstIsLine = std::holds_alternative<sketch::Line2>(ent1.geometry);
                     bool secondIsLine = std::holds_alternative<sketch::Line2>(ent2.geometry);
-                    bool firstIsCircle = std::holds_alternative<sketch::Circle2>(ent1.geometry);
-                    bool secondIsCircle = std::holds_alternative<sketch::Circle2>(ent2.geometry);
+                    bool firstIsCircle = std::holds_alternative<sketch::Circle2>(ent1.geometry) || std::holds_alternative<sketch::Arc2>(ent1.geometry);
+                    bool secondIsCircle = std::holds_alternative<sketch::Circle2>(ent2.geometry) || std::holds_alternative<sketch::Arc2>(ent2.geometry);
 
                     if ((firstIsLine && secondIsLine) || (firstIsCircle && secondIsCircle))
                     {
@@ -1194,9 +1206,9 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
                 auto& ent2 = result2.value();
 
                 bool firstIsLine = std::holds_alternative<sketch::Line2>(ent1.geometry);
-                bool secondIsLine = std::holds_alternative<sketch::Line2>(ent1.geometry);
-                bool firstIsCircle = std::holds_alternative<sketch::Circle2>(ent1.geometry);
-                bool secondIsCircle = std::holds_alternative<sketch::Circle2>(ent1.geometry);
+                bool secondIsLine = std::holds_alternative<sketch::Line2>(ent2.geometry);
+                bool firstIsCircle = std::holds_alternative<sketch::Circle2>(ent1.geometry) || std::holds_alternative<sketch::Arc2>(ent1.geometry);
+                bool secondIsCircle = std::holds_alternative<sketch::Circle2>(ent2.geometry) || std::holds_alternative<sketch::Arc2>(ent2.geometry);
 
                 if ((firstIsLine && secondIsLine) || (firstIsCircle && secondIsCircle))
                 {

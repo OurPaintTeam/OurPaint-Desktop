@@ -97,6 +97,21 @@ protected:
     std::unique_ptr<Sketch> sketch_;
 };
 
+TEST_F(SketchBehavior, EqualRadiusAcceptsArcsAndMixedCircularPairsInBothOrders) {
+    const auto a = sketch_->addArc({0, 0}, {2, 0}, {0, 2});
+    const auto b = sketch_->addArc({6, 0}, {8, 0}, {6, 2});
+    const auto c = sketch_->addCircle({10, 0}, 2);
+    ASSERT_TRUE(a);
+    ASSERT_TRUE(b);
+    ASSERT_TRUE(c);
+    for (const auto& [first, second] : {std::pair{a.value(), b.value()}, std::pair{a.value(), c.value()}, std::pair{c.value(), b.value()}}) {
+        const auto equal = sketch_->addConstraint({ConstraintType::Equal, {{first}, {second}}});
+        ASSERT_TRUE(equal);
+        ASSERT_TRUE(equal.value().constraint);
+        ASSERT_TRUE(sketch_->removeConstraint(*equal.value().constraint));
+    }
+}
+
 TEST_F(SketchBehavior, CreatesQueriesAndRemovesAllBasicEntities) {
     const std::vector<SketchGeometry> geometry = {Point2{{1, 2}}, Line2{{0, 0}, {3, 4}}, Circle2{{2, 3}, 5}, Arc2{{0, 0}, {2, 0}, {0, 2}}};
     std::vector<EntityId> ids;

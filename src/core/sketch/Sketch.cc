@@ -940,6 +940,11 @@ private:
                         add(du::RequirementDescriptor::equalLength(whole(0), whole(1)));
                     } else if (descriptor1.type == du::FigureType::ET_CIRCLE && descriptor2.type == du::FigureType::ET_CIRCLE) {
                         add(du::RequirementDescriptor::equalRadius(whole(0), whole(1)));
+                    } else if (descriptor1.type == du::FigureType::ET_ARC && descriptor2.type == du::FigureType::ET_ARC) {
+                        add(du::RequirementDescriptor::equalArcRadius(whole(0), whole(1)));
+                    } else {
+                        const bool circleFirst = descriptor1.type == du::FigureType::ET_CIRCLE;
+                        add(du::RequirementDescriptor::equalCircleArcRadius(whole(circleFirst ? 0 : 1), whole(circleFirst ? 1 : 0)));
                     }
                     break;
                 }
