@@ -51,6 +51,20 @@ TEST_F(ConstraintToolBehavior, DistanceConstrainsTheSelectedArcRadius) {
     EXPECT_NEAR(std::hypot(value.start.x - value.center.x, value.start.y - value.center.y), 4, 1e-5);
 }
 
+TEST_F(ConstraintToolBehavior, FixCreatesOneRemovableConstraintForTheWholeNurbs) {
+    const auto curve = sketch_.addEntity(NurbsCurve2{3, {{{0, 0}}, {{1, 1}}, {{2, 1}}, {{3, 0}}}, {1, 1, 1, 1}, {0, 0, 0, 0, 1, 1, 1, 1}});
+    ASSERT_TRUE(curve);
+    overlay_.selection_.model.replace(GeometryRef{curve.value()});
+    tool_.setSubToolType(ToolId::Fix);
+    const auto constraints = sketch_.constraints();
+    ASSERT_TRUE(constraints);
+    ASSERT_EQ(constraints.value().size(), 1u);
+    EXPECT_EQ(constraints.value().front().definition.type, ConstraintType::Fix);
+    EXPECT_EQ(constraints.value().front().definition.refs.front(), (GeometryRef{curve.value()}));
+    ASSERT_TRUE(sketch_.removeConstraint(constraints.value().front().id));
+    EXPECT_EQ(sketch_.constraintCount(), 0u);
+}
+
 TEST_F(ConstraintToolBehavior, G2AllowsOnlyOppositeEndsForClosure) {
     const auto curve = sketch_.addEntity(NurbsCurve2{3, {{{0, 0}}, {{1, 0}}, {{4, 1}}, {{5, 0}}}, {1, 1, 1, 1}, {0, 0, 0, 0, 1, 1, 1, 1}});
     ASSERT_TRUE(curve);

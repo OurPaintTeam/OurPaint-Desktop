@@ -1010,6 +1010,11 @@ private:
                         add(du::RequirementDescriptor::fixCircle(whole(0)));
                     } else if (kind == EntityKind::Arc) {
                         add(du::RequirementDescriptor::fixArc(whole(0)));
+                    } else if (kind == EntityKind::Nurbs) {
+                        const auto curve = figure(id);
+                        for (const auto control : curve.pointIds) {
+                            add(du::RequirementDescriptor::fixPoint(control));
+                        }
                     }
                     break;
                 }
@@ -1666,7 +1671,7 @@ Status Sketch::validateConstraint(const ConstraintDefinition& definition) const 
                     (points[0] && (lines[1] || kinds[1] == EntityKind::Arc));
             break;
         case ConstraintType::Fix:
-            valid = points[0] || lines[0] || circles[0];
+            valid = points[0] || lines[0] || circles[0] || kinds[0] == EntityKind::Nurbs;
             break;
         case ConstraintType::Symmetric:
             valid = symmetryAxis(kinds).has_value();
