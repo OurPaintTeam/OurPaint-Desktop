@@ -84,6 +84,17 @@ Status validateGeometry(const SketchGeometry& geometry, bool transferring = fals
 
 using detail::pointLike;
 
+// For three points or three lines the last reference is the center or axis.
+std::optional<size_t> symmetryAxis(const std::array<EntityKind, 3>& kinds) {
+    for (size_t axis : {2u, 1u, 0u}) {
+        if ((kinds[axis] == EntityKind::Point || kinds[axis] == EntityKind::Line) &&
+            kinds[(axis + 1) % 3] == kinds[(axis + 2) % 3] && kinds[(axis + 1) % 3] != EntityKind::Nurbs) {
+            return axis;
+        }
+    }
+    return std::nullopt;
+}
+
 bool validKind(EntityKind kind) { return static_cast<size_t>(kind) < std::variant_size_v<SketchGeometry>; }
 
 Circle2 supportCircle(const SketchGeometry& geometry) {
@@ -965,37 +976,36 @@ private:
                     break;
                 }
                 case ConstraintType::Symmetric: {
-                    auto kind1 = entities_.at(definition.refs[0].entity).kind;
-                    auto id1 = entities_.at(definition.refs[0].entity).handle;
-                    auto type_subEt1 = definition.refs[0].sub;
-
-                    auto kind2 = entities_.at(definition.refs[1].entity).kind;
-                    auto id2 = entities_.at(definition.refs[1].entity).handle;
-                    auto type_subEt2 = definition.refs[1].sub;
-
-                    auto kind3 = entities_.at(definition.refs[2].entity).kind;
-                    auto id3 = entities_.at(definition.refs[2].entity).handle;
-                    auto type_subEt3 = definition.refs[2].sub;
-
-                    bool firstIsPoint  = kind1 == EntityKind::Point || type_subEt1 != SubElement::Whole;
-                    bool firstIsLine   = kind1 == EntityKind::Line;
-
-                    bool secondIsPoint = kind2 == EntityKind::Point || type_subEt2 != SubElement::Whole;
-                    bool secondIsLine  = kind2 == EntityKind::Line;
-
-                    bool thirdIsPoint  = kind3 == EntityKind::Point || type_subEt3 != SubElement::Whole;
-                    bool thirdIsLine   = kind3 == EntityKind::Line;
-
-                    if (firstIsPoint && secondIsPoint && thirdIsPoint) {
-                        add(du::RequirementDescriptor::symmetricAboutPoint(pointAt(0), pointAt(1), pointAt(2)));
-                    } else if (firstIsPoint && secondIsLine && thirdIsPoint) {
-                        add(du::RequirementDescriptor::symmetricAboutLine(pointAt(0), pointAt(2), id2));
-                    } else if (firstIsPoint && secondIsPoint && thirdIsLine) {
-                        add(du::RequirementDescriptor::symmetricAboutLine(pointAt(0), pointAt(1), id3));
-                    } else if (firstIsLine && secondIsPoint && thirdIsPoint) {
-                        add(du::RequirementDescriptor::symmetricAboutLine(pointAt(1), pointAt(2), id1));
+                    std::array<EntityKind, 3> kinds;
+                    for (size_t i = 0; i < kinds.size(); ++i) {
+                        const auto ref = definition.refs[i];
+                        kinds[i] = ref.sub == SubElement::Whole ? entities_.at(ref.entity).kind : EntityKind::Point;
                     }
-
+                    const auto axis = symmetryAxis(kinds).value();
+                    const size_t i = (axis + 1) % 3, j = (axis + 2) % 3;
+                    const bool lineAxis = kinds[axis] == EntityKind::Line;
+                    const auto mirror = [&](du::ID p, du::ID q) {
+                        add(lineAxis ? du::RequirementDescriptor::symmetricAboutLine(p, q, whole(axis))
+                                     : du::RequirementDescriptor::symmetricAboutPoint(p, q, pointAt(axis)));
+                    };
+                    if (kinds[i] == EntityKind::Point) {
+                        mirror(pointAt(i), pointAt(j));
+                        break;
+                    }
+                    const auto mirrorParts = [&](SubElement a, SubElement b) {
+                        mirror(pointHandle({definition.refs[i].entity, a}), pointHandle({definition.refs[j].entity, b}));
+                    };
+                    if (kinds[i] == EntityKind::Circle || kinds[i] == EntityKind::Arc) {
+                        mirrorParts(SubElement::Center, SubElement::Center);
+                    }
+                    if (kinds[i] == EntityKind::Circle) {
+                        add(du::RequirementDescriptor::equalRadius(whole(i), whole(j)));
+                    } else {
+                        // Reflection reverses the counterclockwise sweep of an arc.
+                        const bool reverse = kinds[i] == EntityKind::Arc && lineAxis;
+                        mirrorParts(SubElement::Start, reverse ? SubElement::End : SubElement::Start);
+                        mirrorParts(SubElement::End, reverse ? SubElement::Start : SubElement::End);
+                    }
                     break;
                 }
                 case ConstraintType::Concentric: {
@@ -1524,6 +1534,7 @@ Status Sketch::validateConstraint(const ConstraintDefinition& definition) const 
     std::array<bool, 3> points{};
     std::array<bool, 3> lines{};
     std::array<bool, 3> circles{};
+    std::array<EntityKind, 3> kinds{};
     std::array<SketchGeometry, 3> geometries;
     for (size_t i = 0; i < count; ++i) {
         const auto& ref = definition.refs[i];
@@ -1544,6 +1555,7 @@ Status Sketch::validateConstraint(const ConstraintDefinition& definition) const 
         }
         points[i] = pointLike(target.value().geometry, ref);
         lines[i] = kind == EntityKind::Line && ref.sub == SubElement::Whole;
+        kinds[i] = points[i] ? EntityKind::Point : kind;
         circles[i] = (kind == EntityKind::Circle || kind == EntityKind::Arc) && ref.sub == SubElement::Whole;
         if (type == ConstraintType::Tangent) {
             geometries[i] = target.value().geometry;
@@ -1607,7 +1619,7 @@ Status Sketch::validateConstraint(const ConstraintDefinition& definition) const 
             valid = points[0] || lines[0] || circles[0];
             break;
         case ConstraintType::Symmetric:
-            valid = true;//points[0] && points[1] && (lines[2] || points[2]);
+            valid = symmetryAxis(kinds).has_value();
             break;
     }
     if (!valid) {

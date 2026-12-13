@@ -46,6 +46,7 @@ public:
 
 private:
     bool pushConstraint(std::span<const sketch::ConstraintDefinition> definitions, const sketch::SolveOptions& options);
+    std::optional<sketch::GeometryRef> pickSymmetric(double x, double y) const;
     void pushEntityToOverlay(const sketch::GeometryRef& ref) const;
 
     void pushPointToOverlay(double x, double y) const;

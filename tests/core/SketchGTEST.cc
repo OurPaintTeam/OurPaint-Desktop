@@ -97,6 +97,19 @@ protected:
     std::unique_ptr<Sketch> sketch_;
 };
 
+TEST_F(SketchBehavior, SymmetricCirclesReflectCentersAndMatchRadii) {
+    const auto a = sketch_->addCircle({-4, 0}, 2).value();
+    const auto b = sketch_->addCircle({4, 0}, 3).value();
+    const auto axis = sketch_->addLine({0, -5}, {0, 5}).value();
+    ASSERT_TRUE(sketch_->addConstraint({ConstraintType::Fix, {{axis}}}));
+    ASSERT_TRUE(sketch_->addConstraint({ConstraintType::Symmetric, {{a}, {axis}, {b}}}));
+    const auto left = std::get<Circle2>(sketch_->entity(a).value().geometry);
+    const auto right = std::get<Circle2>(sketch_->entity(b).value().geometry);
+    EXPECT_NEAR(left.center.x, -right.center.x, 1e-5);
+    EXPECT_NEAR(left.center.y, right.center.y, 1e-5);
+    EXPECT_NEAR(left.radius, right.radius, 1e-5);
+}
+
 TEST_F(SketchBehavior, EqualRadiusAcceptsArcsAndMixedCircularPairsInBothOrders) {
     const auto a = sketch_->addArc({0, 0}, {2, 0}, {0, 2});
     const auto b = sketch_->addArc({6, 0}, {8, 0}, {6, 2});

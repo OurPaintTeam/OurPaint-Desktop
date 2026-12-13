@@ -207,8 +207,8 @@ enum class TangencyBranch {
 // the second coordinate minus the first along X/Y to a nonnegative value.
 // Fix uses one point-like ref and explicit fixedPosition, preserving its target
 // across edits, failed solves and snapshot replacement.
-// Symmetric uses three distinct refs: two point-like refs followed by a whole
-// line axis or a point-like center. It takes neither value nor fixedPosition.
+// Symmetric takes two points, segments, circles or arcs and a line axis or point center.
+// For three points or three lines the last reference is the center or axis.
 // Concentric uses two distinct whole Circle/Arc refs in any combination,
 // equating their centers. It takes neither value nor fixedPosition.
 // Midpoint uses a point-like ref followed by a whole finite line segment,
