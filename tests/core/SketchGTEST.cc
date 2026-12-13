@@ -97,6 +97,23 @@ protected:
     std::unique_ptr<Sketch> sketch_;
 };
 
+TEST_F(SketchBehavior, MidpointMatchesArcToSegmentOrArcButRejectsCircles) {
+    const auto a = sketch_->addArc({0, 0}, {2, 0}, {-2, 0});
+    const auto b = sketch_->addArc({0, 1}, {1, 1}, {-1, 1});
+    const auto line = sketch_->addLine({-1, 2}, {1, 2});
+    const auto circle = sketch_->addCircle({0, 0}, 2);
+    ASSERT_TRUE(a);
+    ASSERT_TRUE(b);
+    ASSERT_TRUE(line);
+    ASSERT_TRUE(circle);
+    for (auto other : {b.value(), line.value()}) {
+        const auto result = sketch_->addConstraint({ConstraintType::Midpoint, {{a.value()}, {other}}});
+        ASSERT_TRUE(result);
+        EXPECT_TRUE(result.value().constraint);
+    }
+    EXPECT_FALSE(sketch_->validateConstraint({ConstraintType::Midpoint, {{a.value()}, {circle.value()}}}));
+}
+
 TEST_F(SketchBehavior, SymmetricCirclesReflectCentersAndMatchRadii) {
     const auto a = sketch_->addCircle({-4, 0}, 2).value();
     const auto b = sketch_->addCircle({4, 0}, 3).value();

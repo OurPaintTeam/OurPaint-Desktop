@@ -416,7 +416,7 @@ void ConstraintTool::onMouseMove(const input::MouseMoveEvent& e)
                     }
                     pushEntityToOverlay(pick.value().ref);
                 }
-                else if (firstIsLine)
+                else if (firstIsLine || firstIsArc)
                 {
                     auto pick = picker_.pickPointAtScreenLogical(e.x, e.y);
                     if (!pick)
@@ -424,17 +424,12 @@ void ConstraintTool::onMouseMove(const input::MouseMoveEvent& e)
                         pick = picker_.pickLineAtScreenLogical(e.x, e.y);
                         if (!pick)
                         {
+                            pick = picker_.pickArcAtScreenLogical(e.x, e.y);
+                        }
+                        if (!pick)
+                        {
                             return;
                         }
-                    }
-                    pushEntityToOverlay(pick.value().ref);
-                }
-                else if (firstIsArc)
-                {
-                    auto pick = picker_.pickPointAtScreenLogical(e.x, e.y);
-                    if (!pick)
-                    {
-                        return;
                     }
                     pushEntityToOverlay(pick.value().ref);
                 }
@@ -1368,19 +1363,19 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
 
                     bool firstIsPoint = std::holds_alternative<sketch::Point2>(ent1.geometry) || refs_[0].sub !=
                         sketch::SubElement::Whole;
-                    bool firstIsLine = std::holds_alternative<sketch::Line2>(ent1.geometry);
-                    bool firstIsArc = std::holds_alternative<sketch::Arc2>(ent1.geometry);
+                    bool firstIsLine = !firstIsPoint && std::holds_alternative<sketch::Line2>(ent1.geometry);
+                    bool firstIsArc = !firstIsPoint && std::holds_alternative<sketch::Arc2>(ent1.geometry);
 
                     bool secondIsPoint = std::holds_alternative<sketch::Point2>(ent2.geometry) || refs_[1].sub !=
                         sketch::SubElement::Whole;
-                    bool secondIsLine = std::holds_alternative<sketch::Line2>(ent2.geometry);
-                    bool secondIsArc = std::holds_alternative<sketch::Arc2>(ent2.geometry);
+                    bool secondIsLine = !secondIsPoint && std::holds_alternative<sketch::Line2>(ent2.geometry);
+                    bool secondIsArc = !secondIsPoint && std::holds_alternative<sketch::Arc2>(ent2.geometry);
 
                     if ((firstIsPoint && secondIsArc) ||
                         (firstIsArc && secondIsPoint) ||
                         (firstIsPoint && secondIsLine) ||
                         (firstIsLine && secondIsPoint) ||
-                        (firstIsLine && secondIsLine))
+                        ((firstIsLine || firstIsArc) && (secondIsLine || secondIsArc)))
                     {
                         definitions.push_back({.type = ConstraintType::Midpoint, .refs = refs_});
                     }
@@ -1424,19 +1419,19 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
 
                 bool firstIsPoint = std::holds_alternative<sketch::Point2>(ent1.geometry) || refs_[0].sub !=
                     sketch::SubElement::Whole;
-                bool firstIsLine = std::holds_alternative<sketch::Line2>(ent1.geometry);
-                bool firstIsArc = std::holds_alternative<sketch::Arc2>(ent1.geometry);
+                bool firstIsLine = !firstIsPoint && std::holds_alternative<sketch::Line2>(ent1.geometry);
+                bool firstIsArc = !firstIsPoint && std::holds_alternative<sketch::Arc2>(ent1.geometry);
 
                 bool secondIsPoint = std::holds_alternative<sketch::Point2>(ent2.geometry) || refs_[1].sub !=
                     sketch::SubElement::Whole;
-                bool secondIsLine = std::holds_alternative<sketch::Line2>(ent2.geometry);
-                bool secondIsArc = std::holds_alternative<sketch::Arc2>(ent2.geometry);
+                bool secondIsLine = !secondIsPoint && std::holds_alternative<sketch::Line2>(ent2.geometry);
+                bool secondIsArc = !secondIsPoint && std::holds_alternative<sketch::Arc2>(ent2.geometry);
 
                 if ((firstIsPoint && secondIsArc) ||
                     (firstIsArc && secondIsPoint) ||
                     (firstIsPoint && secondIsLine) ||
                     (firstIsLine && secondIsPoint) ||
-                    (firstIsLine && secondIsLine))
+                    ((firstIsLine || firstIsArc) && (secondIsLine || secondIsArc)))
                 {
                     definitions.push_back({.type = ConstraintType::Midpoint, .refs = refs_});
                 }
