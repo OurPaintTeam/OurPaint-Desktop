@@ -221,6 +221,18 @@ void ConstraintTool::onMouseMove(const input::MouseMoveEvent& e)
     case ToolId::Perpendicular:
         {
             auto pick = picker_.pickLineAtScreenLogical(e.x, e.y);
+            if (!pick && subTool_ == ToolId::Perpendicular)
+            {
+                pick = picker_.pickCircleAtScreenLogical(e.x, e.y);
+                if (!pick)
+                {
+                    pick = picker_.pickArcAtScreenLogical(e.x, e.y);
+                }
+                if (pick && !refs_.empty() && !sketch_.validateConstraint({sketch::ConstraintType::Perpendicular, {refs_.front(), pick->ref}}))
+                {
+                    return;
+                }
+            }
             if (!pick)
             {
                 return;
@@ -924,6 +936,18 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
             {
                 std::optional<GeometryPickResult> pick;
                 pick = picker_.pickLineAtScreenLogical(e.x, e.y);
+                if (!pick && subTool_ == ToolId::Perpendicular)
+                {
+                    pick = picker_.pickCircleAtScreenLogical(e.x, e.y);
+                    if (!pick)
+                    {
+                        pick = picker_.pickArcAtScreenLogical(e.x, e.y);
+                    }
+                    if (pick && !refs_.empty() && !sketch_.validateConstraint({sketch::ConstraintType::Perpendicular, {refs_.front(), pick->ref}}))
+                    {
+                        return;
+                    }
+                }
                 if (!pick)
                 {
                     return;
@@ -973,8 +997,8 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
                 auto& ent1 = result1.value();
                 auto& ent2 = result2.value();
 
-                if (!std::holds_alternative<sketch::Line2>(ent1.geometry) || !std::holds_alternative<sketch::Line2>(
-                    ent2.geometry))
+                if (subTool_ != ToolId::Perpendicular &&
+                    (!std::holds_alternative<sketch::Line2>(ent1.geometry) || !std::holds_alternative<sketch::Line2>(ent2.geometry)))
                 {
                     refs_.clear();
                     overlay_.selection_.model.clear();

@@ -97,6 +97,15 @@ protected:
     std::unique_ptr<Sketch> sketch_;
 };
 
+TEST_F(SketchBehavior, PerpendicularAlsoConstrainsCircularNormals) {
+    const auto line = sketch_->addEntity(Line2{{0, 0}, {3, 0}}).value();
+    const auto arc = sketch_->addEntity(Arc2{{0, 0}, {2, 0}, {0, 2}}).value();
+    const auto circle = sketch_->addEntity(Circle2{{1, 0}, 1}).value();
+    EXPECT_TRUE(sketch_->addConstraint({ConstraintType::Perpendicular, {{arc}, {line}}}));
+    EXPECT_TRUE(sketch_->addConstraint({ConstraintType::Perpendicular, {{line}, {circle}}}));
+    EXPECT_FALSE(sketch_->validateConstraint({ConstraintType::Perpendicular, {{arc}, {circle}}}));
+}
+
 TEST_F(SketchBehavior, CoincidentPlacesBothLineEndpointsOnTheSupportingCircle) {
     const auto line = sketch_->addLine({-2, 0}, {2, 0});
     const auto arc = sketch_->addArc({0, 0}, {2, 0}, {0, 2});

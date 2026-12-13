@@ -857,9 +857,18 @@ private:
                 case ConstraintType::Parallel:
                     add(du::RequirementDescriptor::lineLineParallel(whole(0), whole(1)));
                     break;
-                case ConstraintType::Perpendicular:
-                    add(du::RequirementDescriptor::lineLinePerpendicular(whole(0), whole(1)));
+                case ConstraintType::Perpendicular: {
+                    const size_t i = entities_.at(definition.refs[0].entity).kind == EntityKind::Line ? 1 : 0;
+                    const auto kind = entities_.at(definition.refs[i].entity).kind;
+                    if (kind == EntityKind::Arc) {
+                        add(du::RequirementDescriptor::normalToArc(whole(1 - i), whole(i)));
+                    } else if (kind == EntityKind::Circle) {
+                        add(du::RequirementDescriptor::normalToCircle(whole(1 - i), whole(i)));
+                    } else {
+                        add(du::RequirementDescriptor::lineLinePerpendicular(whole(0), whole(1)));
+                    }
                     break;
+                }
                 case ConstraintType::Tangent: {
                     const auto branch = definition.tangencyBranch.value();
                     const bool firstLine = entities_.at(definition.refs[0].entity).kind == EntityKind::Line;
@@ -1605,8 +1614,10 @@ Status Sketch::validateConstraint(const ConstraintDefinition& definition) const 
         case ConstraintType::Length:
             valid = lines[0];
             break;
-        case ConstraintType::Parallel:
         case ConstraintType::Perpendicular:
+            valid = (lines[0] && (lines[1] || circles[1])) || (lines[1] && circles[0]);
+            break;
+        case ConstraintType::Parallel:
         case ConstraintType::Angle:
         case ConstraintType::Collinear:
             valid = lines[0] && lines[1];
