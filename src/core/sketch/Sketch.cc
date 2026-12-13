@@ -894,6 +894,22 @@ private:
                     auto type_subEt2 = definition.refs[1].sub;
 
                     double dist = dcmParameter(definition);
+                    const bool firstCircular = type_subEt1 == SubElement::Whole && (kind1 == EntityKind::Circle || kind1 == EntityKind::Arc);
+                    const bool secondCircular = type_subEt2 == SubElement::Whole && (kind2 == EntityKind::Circle || kind2 == EntityKind::Arc);
+                    if (firstCircular || secondCircular) {
+                        const size_t other = firstCircular ? 1 : 0;
+                        const auto curve = firstCircular ? id1 : id2;
+                        const bool arc = (firstCircular ? kind1 : kind2) == EntityKind::Arc;
+                        if ((firstCircular ? kind2 : kind1) == EntityKind::Line && definition.refs[other].sub == SubElement::Whole) {
+                            add(arc ? du::RequirementDescriptor::lineArcDist(whole(other), curve, dist)
+                                    : du::RequirementDescriptor::lineCircleDist(whole(other), curve, dist));
+                        } else {
+                            add(arc ? du::RequirementDescriptor::pointArcDist(pointAt(other), curve, dist)
+                                    : du::RequirementDescriptor::pointCircleDist(pointAt(other), curve, dist));
+                        }
+                        break;
+                    }
+
 
                     if (type_subEt1 != SubElement::Whole) {
                         if (type_subEt2 != SubElement::Whole) {
@@ -1525,7 +1541,7 @@ Status Sketch::validateConstraint(const ConstraintDefinition& definition) const 
     }
     if (dimensional) {
         const double v = *definition.value;
-        if (!std::isfinite(v) || v < 0) {
+        if (!std::isfinite(v) || (type != ConstraintType::Distance && v < 0)) {
             return invalid("Dimensions must be finite and nonnegative");
         }
         if (type != ConstraintType::Distance &&
@@ -1603,13 +1619,13 @@ Status Sketch::validateConstraint(const ConstraintDefinition& definition) const 
                     (lines[0] && circles[1]) || (lines[1] && circles[0]);
             break;
         case ConstraintType::Distance:
+            valid = (points[0] && circles[1]) || (points[1] && circles[0]) ||
+                    (*definition.value >= 0 && ((points[0] && (points[1] || lines[1])) || (lines[0] && points[1]) ||
+                                                (lines[0] && circles[1]) || (lines[1] && circles[0])));
+            break;
         case ConstraintType::HorizontalDistance:
         case ConstraintType::VerticalDistance:
-            valid = (points[0] && points[1]) ||
-                    (points[0] && lines[1]) ||
-                    (points[1] && lines[0]) ||
-                    (points[0] && circles[1]) ||
-                    (points[1] && circles[0]);
+            valid = points[0] && points[1];
             break;
         case ConstraintType::Horizontal:
         case ConstraintType::Vertical:

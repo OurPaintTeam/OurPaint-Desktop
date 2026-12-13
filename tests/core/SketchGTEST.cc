@@ -97,6 +97,16 @@ protected:
     std::unique_ptr<Sketch> sketch_;
 };
 
+TEST_F(SketchBehavior, SignedPointAndUnsignedLineDistancesToCircularCurves) {
+    const auto point = sketch_->addPoint({0, 2}).value();
+    const auto line = sketch_->addEntity(Line2{{-2, 5}, {2, 5}}).value();
+    const auto arc = sketch_->addEntity(Arc2{{0, 0}, {3, 0}, {-3, 0}}).value();
+    ASSERT_TRUE(sketch_->addConstraint({ConstraintType::Distance, {{arc}, {point}}, -1.0}));
+    ASSERT_TRUE(sketch_->addConstraint({ConstraintType::Distance, {{line}, {arc}}, 2.0}));
+    EXPECT_FALSE(sketch_->validateConstraint({ConstraintType::Distance, {{arc}, {line}}, -1.0}));
+    EXPECT_FALSE(sketch_->validateConstraint({ConstraintType::VerticalDistance, {{point}, {arc}}, 2.0}));
+}
+
 TEST_F(SketchBehavior, ArcAngleAcceptsMajorSweepAndRejectsFullTurn) {
     const auto arc = sketch_->addArc({0, 0}, {2, 0}, {0, -2});
     ASSERT_TRUE(arc);

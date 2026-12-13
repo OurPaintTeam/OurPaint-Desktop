@@ -124,6 +124,14 @@ void ConstraintTool::onMouseMove(const input::MouseMoveEvent& e)
                         pick = picker_.pickLineAtScreenLogical(e.x, e.y);
                         if (!pick)
                         {
+                            pick = picker_.pickCircleAtScreenLogical(e.x, e.y);
+                        }
+                        if (!pick)
+                        {
+                            pick = picker_.pickArcAtScreenLogical(e.x, e.y);
+                        }
+                        if (!pick)
+                        {
                             return;
                         }
                     }
@@ -599,10 +607,8 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
 
                     bool firstIsPoint = std::holds_alternative<sketch::Point2>(ent1.geometry) || refs_[0].sub !=
                         sketch::SubElement::Whole;
-                    bool firstIsLine = std::holds_alternative<sketch::Line2>(ent1.geometry);
                     bool secondIsPoint = std::holds_alternative<sketch::Point2>(ent2.geometry) || refs_[1].sub !=
                         sketch::SubElement::Whole;
-                    bool secondIsLine = std::holds_alternative<sketch::Line2>(ent2.geometry);
 
                     if (!firstIsPoint || !secondIsPoint)
                     {
@@ -614,9 +620,7 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
                         }
                     }
 
-                    if ((firstIsPoint && secondIsPoint) ||
-                        (firstIsPoint && secondIsLine) ||
-                        (firstIsLine && secondIsPoint))
+                    if (sketch_.validateConstraint({ConstraintType::Distance, refs_, dimension}))
                     {
                         definitions.push_back({.type = ConstraintType::Distance, .refs = refs_, .value = dimension});
                     }
@@ -631,9 +635,9 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
             // Selection entities
             else
             {
-                refs_ = selectedGeometry; // should be two lines
+                refs_ = selectedGeometry;
 
-                // Circle or arc radius case
+                // Single selected entity
                 if (refs_.size() == 1)
                 {
                     auto result = sketch_.entity(refs_[0].entity);
@@ -644,6 +648,16 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
                         return;
                     }
                     auto& ent = result.value();
+                    if (refs_[0].sub == sketch::SubElement::Whole && std::holds_alternative<sketch::Line2>(ent.geometry))
+                    {
+                        definitions.push_back({.type = ConstraintType::Length, .refs = refs_, .value = dimension});
+                        break;
+                    }
+                    if (sketch_.pointPosition(refs_.front()))
+                    {
+                        overlay_.selection_.model.clear();
+                        return;
+                    }
                     if (refs_[0].sub == sketch::SubElement::Whole &&
                         (std::holds_alternative<sketch::Circle2>(ent.geometry) || std::holds_alternative<sketch::Arc2>(ent.geometry)))
                     {
@@ -652,7 +666,6 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
                     }
                 }
 
-                // Points and lines
                 if (refs_.size() != 2)
                 {
                     refs_.clear();
@@ -660,35 +673,7 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
                     return;
                 }
 
-                auto result1 = sketch_.entity(refs_[0].entity);
-                if (!result1)
-                {
-                    refs_.clear();
-                    overlay_.selection_.model.clear();
-                    return;
-                }
-
-                auto result2 = sketch_.entity(refs_[1].entity);
-                if (!result2)
-                {
-                    refs_.clear();
-                    overlay_.selection_.model.clear();
-                    return;
-                }
-
-                auto& ent1 = result1.value();
-                auto& ent2 = result2.value();
-
-                bool firstIsPoint = std::holds_alternative<sketch::Point2>(ent1.geometry) || refs_[0].sub !=
-                    sketch::SubElement::Whole;
-                bool firstIsLine = std::holds_alternative<sketch::Line2>(ent1.geometry);
-                bool secondIsPoint = std::holds_alternative<sketch::Point2>(ent2.geometry) || refs_[1].sub !=
-                    sketch::SubElement::Whole;
-                bool secondIsLine = std::holds_alternative<sketch::Line2>(ent2.geometry);
-
-                if ((firstIsPoint && secondIsPoint) ||
-                    (firstIsPoint && secondIsLine) ||
-                    (firstIsLine && secondIsPoint))
+                if (sketch_.validateConstraint({ConstraintType::Distance, refs_, dimension}))
                 {
                     definitions.push_back({.type = ConstraintType::Distance, .refs = refs_, .value = dimension});
                 }

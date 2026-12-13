@@ -695,7 +695,7 @@ void QtUIController::constraint(Window& window, qint64 id, UI::ConstraintType ty
         bool accepted = false;
         const bool angle = tool == ToolId::Angle;
         double entered = QInputDialog::getDouble(window.widget, tr("Constraint"), angle ? tr("Angle (degrees):") : tr("Distance:"), angle ? 90.0 : 10.0,
-                                                       0.000001, angle ? 360.0 : 1e12, 6, &accepted);
+                                                       tool == ToolId::Distance ? -1e12 : 0.0, angle ? 360.0 : 1e12, 6, &accepted);
         if (tool == ToolId::Angle) {
             entered = entered * (std::numbers::pi / 180.0);
         }

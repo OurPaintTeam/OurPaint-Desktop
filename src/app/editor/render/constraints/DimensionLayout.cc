@@ -144,7 +144,7 @@ std::optional<glm::dvec2> userLabel(const ConstraintLabel& label, const Constrai
 std::optional<ConstraintLabel> makeLabel(const sketch::ConstraintDefinition& definition,
                                          const DimensionMarkerStyle& style,
                                          const render::text::TextMeasurer& measurer) {
-    if (!definition.value || !std::isfinite(*definition.value) || *definition.value < 0.0) {
+    if (!definition.value || !std::isfinite(*definition.value) || (*definition.value < 0.0 && definition.type != sketch::ConstraintType::Distance)) {
         return std::nullopt;
     }
     double value = *definition.value;
@@ -344,6 +344,13 @@ std::optional<Line> linearAnchors(const sketch::ConstraintDefinition& definition
         // if parallel
         const auto midpoint = firstLine->start + (firstLine->end - firstLine->start) * 0.5;
         return Line{midpoint, project(midpoint, *secondLine)};
+    }
+
+    if (const auto line = firstLine ? firstLine : secondLine) {
+        if (const auto curve = screenCurve(sketch, refs[firstLine ? 1 : 0], camera)) {
+            const auto foot = project(curve->center, *line, true);
+            return Line{foot, curve->center + unit(foot - curve->center) * curve->radius};
+        }
     }
 
     // point + curve
