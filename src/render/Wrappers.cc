@@ -1,5 +1,7 @@
 #include "Wrappers.h"
 
+using namespace render;
+
 // static GLuint CompileShader(const std::string &res, GLenum type) {
 //     size_t size;
 //     const char *resData = (const char *)Platform::LoadResource(res, &size);
@@ -139,7 +141,10 @@ bool Shader::compile() {
 }
 
 void Shader::clear() {
-    glDeleteProgram(program_);
+    if (program_ != 0) {
+        glDeleteProgram(program_);
+        program_ = 0;
+    }
 }
 
 void Shader::enable() {
@@ -148,6 +153,10 @@ void Shader::enable() {
 
 void Shader::disable() {
     glUseProgram(0);
+}
+
+GLint Shader::uniformLocation(const char* name) const {
+    return glGetUniformLocation(program_, name);
 }
 
 void Shader::setUniformMatrix(const std::string& name, glm::mat4 matrix) {
@@ -159,7 +168,13 @@ void Shader::setUniformMatrix(const std::string& name, glm::mat4 matrix) {
 void Shader::setUniformVector(const std::string& name, glm::vec3 vec) {
     enable();
     GLint colorLoc = glGetUniformLocation(program_, name.data());
-    glUniform3f(colorLoc, 1, 0, 1);
+    glUniform3f(colorLoc, vec.x, vec.y, vec.z);
+}
+
+void Shader::setUniformFloat(const std::string& name, float value) {
+    enable();
+    GLint valueLoc = glGetUniformLocation(program_, name.data());
+    glUniform1f(valueLoc, value);
 }
 
 void Shader::setUniformColor(const std::string& name, Color color) {

@@ -23,6 +23,14 @@ glm::vec3 Camera3D::position() const {
     return target_ - forward() * distance_;
 }
 
+glm::vec3 Camera3D::target() const {
+    return target_;
+}
+
+float Camera3D::distance() const {
+    return distance_;
+}
+
 float Camera3D::aspectRatio() const {
     return static_cast<float>(viewport_.logicalWidth) / viewport_.logicalHeight;
 }
@@ -222,12 +230,14 @@ std::optional<ProjectedPoint> Camera3D::worldToScreen(glm::vec3 point) const {
     return pp;
 }
 
-Ray Camera3D::screenPointToRay(glm::vec2 point) const {
-    // Offset on the plane through the target, in logical screen coordinates.
+glm::vec3 Camera3D::screenOffsetAtTarget(glm::vec2 point) const {
     const float dx = point.x - viewport_.logicalWidth * 0.5f;
     const float dy = viewport_.logicalHeight * 0.5f - point.y;
-    const glm::vec3 offset = (dx * right() + dy * up()) * worldUnitsPerPixel();
+    return (dx * right() + dy * up()) * worldUnitsPerPixel();
+}
 
+Ray Camera3D::screenPointToRay(glm::vec2 point) const {
+    const glm::vec3 offset = screenOffsetAtTarget(point);
     // Construct the endpoints analytically. Inverting a float projection loses
     // the far endpoint when the ratio of far to near becomes large.
     const float nearDepth = nearClip();

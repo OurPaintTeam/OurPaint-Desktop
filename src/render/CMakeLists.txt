@@ -1,6 +1,8 @@
 set(shader_files
-        shaders/line.vert
-        shaders/line.frag
+        shaders/edge.vert
+        shaders/edge.frag
+        shaders/point.vert
+        shaders/point.frag
 )
 set(shader_header "${CMAKE_CURRENT_BINARY_DIR}/Shaders.h")
 set(embed_script "${CMAKE_CURRENT_SOURCE_DIR}/EmbedShaders.cmake")
@@ -17,9 +19,11 @@ add_custom_command(
 )
 
 add_library(ourpaint_render STATIC
-        OpenGL3dRenderer.cc
+        OpenGLRenderer.cc
+        OpenGLRenderTarget.cc
         Camera3D.cc
         Wrappers.cc
+        RenderScene.cc
         "${shader_header}"
 )
 

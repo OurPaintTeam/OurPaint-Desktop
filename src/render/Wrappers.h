@@ -8,6 +8,8 @@
 #include "Types.h"
 #include <string>
 
+namespace render {
+
 class Shader {
 public:
     void setVertexShaderSource(const char* vertSrc);
@@ -19,9 +21,11 @@ public:
 
     void enable();
     void disable();
+    GLint uniformLocation(const char* name) const;
 
     void setUniformMatrix(const std::string& name, glm::mat4 matrix);
     void setUniformVector(const std::string& name, glm::vec3 vec);
+    void setUniformFloat(const std::string& name, float value);
     void setUniformColor(const std::string& name, Color color);
 
 private:
@@ -32,5 +36,7 @@ private:
     const char* fragSrc_ = nullptr;
     GLuint program_{0};
 };
+
+}
 
 #endif // ! OURPAINT_WRAPPERS_UTILS_H_

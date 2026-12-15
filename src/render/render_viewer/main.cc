@@ -7,7 +7,10 @@
 #include <iostream>
 #include <optional>
 
-#include "OpenGL3dRenderer.h"
+#include "OpenGLRenderer.h"
+#include "RenderScene.h"
+
+using namespace render;
 
 void error_callback(int, const char* description) {
     fprintf(stderr, "Error: %s\n", description);
@@ -19,7 +22,7 @@ static void key_callback(GLFWwindow* window, int key, int, int action, int) {
     }
 }
 
-void processCameraInput(GLFWwindow* window, render::Camera3D& camera, float deltaTime) {
+void processCameraInput(GLFWwindow* window, Camera3D& camera, float deltaTime) {
     const float rotSpeed = 90.0f * deltaTime;
     if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) {
         camera.orbit(+rotSpeed, 0);
@@ -54,7 +57,7 @@ void processCameraInput(GLFWwindow* window, render::Camera3D& camera, float delt
 }
 
 void scroll_callback(GLFWwindow* window, double, double yoffset) {
-    auto& camera = *static_cast<render::Camera3D*>(glfwGetWindowUserPointer(window));
+    auto& camera = *static_cast<Camera3D*>(glfwGetWindowUserPointer(window));
     glm::dvec2 cursor;
     glfwGetCursorPos(window, &cursor.x, &cursor.y);
     camera.zoomToCursor(static_cast<float>(std::pow(1.1, -yoffset)), glm::vec2(cursor));
@@ -83,44 +86,75 @@ int main() {
 
     gladLoadGL(glfwGetProcAddress);
 
-    render::Camera3D camera;
+    Camera3D camera;
     glfwSetWindowUserPointer(window, &camera);
     glfwSetKeyCallback(window, key_callback);
     glfwSetScrollCallback(window, scroll_callback);
 
     glfwSwapInterval(1); // On V-Sync
 
-    render::OpenGL3dRenderer renderer;
+    OpenGLRenderer renderer;
     if (!renderer.init()) {
         std::cout << "Failed to init renderer\n";
         return -1;
     }
 
-    render::RenderData data;
+    RenderScene scene;
+    const LayerId geometry = scene.createLayer({.order = 10});
+    const LayerId markers = scene.createLayer({.order = 20, .depthMode = DepthMode::AlwaysOnTop});
+
     Edge edge;
+
     edge.start = {0, 0, 0};
     edge.end = {1, 0, 0};
+
+    edge.style.color = {1, 0, 0, 1};
+    edge.style.widthPx = 10.0f;
+    edge.style.featherPx = 0.5f;
+    edge.style.periodPx = 40.0f;
+    edge.style.pattern = StipplePattern::CONTINUOUS;
+
+    scene.addEdge(geometry, edge);
+
+    edge.end = {0, 1, 0};
     edge.style.color = {0, 1, 0, 1};
-    edge.style.widthPx = 1.0f;
-    edge.style.edgeSoftnessPx = 1.0f;
+    edge.style.pattern = StipplePattern::CONTINUOUS;
 
-    Edge edge1;
-    edge1.start = {0, 0, 0};
-    edge1.end = {0, 1, 0};
-    edge1.style.color = {1, 0, 0, 1};
-    edge1.style.widthPx = 1.0f;
-    edge1.style.edgeSoftnessPx = 1.0f;
+    scene.addEdge(geometry, edge);
 
-    Edge edge2;
-    edge2.start = {0, 0, 0};
-    edge2.end = {0, 0, 1};
-    edge2.style.color = {0, 0, 1, 1};
-    edge2.style.widthPx = 1.0f;
-    edge2.style.edgeSoftnessPx = 1.0f;
+    edge.end = {0, 0, 1};
+    edge.style.color = {0, 0, 1, 1};
+    edge.style.pattern = StipplePattern::CONTINUOUS;
 
-    data.edges.push_back(edge);
-    data.edges.push_back(edge1);
-    data.edges.push_back(edge2);
+    scene.addEdge(geometry, edge);
+
+    Point point;
+
+    point.position = {1, 0, 0};
+    point.style.color = {1, 1, 1, 1};
+    point.style.sizePx = 10.f;
+    point.style.featherPx = 0.5f;
+
+    scene.addPoint(markers, point);
+
+    // Hold Space to show a 100-pixel ruler anchored to the top left of the viewport.
+    const LayerId ruler = scene.createLayer({
+        .order = 30,
+        .visible = false,
+        .depthMode = DepthMode::AlwaysOnTop,
+        .space = CoordinateSpace::Screen,
+    });
+    Edge scale;
+    scale.start = {24, 24, 0};
+    scale.end = {124, 24, 0};
+    scale.style.widthPx = 2.0f;
+    scale.style.featherPx = 0.5f;
+    scene.addEdge(ruler, scale);
+    scene.addPoint(ruler, {.position = scale.start, .style = {}});
+    scene.addPoint(ruler, {.position = scale.end, .style = {}});
+
+    camera.resetToHome({});
+    camera.setPerspective();
 
     double lastFrame = glfwGetTime();
     while (!glfwWindowShouldClose(window)) {
@@ -132,15 +166,17 @@ int main() {
             lastFrame = glfwGetTime();
             continue;
         }
+
         renderer.resize(framebufferWidth, framebufferHeight);
         camera.setViewport(width, height, static_cast<double>(framebufferWidth) / width);
 
         const double currentFrame = glfwGetTime();
         const float deltaTime = static_cast<float>(currentFrame - lastFrame);
         lastFrame = currentFrame;
-
         processCameraInput(window, camera, deltaTime);
-        renderer.render(data, camera);
+        scene.setLayerVisible(ruler, glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS);
+
+        renderer.render(scene.renderData(), camera);
 
         glfwSwapBuffers(window);
         glfwPollEvents();

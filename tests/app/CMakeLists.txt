@@ -25,3 +25,6 @@ target_link_libraries(UIControllerViewsGTEST PRIVATE ourpaint_project)
 
 add_ourpaint_test(Camera3DGTEST Camera3DGTEST.cc)
 target_link_libraries(Camera3DGTEST PRIVATE ourpaint_render)
+
+add_ourpaint_test(RenderSceneGTEST RenderSceneGTEST.cc)
+target_link_libraries(RenderSceneGTEST PRIVATE ourpaint_render)

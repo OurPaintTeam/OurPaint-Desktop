@@ -98,6 +98,8 @@ public:
     const Viewport& viewport() const { return viewport_; }
 
     glm::vec3 position() const;
+    glm::vec3 target() const;
+    float distance() const;
     float aspectRatio() const;
     float worldUnitsPerPixel() const;  // At the target depth for perspective views.
 
@@ -118,6 +120,8 @@ public:
 
     // Reject points outside the depth range, but keep off-screen XY for clipping.
     std::optional<ProjectedPoint> worldToScreen(glm::vec3 point) const;
+    // World-space offset from the target on the plane facing the camera at target depth.
+    glm::vec3 screenOffsetAtTarget(glm::vec2 point) const;
     Ray screenPointToRay(glm::vec2 point) const;
 
     glm::vec3 forward() const;
@@ -145,10 +149,10 @@ private:
     bool isOrthographic_ = true;
     float fov_           = 45.0f;
     float nearPlane_     = 0.1f;
-    float farPlane_      = 5000.0f;
+    float farPlane_      = 10000.0f;
 
     static constexpr float minDistance_ = 0.001f;
-    float maxDistance_ = 100.0f;
+    float maxDistance_ = 1000.0f;
 };
 
 }

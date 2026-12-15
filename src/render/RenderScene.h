@@ -1,196 +1,109 @@
 #ifndef OURPAINT_RENDER_RENDERSCENE_H_
 #define OURPAINT_RENDER_RENDERSCENE_H_
 
-#include <optional>
-#include <string>
-#include <vector>
+#include <compare>
+#include <cstdint>
+#include <set>
+#include <unordered_map>
 
-#include "glm/glm.hpp"
-#include "text/Types.h"
-
-/*
- * RenderScene is a backend-independent, frame-local description of a visual scene.
- *
- * This file defines WHAT should be rendered, not HOW it should be rendered.
- *
- * RenderScene is the contract between scene builders and rendering backends:
- *
- *   CAD / FEA / UI / other builders
- *              ->
- *        render::RenderScene
- *              ->
- *   OpenGL / Vulkan / WebGPU / Software / other renderers
- *
- * RenderScene must contain only generic visual primitives, styles, layers,
- * coordinate-space information, and other data that can be interpreted by
- * different rendering backends.
- *
- * Do not add backend-specific concepts here:
- *   - OpenGL / Vulkan objects
- *   - GPU buffers
- *   - descriptor sets
- *   - shader programs
- *   - pipelines
- *
- * Do not add domain-specific concepts here:
- *   - CAD entities
- *   - FEA elements
- *   - CFD fields
- *   - UI widgets
- *   - solver objects
- *   - application commands
- *
- * Domain-specific code should convert its own model into RenderScene through
- * a dedicated builder. Rendering backends should only consume RenderScene and
- * should not know where the primitives came from.
- *
- * Before adding a new field or primitive, ask:
- *
- *   Is this a generic visual concept that multiple backends can render?
- *
- * If not, it does not belong in RenderScene.
- */
+#include "RenderData.h"
+#include "Types.h"
 
 namespace render {
 
-struct Color {
-    float r = 1.0f;
-    float g = 1.0f;
-    float b = 1.0f;
-    float a = 1.0f;
+struct EdgeId {
+    uint32_t value = 0;
+    auto operator<=>(const EdgeId&) const = default;
+    explicit operator bool() const { return value != 0; }
 };
 
-struct Marker {
-    float x{};
-    float y{};
+struct PointId {
+    uint32_t value = 0;
+    auto operator<=>(const PointId&) const = default;
+    explicit operator bool() const { return value != 0; }
 };
 
-struct Line {
-    float x1{};
-    float y1{};
-    float x2{};
-    float y2{};
+struct LayerId {
+    uint32_t value = 0;
+    bool operator==(const LayerId&) const = default;
+    explicit operator bool() const { return value != 0; }
 };
 
-struct Circle {
-    float x = 0.0f;
-    float y = 0.0f;
-    float r = 1.0f;
+struct LayerStyle {
+    int order = 0;  // Ascending, with ties resolved by creation order.
+    bool visible = true;
+
+    DepthMode depthMode = DepthMode::Tested;
+    CoordinateSpace space = CoordinateSpace::World;
+
+    bool operator==(const LayerStyle&) const = default;
 };
 
-struct Arc {
-    float x = 0.0f;
-    float y = 0.0f;
-    float r = 1.0f;
-
-    // Radians.
-    float startAngle = 0.0f;
-    float endAngle = 0.0f;
-};
-
-struct Rect {
-    float xMin{};
-    float yMin{};
-    float xMax{};
-    float yMax{};
-};
-
-struct StrokeStyle {
-    Color color{};
-    float widthPx = 1.0f;
-    std::optional<float> edgeSoftnessPx;
-};
-
-struct MarkerStyle {
-    Color color{};
-    float radius = 3.0f;
-    std::optional<float> edgeSoftnessPx;
-};
-
-struct MarkerBatch {
-    std::vector<Marker> markers;
-    MarkerStyle style;
-};
-
-struct LineBatch {
-    std::vector<Line> lines;
-    StrokeStyle style;
-};
-
-struct CircleBatch {
-    std::vector<Circle> circles;
-    StrokeStyle stroke;
-    std::optional<Color> fill;
-};
-
-struct ArcBatch {
-    std::vector<Arc> arcs;
-    StrokeStyle stroke;
-};
-
-struct RectBatch {
-    std::vector<Rect> rects;
-    std::optional<StrokeStyle> stroke;
-    std::optional<Color> fill;
-};
-
-struct TextBatch {
-    std::vector<text::TextObject> textObjects;
-};
-
-enum class CoordinateSpace {
-    World,
-    Screen
-};
-
-struct DrawLayer {
-    std::string name;
-    int order = 0;
-    CoordinateSpace coordinateSpace = CoordinateSpace::World;
-
-    std::vector<MarkerBatch> markerBatches;
-    std::vector<LineBatch> lineBatches;
-    std::vector<CircleBatch> circleBatches;
-    std::vector<ArcBatch> arcBatches;
-    std::vector<RectBatch> rectBatches;
-    std::vector<TextBatch> textBatches;
-
-    void clear() {
-        markerBatches.clear();
-        lineBatches.clear();
-        circleBatches.clear();
-        arcBatches.clear();
-        rectBatches.clear();
-        textBatches.clear();
-    }
-
-    bool empty() const {
-        return markerBatches.empty()
-            && lineBatches.empty()
-            && circleBatches.empty()
-            && arcBatches.empty()
-            && rectBatches.empty()
-            && textBatches.empty();
+struct IdHash {
+    template <typename T>
+    std::size_t operator()(const T& id) const noexcept {
+        return std::hash<uint32_t>{}(id.value);
     }
 };
 
-struct Grid {
-    float cellSize;
-    float subCellSize;
+class RenderScene {
+public:
+    // Layers
+    LayerId createLayer(const LayerStyle& style = {});
+    bool removeLayer(LayerId id);
+    // Keep the layer and its style, invalidating all its primitive IDs.
+    bool clearLayer(LayerId id);
 
-    Color majorColor{};
-    Color minorColor{};
-    Color axisColor{};
-};
+    bool setLayerVisible(LayerId id, bool visible);
+    bool setLayerStyle(LayerId id, const LayerStyle& style);
 
-struct RenderScene {
-    std::vector<DrawLayer> layers;
-    std::optional<Grid> grid;
+    // Adding to a missing layer returns an invalid ID. Stale IDs never insert objects.
+    EdgeId addEdge(LayerId layer, const Edge& edge);
+    bool updateEdge(EdgeId id, const Edge& edge);
+    bool removeEdge(EdgeId id);
 
-    void clear() {
-        layers.clear();
-        grid.reset();
-    }
+    PointId addPoint(LayerId layer, const Point& point);
+    bool updatePoint(PointId id, const Point& point);
+    bool removePoint(PointId id);
+
+    // Remove all layers and their contents. Issued IDs are not reset.
+    void clear();
+    // The scene owns this data. Request it again after editing the scene.
+    const RenderData& renderData();
+
+private:
+    struct LayerData {
+        LayerStyle style;
+        // Keep overlapping translucent primitives in creation order.
+        std::set<EdgeId> edges;
+        std::set<PointId> points;
+    };
+
+    struct EdgeEntry {
+        LayerId layer;
+        Edge edge;
+    };
+
+    struct PointEntry {
+        LayerId layer;
+        Point point;
+    };
+
+    void invalidateContents(const LayerData& layer);
+    void compileRenderData();
+
+    RenderData data_;
+    std::unordered_map<LayerId, LayerData, IdHash> layers_;
+    std::unordered_map<EdgeId, EdgeEntry, IdHash> edges_;
+    std::unordered_map<PointId, PointEntry, IdHash> points_;
+
+    uint32_t layerIdGen_ = 0;
+    uint32_t edgeIdGen_ = 0;
+    uint32_t pointIdGen_ = 0;
+
+    bool layersDirty_ = false;
+    bool edgesDirty_ = false;
+    bool pointsDirty_ = false;
 };
 
 }
