@@ -970,10 +970,14 @@ private:
                     // point arc
                     // point line
                     // line line
+                    // arc arc
 
                     if ((kind1 == EntityKind::Line && type_subEt1 == SubElement::Whole) &&
                         (kind2 == EntityKind::Line && type_subEt2 == SubElement::Whole)) {
                         add(du::RequirementDescriptor::lineLineMidpoint(whole(0), whole(1)));
+                    } else if ((kind1 == EntityKind::Arc && type_subEt1 == SubElement::Whole) &&
+                        (kind2 == EntityKind::Arc && type_subEt2 == SubElement::Whole)) {
+                        add(du::RequirementDescriptor::arcArcMidpoint(whole(0), whole(1)));
                     } else if (kind1 == EntityKind::Point || type_subEt1 != SubElement::Whole) {
                         if (kind2 == EntityKind::Line) {
                             add(du::RequirementDescriptor::pointAtMidpoint(pointAt(0), whole(1)));
@@ -1539,6 +1543,7 @@ Status Sketch::validateConstraint(const ConstraintDefinition& definition) const 
         case ConstraintType::Midpoint:
             valid = (points[0] && lines  [1]) ||
                     (lines [0] && lines  [1]) ||
+                    (circles[0] && circles[1]) ||
                     (points[0] && circles[1]) ||
                     (lines [0] || circles[1]);
             break;
