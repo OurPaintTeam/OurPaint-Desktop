@@ -1,612 +1,220 @@
 #include "RenderSceneBuilder.h"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
-#include <glm/glm.hpp>
-#include <iterator>
-#include <utility>
-#include <vector>
 
-#include "../../../render/RenderScene.h"
-#include "../render/constraints/ConstraintLayout.h"
-#include "AxisTexts.h"
-#include "NurbsPolyline.h"
 #include "OverlayModel.h"
+#include "SketchPrimitives.h"
+#include "Tessellation.h"
 #include "ViewportStyle.h"
-#include "objects/Objects.h"
+#include "constraints/ConstraintLayout.h"
 #include "snap/SnapFeedbackBuilder.h"
-
-using namespace core;
 
 namespace {
 
-constexpr int kSelectedOrder         = 10;
+using namespace core::sketch;
+using render::CoordinateSpace;
+using render::DepthMode;
+using render::LayerId;
+using render::StrokeStyle;
 
-constexpr int kGeometryOrder         = 20;
+glm::vec3 position(Vec2 p) { return {static_cast<float>(p.x), static_cast<float>(p.y), 0.0f}; }
 
-constexpr int kSelectedMarkers       = 21;
-constexpr int kGeometryMarkerOrder   = 22;
-
-constexpr int kSpecialOrder          = 30;
-
-constexpr int kOverlayOrder          = 40;
-constexpr int kOverlayMarkerOrder    = 50;
-
-constexpr int kScreenOverlayOrder    = 100;
-constexpr int kTextOrder             = 1000;
-
-constexpr int kConstraints           = 2000;
-
-render::Color makeColor(float r, float g, float b, float a = 1.0f) {
-    return render::Color{r, g, b, a};
+Arc2 arcFromAngles(Vec2 center, double radius, double start, double end) {
+    const auto at = [&](double angle) { return Vec2{center.x + radius * std::cos(angle), center.y + radius * std::sin(angle)}; };
+    return {center, at(start), at(end)};
 }
 
-render::Color makeColor(const glm::vec3& c, float a = 1.0f) {
-    return render::Color{c.r, c.g, c.b, a};
-}
-
-render::Marker makeMarker(double x, double y) {
-    return render::Marker{
-        static_cast<float>(x),
-        static_cast<float>(y)
-    };
-}
-
-render::Line makeLine(double x1, double y1, double x2, double y2) {
-    return render::Line{
-        static_cast<float>(x1),
-        static_cast<float>(y1),
-        static_cast<float>(x2),
-        static_cast<float>(y2)
-    };
-}
-
-render::Circle makeCircle(double x, double y, double r) {
-    return render::Circle{
-        static_cast<float>(x),
-        static_cast<float>(y),
-        static_cast<float>(r)
-    };
-}
-
-render::Arc makeArc(double x,
-                    double y,
-                    double r,
-                    double startAngle,
-                    double endAngle) {
-    return render::Arc{
-        static_cast<float>(x),
-        static_cast<float>(y),
-        static_cast<float>(r),
-        static_cast<float>(startAngle),
-        static_cast<float>(endAngle)
-    };
-}
-
-render::Rect makeRect(double xMin, double yMin, double xMax, double yMax) {
-    return render::Rect{
-        static_cast<float>(xMin),
-        static_cast<float>(yMin),
-        static_cast<float>(xMax),
-        static_cast<float>(yMax)
-    };
-}
-
-render::Arc makeArc(const sketch::Arc2& arc) {
-    return makeArc(arc.center.x, arc.center.y, std::hypot(arc.start.x - arc.center.x, arc.start.y - arc.center.y),
-                   std::atan2(arc.start.y - arc.center.y, arc.start.x - arc.center.x), std::atan2(arc.end.y - arc.center.y, arc.end.x - arc.center.x));
-}
-
-void appendNurbs(render::LineBatch& batch, const sketch::NurbsCurve2& curve) {
-    const auto points = app::sampleNurbsPolyline(curve);
-    for (size_t i = 1; i < points.size(); ++i) {
-        batch.lines.push_back(makeLine(points[i - 1].x, points[i - 1].y, points[i].x, points[i].y));
+void addPolyline(render::RenderScene& scene, LayerId layer, const tessellation::Polyline& lines, const StrokeStyle& style) {
+    for (const auto& line : lines) {
+        scene.addEdge(layer, {position(line.start), position(line.end), style});
     }
 }
 
-struct CurveBatches {
-    render::LineBatch lines;
-    render::CircleBatch circles;
-    render::ArcBatch arcs;
-
-    CurveBatches(const render::StrokeStyle& lineStyle, const render::StrokeStyle& circleStyle) {
-        lines.style = lineStyle;
-        circles.stroke = circleStyle;
-        arcs.stroke = circleStyle;
-    }
-
-    void setColor(render::Color color) {
-        lines.style.color = color;
-        circles.stroke.color = color;
-        arcs.stroke.color = color;
-    }
-
-    void append(const sketch::SketchGeometry& geometry) {
-        if (const auto* line = std::get_if<sketch::Line2>(&geometry)) {
-            lines.lines.push_back(makeLine(line->start.x, line->start.y, line->end.x, line->end.y));
-        } else if (const auto* circle = std::get_if<sketch::Circle2>(&geometry)) {
-            circles.circles.push_back(makeCircle(circle->center.x, circle->center.y, circle->radius));
-        } else if (const auto* arc = std::get_if<sketch::Arc2>(&geometry)) {
-            arcs.arcs.push_back(makeArc(*arc));
-        } else if (const auto* nurbs = std::get_if<sketch::NurbsCurve2>(&geometry)) {
-            appendNurbs(lines, *nurbs);
+void addCurve(render::RenderScene& scene, LayerId layer, const app::SketchPrimitives& primitives, const app::SketchPrimitives::Curve& curve,
+              const StrokeStyle& style) {
+    float phase = 0.0f;
+    for (const auto& segment : primitives.segments(curve)) {
+        scene.addEdge(layer, {segment.start, segment.end, style, phase});
+        if (style.pattern != render::StipplePattern::CONTINUOUS && style.periodPx > 0) {
+            const auto a = primitives.camera().worldToScreen(segment.start);
+            const auto b = primitives.camera().worldToScreen(segment.end);
+            if (a && b) {
+                phase = std::fmod(phase + glm::distance(a->screen, b->screen), style.periodPx);
+            }
         }
     }
-
-    void moveTo(render::DrawLayer& layer) {
-        if (!lines.lines.empty()) {
-            layer.lineBatches.push_back(std::move(lines));
-        }
-        if (!circles.circles.empty()) {
-            layer.circleBatches.push_back(std::move(circles));
-        }
-        if (!arcs.arcs.empty()) {
-            layer.arcBatches.push_back(std::move(arcs));
-        }
-    }
-};
-
-render::DrawLayer makeWorldLayer(std::string name, int order) {
-    render::DrawLayer layer;
-    layer.name = std::move(name);
-    layer.order = order;
-    layer.coordinateSpace = render::CoordinateSpace::World;
-    return layer;
 }
 
-render::DrawLayer makeScreenLayer(std::string name, int order) {
-    render::DrawLayer layer;
-    layer.name = std::move(name);
-    layer.order = order;
-    layer.coordinateSpace = render::CoordinateSpace::Screen;
-    return layer;
-}
+}  // namespace
 
-void pushLayerIfNotEmpty(render::RenderScene& scene, render::DrawLayer&& layer) {
-    if (!layer.empty()) {
-        scene.layers.push_back(std::move(layer));
-    }
-}
-
-} // namespace
-
-RenderSceneBuilder::RenderSceneBuilder(Document& document,
-                                       const OverlayModel& overlay,
-                                       AxisTexts& axis,
-                                       const app::ViewportStyle& style,
-                                       render::RenderScene& renderScene,
-                                       const render::Camera2D& camera,
-                                       const app::ConstraintLayout& constraintLayout)
-    :
-      document_(document),
-      sketch_(document.sketch()),
+RenderSceneBuilder::RenderSceneBuilder(app::SketchPrimitives& primitives, const OverlayModel& overlay, const app::ViewportStyle& style,
+                                       render::RenderScene& scene, const app::ConstraintLayout& constraints)
+    : primitives_(primitives),
       overlay_(overlay),
-      axis_(axis),
       style_(style),
-      renderScene_(renderScene),
-      camera_(camera),
-      constraintLayout_(constraintLayout) {}
-
-void RenderSceneBuilder::rebuild() {
-    renderScene_.clear();
-
+      scene_(scene),
+      constraints_(constraints),
+      grid_(scene.createLayer({.order = 0, .depthMode = DepthMode::AlwaysOnTop})),
+      geometry_(scene.createLayer({.order = 10})),
+      highlights_(scene.createLayer({.order = 20, .depthMode = DepthMode::AlwaysOnTop})),
+      points_(scene.createLayer({.order = 30, .depthMode = DepthMode::AlwaysOnTop})),
+      preview_(scene.createLayer({.order = 40, .depthMode = DepthMode::AlwaysOnTop})),
+      markers_(scene.createLayer({.order = 50, .depthMode = DepthMode::AlwaysOnTop, .space = CoordinateSpace::Screen})),
+      screen_(scene.createLayer({.order = 60, .depthMode = DepthMode::AlwaysOnTop, .space = CoordinateSpace::Screen})) {
     buildGrid();
-
-    buildBaseObjects();
-    buildBezierCurves();
-    buildBaseMarkers();
-
-    buildBezierHandles();
-
-    buildOverlayObjects();
-    buildOverlayMarkers();
-
-    buildSelectedObjects();
-    buildSelectedMarkers();
-
-    buildSelectionRectangle();
-    buildAxisText();
-
-    buildConstraintsMarkers();
-    buildSnapFeedback();
-
-    buildNurbsPreview();
+    const auto axes = scene_.createLayer({.order = 5});
+    scene_.addEdge(axes, {{0, 0, 0}, {1, 0, 0}, {{1, 0, 0, 1}, 2.0f}});
+    scene_.addEdge(axes, {{0, 0, 0}, {0, 1, 0}, {{0, 1, 0, 1}, 2.0f}});
+    scene_.addEdge(axes, {{0, 0, 0}, {0, 0, 1}, {{0, 0.4f, 1, 1}, 2.0f}});
 }
 
 void RenderSceneBuilder::buildGrid() {
-    axis_.update();
-
-    const auto& gridInfo = axis_.getGridInfo();
-
-    render::Grid grid;
-    grid.cellSize = static_cast<float>(gridInfo.cellSize);
-    grid.subCellSize = static_cast<float>(gridInfo.subCellSize);
-
-    // Current OpenGL grid shader uses one grid color and one axis color.
-    // majorColor is kept equal to minorColor until the shader supports both.
-    grid.minorColor = makeColor(gridInfo.gridColor);
-    grid.majorColor = makeColor(gridInfo.gridColor);
-    grid.axisColor = makeColor(gridInfo.axisColor);
-
-    renderScene_.grid = grid;
+    // Draw first without writing depth. Use integer ticks so major lines replace
+    // their minor counterparts exactly and both boundaries are included.
+    constexpr int extent = 10;
+    constexpr int subdivisions = 5;
+    for (int tick = -extent * subdivisions; tick <= extent * subdivisions; ++tick) {
+        const float coordinate = static_cast<float>(tick) / subdivisions;
+        const bool major = tick % subdivisions == 0;
+        const auto color = tick == 0 ? style_.gridAxisColor : (major ? style_.gridMajorColor : style_.gridMinorColor);
+        const StrokeStyle stroke{color, major ? 1.0f : 0.7f, 0.6f};
+        scene_.addEdge(grid_, {{-extent, coordinate, 0}, {extent, coordinate, 0}, stroke});
+        scene_.addEdge(grid_, {{coordinate, -extent, 0}, {coordinate, extent, 0}, stroke});
+    }
 }
 
-void RenderSceneBuilder::buildBaseObjects() {
-    render::DrawLayer layer = makeWorldLayer("geometry", kGeometryOrder);
+void RenderSceneBuilder::rebuild() {
+    primitives_.update();
+    scene_.clearLayer(highlights_);
+    scene_.clearLayer(preview_);
+    scene_.clearLayer(markers_);
+    scene_.clearLayer(screen_);
 
-    auto result = sketch_.entities();
-    if (!result) {
-        return;
+    buildSketch();
+    buildPreview();
+    buildConstraints();
+    if (const auto& snap = overlay_.snapFeedback()) {
+        app::appendSnapFeedback(*snap, primitives_.camera(), style_.snapFeedback, scene_, screen_);
     }
-
-    CurveBatches normal(style_.baseLine, style_.baseCircle);
-    CurveBatches construction(style_.baseLine, style_.baseCircle);
-    construction.setColor(style_.constructionColor);
-    for (const auto& entity : result.value()) {
-        auto& batch = entity.construction ? construction : normal;
-        batch.append(entity.geometry);
-    }
-
-    construction.moveTo(layer);
-    normal.moveTo(layer);
-    pushLayerIfNotEmpty(renderScene_, std::move(layer));
+    buildSelectionRectangle();
 }
 
-void RenderSceneBuilder::buildBaseMarkers() {
-    render::DrawLayer layer = makeWorldLayer("geometry_markers", kGeometryMarkerOrder);
-
-    render::MarkerBatch markers;
-    markers.style = style_.baseMarker;
-
-    auto result = sketch_.pointElements();
-    if (!result) {
-        return;
+void RenderSceneBuilder::buildSketch() {
+    const auto& marker = style_.baseMarker;
+    const bool rebuildBase = revision_ != primitives_.revision() || lineStyle_ != style_.baseLine || circleStyle_ != style_.baseCircle ||
+                             constructionColor_ != style_.constructionColor || pointStyle_.color != marker.color || pointStyle_.sizePx != marker.sizePx ||
+                             pointStyle_.featherPx != marker.featherPx;
+    if (rebuildBase) {
+        scene_.clearLayer(geometry_);
+        scene_.clearLayer(points_);
+        revision_ = primitives_.revision();
+        lineStyle_ = style_.baseLine;
+        circleStyle_ = style_.baseCircle;
+        pointStyle_ = marker;
+        constructionColor_ = style_.constructionColor;
     }
-    for (const auto& point : result.value()) {
-        markers.markers.push_back(makeMarker(point.position.x, point.position.y));
+    const auto& feedback = overlay_.snapFeedback();
+    const auto selected = [&](GeometryRef ref) {
+        return overlay_.selection_.model.contains(ref) || std::ranges::find(overlay_.constraintRefs_, ref) != overlay_.constraintRefs_.end();
+    };
+    const auto source = [&](GeometryRef ref) { return feedback && std::ranges::find(feedback->sources, ref) != feedback->sources.end(); };
+    for (const auto& curve : primitives_.curves()) {
+        const bool circular = curve.kind == EntityKind::Circle || curve.kind == EntityKind::Arc;
+        if (rebuildBase) {
+            auto stroke = circular ? circleStyle_ : lineStyle_;
+            if (curve.construction) {
+                stroke.color = constructionColor_;
+                stroke.pattern = render::StipplePattern::DASH;
+            }
+            addCurve(scene_, geometry_, primitives_, curve, stroke);
+        }
+        if (selected(curve.ref)) {
+            addCurve(scene_, highlights_, primitives_, curve, circular ? style_.selectedCircle : style_.selectedLine);
+        }
+        if (source(curve.ref)) {
+            addCurve(scene_, highlights_, primitives_, curve, style_.snapFeedback.referenceCurve);
+        }
     }
-
-    if (!markers.markers.empty()) {
-        layer.markerBatches.push_back(std::move(markers));
+    for (const auto& point : primitives_.points()) {
+        if (rebuildBase) {
+            scene_.addPoint(points_, {point.position, pointStyle_});
+        }
+        if (source(point.ref)) {
+            scene_.addPoint(preview_, {point.position, style_.snapFeedback.referencePoint});
+        } else if (selected(point.ref)) {
+            scene_.addPoint(preview_, {point.position, style_.selectedMarker});
+        }
     }
-
-    pushLayerIfNotEmpty(renderScene_, std::move(layer));
 }
 
-void RenderSceneBuilder::buildBezierCurves() {
-    // render::DrawLayer layer = makeWorldLayer("bezier_curves", kGeometryOrder);
-    //
-    // render::LineBatch curves;
-    // curves.style = style_.baseLine;
-    //
-    // for (const ObjectData& bezier : scene_.getBeziers()) {
-    //     appendBezierPolyline(bezier, curves.lines);
-    // }
-    //
-    // if (!curves.lines.empty()) {
-    //     layer.lineBatches.push_back(std::move(curves));
-    // }
-    //
-    // pushLayerIfNotEmpty(renderScene_, std::move(layer));
-}
-
-void RenderSceneBuilder::buildBezierHandles() {
-    // render::DrawLayer layer = makeWorldLayer("bezier_handles", kSpecialOrder);
-    //
-    // render::LineBatch handles;
-    // handles.style = style_.specialLine;
-    //
-    // for (const ObjectData& od : scene_.getBeziers()) {
-    //     const double p0x = od.params[0];
-    //     const double p0y = od.params[1];
-    //
-    //     const double p3x = od.params[2];
-    //     const double p3y = od.params[3];
-    //
-    //     const double p1x = od.params[4];
-    //     const double p1y = od.params[5];
-    //
-    //     const double p2x = od.params[6];
-    //     const double p2y = od.params[7];
-    //
-    //     handles.lines.push_back(makeLine(p0x, p0y, p1x, p1y));
-    //     handles.lines.push_back(makeLine(p3x, p3y, p2x, p2y));
-    // }
-    //
-    // if (!handles.lines.empty()) {
-    //     layer.lineBatches.push_back(std::move(handles));
-    // }
-    //
-    // pushLayerIfNotEmpty(renderScene_, std::move(layer));
-}
-
-void RenderSceneBuilder::buildOverlayObjects() {
-    render::DrawLayer layer = makeWorldLayer("overlay", kOverlayOrder);
-
-    // Batch ordinary previews and constraint hover separately.
-    CurveBatches previews(style_.overlayLine, style_.overlayCircle);
-    CurveBatches hovered(style_.overlayLine, style_.overlayCircle);
-    hovered.setColor(style_.constraintHoverColor);
-
-    for (const auto& line : overlay_.lines_) {
-        auto& batch = line.type == OverlayModel::OverlayType::ConstraintHoverToObject ? hovered : previews;
-        batch.lines.lines.push_back(makeLine(line.x1, line.y1, line.x2, line.y2));
-    }
-
-    for (const auto& circle : overlay_.circles_) {
-        auto& batch = circle.type == OverlayModel::OverlayType::ConstraintHoverToObject ? hovered : previews;
-        batch.circles.circles.push_back(makeCircle(circle.cx, circle.cy, circle.r));
-    }
-
-    for (const auto& arc : overlay_.arcs_) {
-        auto& batch = arc.type == OverlayModel::OverlayType::ConstraintHoverToObject ? hovered : previews;
-        batch.arcs.arcs.push_back(makeArc(arc.cx, arc.cy, arc.r, arc.startAngle, arc.endAngle));
-    }
-
-    previews.moveTo(layer);
-    hovered.moveTo(layer);
-    pushLayerIfNotEmpty(renderScene_, std::move(layer));
-}
-
-void RenderSceneBuilder::buildOverlayMarkers() {
-    render::DrawLayer layer = makeWorldLayer("overlay_markers", kOverlayMarkerOrder);
-
-    std::array<render::MarkerBatch, 2> batches;
-    for (auto& batch : batches) {
-        batch.style = style_.overlayMarker;
-    }
-    batches[1].style.color = style_.constraintHoverColor;
-
+void RenderSceneBuilder::buildPreview() {
+    const auto styled = [&](auto style, OverlayModel::OverlayType type) {
+        if (type == OverlayModel::OverlayType::ConstraintHoverToObject) {
+            style.color = style_.constraintHoverColor;
+        }
+        return style;
+    };
     for (const auto& point : overlay_.points_) {
-        auto& batch = batches[point.type == OverlayModel::OverlayType::ConstraintHoverToObject ? 1 : 0];
-        batch.markers.push_back(makeMarker(point.x, point.y));
+        scene_.addPoint(preview_, {{point.x, point.y, 0}, styled(style_.overlayMarker, point.type)});
     }
-
-    for (auto& batch : batches) {
-        if (!batch.markers.empty()) {
-            layer.markerBatches.push_back(std::move(batch));
-        }
+    for (const auto& line : overlay_.lines_) {
+        scene_.addEdge(preview_, {{line.x1, line.y1, 0}, {line.x2, line.y2, 0}, styled(style_.overlayLine, line.type)});
     }
-
-    pushLayerIfNotEmpty(renderScene_, std::move(layer));
-}
-
-void RenderSceneBuilder::buildSelectedObjects() {
-    render::DrawLayer layer = makeWorldLayer("selected", kSelectedOrder);
-    CurveBatches selected(style_.selectedLine, style_.selectedCircle);
-
-    auto refs = overlay_.selection_.model.geometryItems();
-    for (const auto& ref : overlay_.constraintRefs_) {
-        if (!overlay_.selection_.model.contains(ref)) {
-            refs.push_back(ref);
-        }
+    const double tolerance = primitives_.tolerance();
+    for (const auto& circle : overlay_.circles_) {
+        const auto lines = tessellation::tessellateCircle({{circle.cx, circle.cy}, circle.r}, tolerance);
+        addPolyline(scene_, preview_, lines, styled(style_.overlayCircle, circle.type));
     }
-    for (const auto& ref : refs) {
-        if (ref.sub != sketch::SubElement::Whole) {
-            continue;
-        }
-        auto result = sketch_.entity(ref.entity);
-        if (!result) {
-            continue;
-        }
-
-        selected.append(result.value().geometry);
+    for (const auto& arc : overlay_.arcs_) {
+        const auto geometry = arcFromAngles({arc.cx, arc.cy}, arc.r, arc.startAngle, arc.endAngle);
+        addPolyline(scene_, preview_, tessellation::tessellateArc(geometry, tolerance), styled(style_.overlayCircle, arc.type));
     }
-
-    selected.moveTo(layer);
-    pushLayerIfNotEmpty(renderScene_, std::move(layer));
-}
-
-void RenderSceneBuilder::buildSelectedMarkers() {
-    render::DrawLayer layer = makeWorldLayer("selected_markers", kSelectedMarkers);
-
-    render::MarkerBatch markers;
-    markers.style = style_.selectedMarker;
-
-    auto result = sketch_.pointElements();
-    if (!result) {
-        return;
+    for (const auto& nurbs : overlay_.nurbs_) {
+        addPolyline(scene_, preview_, tessellation::tessellateNurbs(nurbs.curve, tolerance), styled(style_.overlayLine, nurbs.type));
     }
-    for (const auto& point : result.value()) {
-        if (overlay_.selection_.model.contains(point.ref) ||
-            std::find(overlay_.constraintRefs_.begin(), overlay_.constraintRefs_.end(), point.ref) != overlay_.constraintRefs_.end()) {
-            markers.markers.push_back(makeMarker(point.position.x, point.position.y));
-        }
-    }
-
-    if (!markers.markers.empty()) {
-        layer.markerBatches.push_back(std::move(markers));
-    }
-
-    pushLayerIfNotEmpty(renderScene_, std::move(layer));
 }
 
 void RenderSceneBuilder::buildSelectionRectangle() {
-    if (!overlay_.selectionRect_.has_value()) {
+    if (!overlay_.selectionRect_) {
         return;
     }
-
-    render::DrawLayer layer = makeWorldLayer("selection_rect", kScreenOverlayOrder);
-
-    const auto& selectionRect = *overlay_.selectionRect_;
-    const auto& style = selectionRect.mode == app::RectSelectionMode::Window ? style_.windowSelectionRect : style_.crossingSelectionRect;
-    render::RectBatch rect;
-    rect.stroke = style.stroke;
-    rect.fill = style.fill;
-    rect.rects.push_back(makeRect(selectionRect.xMin, selectionRect.yMin, selectionRect.xMax, selectionRect.yMax));
-
-    layer.rectBatches.push_back(std::move(rect));
-
-    pushLayerIfNotEmpty(renderScene_, std::move(layer));
+    const auto& rect = *overlay_.selectionRect_;
+    const auto& style = rect.mode == app::RectSelectionMode::Window ? style_.windowSelectionRect : style_.crossingSelectionRect;
+    const glm::vec3 a{rect.xMin, rect.yMin, 0}, b{rect.xMax, rect.yMin, 0}, c{rect.xMax, rect.yMax, 0}, d{rect.xMin, rect.yMax, 0};
+    scene_.addEdge(screen_, {a, b, style.stroke});
+    scene_.addEdge(screen_, {b, c, style.stroke});
+    scene_.addEdge(screen_, {c, d, style.stroke});
+    scene_.addEdge(screen_, {d, a, style.stroke});
 }
 
-void RenderSceneBuilder::buildAxisText() {
-    render::DrawLayer layer = makeScreenLayer("axis_text", kTextOrder);
-
-    render::TextBatch text;
-    text.textObjects = axis_.getLabels();
-
-    if (!text.textObjects.empty()) {
-        layer.textBatches.push_back(std::move(text));
-    }
-
-    pushLayerIfNotEmpty(renderScene_, std::move(layer));
-}
-
-void RenderSceneBuilder::buildConstraintsMarkers() {
-    render::DrawLayer layer = makeScreenLayer("constraints", kConstraints);
-
-    struct MarkerBatches {
-        render::LineBatch lines;
-        render::CircleBatch circles;
-        render::ArcBatch arcs;
-        render::TextBatch labels;
-        std::vector<render::MarkerBatch> dots;
-    };
-    enum MarkerState : size_t { Normal, Hovered, Selected, Dragged };
-    const std::array colors{style_.constraintMarker.stroke.color, style_.constraintMarker.hoveredColor, style_.selectedLine.color,
-                            style_.constraintMarker.draggedColor};
-    std::array<MarkerBatches, colors.size()> batches;
-    const double dpr = camera_.viewport().devicePixelRatio;
-    const double height = camera_.hFramebuffer();
-    for (size_t i = 0; i < batches.size(); ++i) {
-        auto& stroke = batches[i].lines.style;
-        stroke = style_.constraintMarker.stroke;
-        stroke.color = colors[i];
-        stroke.widthPx *= static_cast<float>(dpr);
-        if (stroke.edgeSoftnessPx) {
-            *stroke.edgeSoftnessPx *= static_cast<float>(dpr);
-        }
-        batches[i].circles.stroke = stroke;
-        batches[i].arcs.stroke = stroke;
-    }
-
-    // Layout uses logical pixels with a top-left origin; Screen layers use framebuffer pixels with a bottom-left origin.
-    for (const auto& marker : constraintLayout_.markers()) {
-        const auto represents = [&](const auto& id) {
-            return id && std::find(marker.constraints.begin(), marker.constraints.end(), *id) != marker.constraints.end();
-        };
-        MarkerState state = Normal;
+void RenderSceneBuilder::buildConstraints() {
+    constexpr double tolerancePx = 0.25;
+    for (const auto& marker : constraints_.markers()) {
+        auto stroke = style_.constraintMarker.stroke;
+        auto point = style_.constraintMarker.point;
+        const auto represents = [&](const auto& id) { return id && std::ranges::find(marker.constraints, *id) != marker.constraints.end(); };
         if (represents(overlay_.draggedDimension)) {
-            state = Dragged;
-        } else if (std::any_of(marker.constraints.begin(), marker.constraints.end(), [&](auto id) { return overlay_.selection_.model.contains(id); })) {
-            state = Selected;
+            stroke.color = point.color = style_.constraintMarker.draggedColor;
+        } else if (std::ranges::any_of(marker.constraints, [&](auto id) { return overlay_.selection_.model.contains(id); })) {
+            stroke.color = point.color = style_.selectedLine.color;
         } else if (represents(overlay_.hoveredDimension)) {
-            state = Hovered;
+            stroke.color = point.color = style_.constraintMarker.hoveredColor;
         }
-        auto& group = batches[state];
-        auto& linesBatch = group.lines;
-        auto& circlesBatch = group.circles;
-        auto& arcsBatch = group.arcs;
-        auto& labelsBatch = group.labels;
-        for (const auto& stroke : marker.strokes) {
-            linesBatch.lines.push_back(makeLine(stroke.start.x * dpr, height - stroke.start.y * dpr, stroke.end.x * dpr, height - stroke.end.y * dpr));
+        for (const auto& segment : marker.strokes) {
+            scene_.addEdge(markers_, {glm::vec3(segment.start, 0), glm::vec3(segment.end, 0), stroke});
         }
         for (const auto& dot : marker.dots) {
-            const float radius = static_cast<float>(dot.radiusPx * dpr);
-            auto batch =
-                std::find_if(group.dots.begin(), group.dots.end(), [radius](const render::MarkerBatch& candidate) { return candidate.style.radius == radius; });
-            if (batch == group.dots.end()) {
-                render::MarkerBatch dotsBatch;
-                dotsBatch.style = style_.constraintMarker.point;
-                if (state != Normal) {
-                    dotsBatch.style.color = colors[state];
-                }
-                dotsBatch.style.radius = radius;
-                if (dotsBatch.style.edgeSoftnessPx) {
-                    *dotsBatch.style.edgeSoftnessPx *= static_cast<float>(dpr);
-                }
-                group.dots.push_back(std::move(dotsBatch));
-                batch = std::prev(group.dots.end());
-            }
-            batch->markers.push_back(makeMarker(dot.center.x * dpr, height - dot.center.y * dpr));
+            point.sizePx = static_cast<float>(2.0 * dot.radiusPx);
+            scene_.addPoint(markers_, {glm::vec3(dot.center, 0), point});
         }
         for (const auto& circle : marker.circles) {
-            circlesBatch.circles.push_back(makeCircle(circle.center.x * dpr, height - circle.center.y * dpr, circle.radiusPx * dpr));
+            addPolyline(scene_, markers_, tessellation::tessellateCircle({{circle.center.x, circle.center.y}, circle.radiusPx}, tolerancePx), stroke);
         }
         for (const auto& arc : marker.arcs) {
-            // Layout angles already use the renderer's right/up basis; only the center's Y is flipped.
-            arcsBatch.arcs.push_back(makeArc(arc.center.x * dpr, height - arc.center.y * dpr, arc.radiusPx * dpr, arc.startAngle, arc.endAngle));
-        }
-        for (const auto& label : marker.labels) {
-            render::text::TextObject text;
-            text.utf8Text = label.text;
-            text.style.height = label.heightPx * dpr;
-            text.style.hAlign = render::text::TextHorizontalAlign::Center;
-            text.style.vAlign = render::text::TextVerticalAlign::Middle;
-            const auto& color = linesBatch.style.color;
-            text.style.r = color.r;
-            text.style.g = color.g;
-            text.style.b = color.b;
-            text.style.a = color.a;
-            text.placement.space = render::text::TextSpace::Screen;
-            text.placement.screen.anchorPx = {label.center.x * dpr, height - label.center.y * dpr};
-            text.placement.screen.rotationRad = -label.rotationRad;
-            labelsBatch.textObjects.push_back(std::move(text));
+            // The layout measures angles CCW in a Y-up frame. Reverse the sweep when reflecting into screen coordinates.
+            const auto geometry = arcFromAngles({arc.center.x, arc.center.y}, arc.radiusPx, -arc.endAngle, -arc.startAngle);
+            addPolyline(scene_, markers_, tessellation::tessellateArc(geometry, tolerancePx), stroke);
         }
     }
-
-    for (auto& group : batches) {
-        if (!group.lines.lines.empty()) {
-            layer.lineBatches.push_back(std::move(group.lines));
-        }
-        if (!group.circles.circles.empty()) {
-            layer.circleBatches.push_back(std::move(group.circles));
-        }
-        if (!group.arcs.arcs.empty()) {
-            layer.arcBatches.push_back(std::move(group.arcs));
-        }
-        if (!group.labels.textObjects.empty()) {
-            layer.textBatches.push_back(std::move(group.labels));
-        }
-        for (auto& dots : group.dots) {
-            layer.markerBatches.push_back(std::move(dots));
-        }
-    }
-
-    pushLayerIfNotEmpty(renderScene_, std::move(layer));
-}
-
-void RenderSceneBuilder::buildSnapFeedback() {
-    if (const auto& feedback = overlay_.snapFeedback()) {
-        app::appendSnapFeedback(*feedback, sketch_, camera_, style_.snapFeedback, renderScene_);
-    }
-}
-
-void RenderSceneBuilder::buildNurbsPreview() {
-    render::DrawLayer layer = makeWorldLayer("nurbs_preview", kGeometryOrder);
-    render::LineBatch curves;
-    curves.style = style_.baseLine;
-    render::MarkerBatch controlMarkers;
-    controlMarkers.style = style_.baseMarker;
-
-    constexpr int degree = 3;
-    for (const auto& preview : overlay_.nurbs_) {
-        if (preview.points.size() <= degree) {
-            continue;
-        }
-        sketch::NurbsCurve2 curve;
-        curve.degree = degree;
-        curve.weights.assign(preview.points.size(), 1.0);
-        curve.knots.assign(degree + 1, 0.0);
-        const size_t spans = preview.points.size() - degree;
-        for (size_t i = 1; i < spans; ++i) {
-            curve.knots.push_back(static_cast<double>(i) / static_cast<double>(spans));
-        }
-        curve.knots.insert(curve.knots.end(), degree + 1, 1.0);
-        for (const auto& p : preview.points) {
-            curve.controlPoints.push_back({{p.x, p.y}});
-            controlMarkers.markers.push_back(makeMarker(p.x, p.y));
-        }
-        appendNurbs(curves, curve);
-    }
-
-    if (!curves.lines.empty()) {
-        layer.lineBatches.push_back(std::move(curves));
-    }
-    if (!controlMarkers.markers.empty()) {
-        layer.markerBatches.push_back(std::move(controlMarkers));
-    }
-    pushLayerIfNotEmpty(renderScene_, std::move(layer));
 }

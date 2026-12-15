@@ -4,7 +4,7 @@
 #include <optional>
 
 #include "DocumentManager.h"
-#include "Camera2D.h"
+#include "SketchProjection.h"
 #include "OverlayModel.h"
 #include "IInteractionTool.h"
 #include "SnapResult.h"
@@ -20,7 +20,7 @@ namespace app
 class LineTool : public IInteractionTool
 {
 public:
-    explicit LineTool(core::Document& document, render::Camera2D& camera, SnapTool& snap, OverlayModel& overlay);
+    explicit LineTool(core::Document& document, const app::SketchProjection& projection, SnapTool& snap, OverlayModel& overlay);
 
     void onMouseMove(const input::MouseMoveEvent& e) override;
     void onMouseButton(const input::MouseButtonEvent& e) override;
@@ -53,7 +53,7 @@ private:
     SnapTool& snapTool_;
     OverlayModel& overlay_;
     core::Document& document_;
-    render::Camera2D& camera_;
+    const app::SketchProjection& projection_;
 };
 
 #endif // ! OURPAINT_APPLICATION_LINE_TOOL_H_

@@ -18,7 +18,7 @@ namespace core
     class Document;
 }
 
-class Cpu2dPicker;
+class Picker;
 
 namespace app
 {
@@ -29,7 +29,7 @@ namespace app
     public:
         ConstructionTool(core::Document& document,
                          OverlayModel& overlay,
-                         Cpu2dPicker& picker,
+                         Picker& picker,
                          const app::ConstraintLayout& constraintLayout);
 
         bool canToggle() const;
@@ -54,7 +54,7 @@ namespace app
 
         OverlayModel& overlay_;
         core::Document& document_;
-        Cpu2dPicker& picker_;
+        Picker& picker_;
         const app::ConstraintLayout& constraintLayout_;
     };
 } // namespace app

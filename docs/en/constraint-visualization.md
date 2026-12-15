@@ -10,10 +10,10 @@ selection regions. RenderScene contains only generic drawing primitives.
 the current style with `viewportStyle()` and apply edits with `setViewportStyle()`,
 which requests a redraw of every open view. Each `DocumentView` owns its
 `app::ConstraintPresentationState` and `app::ConstraintLayout`. Its viewport controller
-updates the layout from Sketch, Camera2D, `ViewportStyle::constraintMarker`,
-a const reference to presentation state, and a `render::text::TextMeasurer`.
-The current renderer supplies this CPU-only measurement interface from its font
-metrics; layout does not call OpenGL. `RenderSceneBuilder` receives a const
+updates the layout from Sketch, `SketchProjection`, `ViewportStyle::constraintMarker`,
+a const reference to presentation state, and an optional `render::text::TextMeasurer`.
+The edge and point renderer currently omits text. The layout skips numeric
+dimensions and their hit targets when metrics are absent. `RenderSceneBuilder` receives a const
 reference to that same layout and converts its primitives into the constraints
 layer. It does not interpret constraint types or decide where symbols belong.
 `SketchEditor` passes a const layout reference and a mutable presentation-state
@@ -153,12 +153,9 @@ of Unicode symbols. These are presentation choices, not solver semantics.
 `DimensionMarkerStyle` groups text height, offset, gap, arrow size, extension
 settings and precision; all lengths are logical pixels.
 
-`OpenGL2dRenderer::measureText()` and `renderText()` use the same glyph advances,
-bearings and scale. The latter honors nominal font height, center alignment,
-rotation and alpha. A missing font or unsupported glyph yields no metrics, and
-the corresponding dimension is omitted rather than guessing its text bounds.
-Metrics become available during renderer initialization, before the first scene
-build; queries themselves do not need a current graphics context.
+The dimension layout assumes an orthographic top view. Geometric markers use
+projected positions in tilted views as well. A future text pass must share
+glyph advances, bearings and scale with the layout's text measurer.
 
 Layout support does not imply solver support. `Length` is actively created by
 `ConstraintActions` when the Dimension tool selects one whole line. Radius and
@@ -192,7 +189,7 @@ the undo history remain future work.
 
 ## Dimension picking and dragging
 
-`Cpu2dPicker::pickDimensionAtScreenLogical()` reads a supplied layout without
+`Picker::pickDimensionAtScreenLogical()` reads a supplied layout without
 querying font metrics or reconstructing geometry. It accepts dimension markers
 with one owner and one label. Its value result contains the constraint ID, label
 center, hit distance and `Label`/`Body` part. Existing geometry-picking methods
@@ -203,7 +200,7 @@ Body hits use distance to finite segments or finite arcs, including endpoint
 tolerance and arcs crossing zero. All distances and tolerances use logical pixels.
 Labels win over bodies; within the same part, the nearest primitive wins, with
 ConstraintId breaking exact ties. For cursor hover and selection,
-`Cpu2dPicker::pickAtScreenLogical()` prioritizes labels, geometry points,
+`Picker::pickAtScreenLogical()` prioritizes labels, geometry points,
 dimension bodies and then curves. Tools that need only geometry use
 `pickGeometryAtScreenLogical()` or a query for a specific kind of geometry.
 
@@ -259,7 +256,7 @@ Selection/highlighting should use ConstraintId membership so the appearances of
 a constraint act as one constraint across several attachments or dots. A grouped
 symbol can expose several constraint candidates without discarding their identity.
 New symbols or placement policies belong in ConstraintLayout, not in the renderer
-or Cpu2dPicker.
+or Cpu3dPicker.
 
 ## Extending the layout
 

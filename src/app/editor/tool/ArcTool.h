@@ -2,8 +2,7 @@
 #define OURPAINT_APPLICATION_ARC_TOOL_H_
 
 #include "../../../core/Document.h"
-#include "../../../render/Camera2D.h"
-#include "../pick/Cpu2dPicker.h"
+#include "SketchProjection.h"
 #include "../OverlayModel.h"
 #include "IInteractionTool.h"
 #include "SnapResult.h"
@@ -24,8 +23,8 @@ public:
     };
 
 public:
-    explicit ArcTool(Document& document,
-                     render::Camera2D& camera,
+    explicit ArcTool(core::Document& document,
+                     const app::SketchProjection& projection,
                      SnapTool& snap,
                      OverlayModel& overlay);
 
@@ -37,9 +36,8 @@ public:
     bool cancel() override;
 
 private:
-    glm::dvec2 screenToWorld(double x, double y) const;
     void reset();
-    glm::dvec2 initSnap(const input::MouseMoveEvent& e);
+    glm::dvec2 initSnap(const input::MouseMoveEvent& e, glm::dvec2 cursor);
 
 
     struct Arc
@@ -70,8 +68,8 @@ private:
 
     SnapTool& snapTool_;
     OverlayModel& overlay_;
-    Document& document_;
-    render::Camera2D& camera_;
+    core::Document& document_;
+    const app::SketchProjection& projection_;
 };
 
 #endif // ! OURPAINT_APPLICATION_ARC_TOOL_H_

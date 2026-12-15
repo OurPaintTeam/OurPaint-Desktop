@@ -11,13 +11,14 @@
 #include "constraints/ConstraintLayout.h"
 #include "constraints/ConstraintMarkerStyle.h"
 #include "constraints/ConstraintPresentationState.h"
-#include "Camera2D.h"
+#include "SketchProjection.h"
 #include "sketch/Sketch.h"
 
 namespace {
 using namespace core::sketch;
 
-constexpr double kTolerance = 1e-8;
+// Camera3D projects to float logical pixel coordinates.
+constexpr double kTolerance = 1e-4;
 
 void expectPosition(glm::dvec2 actual, glm::dvec2 expected) {
     EXPECT_NEAR(actual.x, expected.x, kTolerance);
@@ -26,14 +27,21 @@ void expectPosition(glm::dvec2 actual, glm::dvec2 expected) {
 
 class ConstraintLayoutBehavior : public testing::Test {
 protected:
+    glm::dvec2 screen(glm::dvec2 point) const { return projection_.sketchToScreen(point).value(); }
+
+    void setScale(double pixelsPerUnit) {
+        const float h = static_cast<float>(camera_.viewport().logicalHeight * 0.5 / pixelsPerUnit);
+        camera_.fitAll({{0, -h, 0}, {0, h, 0}}, 1.0f);
+    }
+
     void SetUp() override {
         sketch_ = std::make_unique<Sketch>();
         camera_.setViewport(800, 600);
-        camera_.setCenter({0, 0});
-        camera_.setZoom(100);
+        camera_.setStandardView(render::StandardView::Top);
+        setScale(100);
     }
 
-    void rebuild() { layout_.rebuild(*sketch_, camera_, style_, presentation_, textMeasurer_); }
+    void rebuild() { layout_.rebuild(*sketch_, projection_, style_, presentation_, textMeasurer_); }
 
     std::vector<const app::ConstraintMarker*> attachedTo(EntityId entity) const {
         std::vector<const app::ConstraintMarker*> result;
@@ -46,7 +54,8 @@ protected:
     }
 
     std::unique_ptr<Sketch> sketch_;
-    render::Camera2D camera_;
+    render::Camera3D camera_;
+    app::SketchProjection projection_{camera_};
     app::ConstraintMarkerStyle style_;
     app::ConstraintPresentationState presentation_;
     app::ConstraintLayout layout_;
@@ -71,8 +80,8 @@ TEST_F(ConstraintLayoutBehavior, CoincidentGroupsOnDifferentNurbsControlsStaySep
     EXPECT_EQ(markers[1]->attachment, second);
     ASSERT_EQ(markers[0]->dots.size(), 1U);
     ASSERT_EQ(markers[1]->dots.size(), 1U);
-    expectPosition(markers[0]->dots.front().center, camera_.worldToScreenLogical({2, 3}));
-    expectPosition(markers[1]->dots.front().center, camera_.worldToScreenLogical({4, -2}));
+    expectPosition(markers[0]->dots.front().center, screen({2, 3}));
+    expectPosition(markers[1]->dots.front().center, screen({4, -2}));
 }
 
 TEST_F(ConstraintLayoutBehavior, FixPointRingsSupportStandalonePointsAndCurveCenters) {
@@ -96,7 +105,7 @@ TEST_F(ConstraintLayoutBehavior, FixPointRingsSupportStandalonePointsAndCurveCen
         ASSERT_EQ(markers.front()->circles.size(), 1u);
         const auto position = sketch_->pointPosition(ref);
         ASSERT_TRUE(position);
-        expectPosition(markers.front()->circles.front().center, camera_.worldToScreenLogical({position.value().x, position.value().y}));
+        expectPosition(markers.front()->circles.front().center, screen({position.value().x, position.value().y}));
         EXPECT_DOUBLE_EQ(markers.front()->circles.front().radiusPx, style_.offsetPx);
     }
 }
@@ -111,16 +120,16 @@ TEST_F(ConstraintLayoutBehavior, FixLineOffsetIsIndependentOfDirectionZoomAndDpi
     for (const double ratio : {1.0, 2.0}) {
         for (const double zoom : {25.0, 200.0}) {
             camera_.setViewport(800, 600, ratio);
-            camera_.setZoom(zoom);
+            setScale(zoom);
             rebuild();
 
             ASSERT_EQ(layout_.markers().size(), 2u);
-            const auto tangent = glm::normalize(camera_.worldToScreenLogical({2, 1}) - camera_.worldToScreenLogical({-2, -1}));
+            const auto tangent = glm::normalize(screen({2, 1}) - screen({-2, -1}));
             const glm::dvec2 normal{tangent.y, -tangent.x};
             for (const auto& marker : layout_.markers()) {
                 ASSERT_EQ(marker.strokes.size(), 1u);
                 const auto& stroke = marker.strokes.front();
-                expectPosition((stroke.start + stroke.end) * 0.5, camera_.worldToScreenLogical({0, 0}) + style_.offsetPx * normal);
+                expectPosition((stroke.start + stroke.end) * 0.5, screen({0, 0}) + style_.offsetPx * normal);
                 expectPosition(stroke.end - stroke.start, style_.lengthPx * tangent);
             }
         }
@@ -140,7 +149,7 @@ TEST_F(ConstraintLayoutBehavior, FixedArcsKeepTheirSweepAndConstantPixelInset) {
     for (const double ratio : {1.0, 2.0}) {
         for (const double zoom : {25.0, 200.0}) {
             camera_.setViewport(800, 600, ratio);
-            camera_.setZoom(zoom);
+            setScale(zoom);
             rebuild();
 
             ASSERT_EQ(layout_.markers().size(), arcs.size());
@@ -151,8 +160,8 @@ TEST_F(ConstraintLayoutBehavior, FixedArcsKeepTheirSweepAndConstantPixelInset) {
                 EXPECT_TRUE(markers.front()->strokes.empty());
                 ASSERT_EQ(markers.front()->arcs.size(), 1u);
                 const auto& inset = markers.front()->arcs.front();
-                expectPosition(inset.center, camera_.worldToScreenLogical({center.x, center.y}));
-                EXPECT_DOUBLE_EQ(2 * zoom - inset.radiusPx, style_.offsetPx);
+                expectPosition(inset.center, screen({center.x, center.y}));
+                EXPECT_NEAR(2 * zoom - inset.radiusPx, style_.offsetPx, kTolerance);
                 EXPECT_DOUBLE_EQ(inset.startAngle, std::atan2(arcs[i].start.y - center.y, arcs[i].start.x - center.x));
                 EXPECT_DOUBLE_EQ(inset.endAngle, std::atan2(arcs[i].end.y - center.y, arcs[i].end.x - center.x));
             }
@@ -168,11 +177,11 @@ TEST_F(ConstraintLayoutBehavior, FixedCurvesSmallerThanTheInsetAreSkipped) {
     ASSERT_TRUE(sketch_->addConstraint({ConstraintType::Fix, {{circle.value(), SubElement::Whole}}}));
     ASSERT_TRUE(sketch_->addConstraint({ConstraintType::Fix, {{arc.value(), SubElement::Whole}}}));
     for (const double zoom : {style_.offsetPx * 0.5, style_.offsetPx}) {
-        camera_.setZoom(zoom);
+        setScale(zoom);
         rebuild();
         EXPECT_TRUE(layout_.markers().empty());
     }
-    camera_.setZoom(style_.offsetPx * 2.0);
+    setScale(style_.offsetPx * 2.0);
     rebuild();
     EXPECT_EQ(layout_.markers().size(), 2u);
 }
@@ -190,14 +199,14 @@ TEST_F(ConstraintLayoutBehavior, FixedCurvesSmallerThanTheInsetAreSkipped) {
 //         for (const double zoom : {25.0, 200.0}) {
 //             SCOPED_TRACE(testing::Message() << "DPR=" << ratio << ", zoom=" << zoom);
 //             camera_.setViewport(800, 600, ratio);
-//             camera_.setZoom(zoom);
+//             setScale(zoom);
 //
 //             rebuild();
 //
 //             ASSERT_EQ(layout_.markers().size(), 1u);
 //             ASSERT_EQ(layout_.markers().front().dots.size(), 1u);
 //             const auto& dot = layout_.markers().front().dots.front();
-//             expectPosition(dot.center, camera_.worldToScreenLogical({1, 2}));
+//             expectPosition(dot.center, screen({1, 2}));
 //             EXPECT_DOUBLE_EQ(dot.radiusPx, style_.point.radius);
 //             EXPECT_DOUBLE_EQ(dot.hitRadiusPx, style_.point.radius + style_.hitTolerancePx);
 //         }

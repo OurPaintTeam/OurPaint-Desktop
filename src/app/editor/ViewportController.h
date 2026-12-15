@@ -5,14 +5,12 @@
 #include <utility>
 
 #include "../../core/Document.h"
-#include "../../render/Camera2D.h"
 #include "../../render/RenderScene.h"
-#include "IRenderer.h"
+#include "Camera3D.h"
 #include "IViewportController.h"
 #include "InputEvents.h"
-#include "OpenGL2dRenderer.h"
+#include "OpenGLRenderer.h"
 #include "SketchEditor.h"
-#include "render/AxisTexts.h"
 #include "render/RenderSceneBuilder.h"
 #include "render/ViewportStyle.h"
 
@@ -26,10 +24,10 @@ struct ConstraintPresentationState;
 // Route document and toolbar commands through UIController; keep widget types out of both APIs.
 class ViewportController : public IViewportController {
 public:
-    ViewportController(Camera2D& camera,
+    ViewportController(Camera3D& camera,
                        OverlayModel& overlay,
                        SketchEditor& session,
-                       core::Document& document,
+                       Document& document,
                        const ViewportStyle& style,
                        ConstraintLayout& constraintLayout,
                        const ConstraintPresentationState& constraintPresentation);
@@ -41,6 +39,13 @@ public:
     bool onKey        (const input::KeyEvent& e)         override;
 
     void render() override;
+
+    const render::Camera3D& camera() const { return camera_; }
+    void setCamera(const render::Camera3D& camera);
+    void resetView();
+    void fitSketch();
+    void setGridVisible(bool visible);
+    bool gridVisible() const { return gridVisible_; }
 
     // Release GPU resources while this view's OpenGL context is still current.
     void shutdown() override;
@@ -54,24 +59,24 @@ public:
 private:
     void updateConstraintLayout();
 
-    Camera2D& camera2D_;
-    OverlayModel& overlay_;
+    render::Camera3D& camera_;
     SketchEditor& editorSession_;
     core::Document& document_;
     ConstraintLayout& constraintLayout_;
     const ConstraintPresentationState& constraintPresentation_;
 
-    AxisTexts axisTexts_;
     const ViewportStyle& viewportStyle_;
-    RenderScene renderScene_;
+    render::RenderScene renderScene_;
     RenderSceneBuilder builder_;
-    OpenGL2dRenderer renderer_;
+    render::OpenGLRenderer renderer_;
 
     std::function<void()> redrawSiblings_;
     double lastX_ = 0.0;
     double lastY_ = 0.0;
 
-    bool _ini = false;
+    bool hasViewport_ = false;
+    bool gridVisible_ = true;
+    bool initialized_ = false;
 };
 }
 

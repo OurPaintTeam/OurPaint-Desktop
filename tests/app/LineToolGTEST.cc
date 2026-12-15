@@ -12,8 +12,7 @@ using namespace core::sketch;
 class PolylineDrawing : public testing::Test {
 protected:
     void SetUp() override {
-        view_.camera2D_.setViewport(800, 600);
-        view_.camera2D_.setCenter({0, 0});
+        view_.viewportController_.onResize({800, 600, 1.0f});
         view_.editorSession_.selectTool(ToolId::Polyline);
         view_.editorSession_.snapTool()->setSnapFlag(false);
     }

@@ -4,11 +4,10 @@
 
 #include "SnapTool.h"
 #include "Document.h"
-#include "Camera2D.h"
 #include "objects/Objects.h"
 
-NurbsTool::NurbsTool(core::Document& document, render::Camera2D& camera, SnapTool& snap, OverlayModel& overlay)
-    : IInteractionTool(), snapTool_(snap), overlay_(overlay), document_(document), camera_(camera)
+NurbsTool::NurbsTool(core::Document& document, const app::SketchProjection& projection, SnapTool& snap, OverlayModel& overlay)
+    : IInteractionTool(), snapTool_(snap), overlay_(overlay), document_(document), projection_(projection)
 {
 }
 
@@ -20,7 +19,12 @@ void NurbsTool::onMouseButton(const input::MouseButtonEvent& e)
 {
     if (e.button == input::MouseButton::Left && e.action == input::MouseButtonAction::Press)
     {
-        glm::dvec2 v = camera_.screenLogicalToWorld({e.x, e.y});
+        const auto position = projection_.screenToSketch({e.x, e.y});
+        if (!position)
+        {
+            return;
+        }
+        const auto v = *position;
         points_.push_back(v);
 
         overlay_.nurbs_.clear();
@@ -28,28 +32,13 @@ void NurbsTool::onMouseButton(const input::MouseButtonEvent& e)
         overlay_.points_.push_back(OverlayModel::Point(v.x, v.y));
         if (points_.size() > degree)
         {
-            OverlayModel::Nurbs ns;
-            for (const auto& p : points_)
-            {
-                ns.points.push_back(OverlayModel::Point(p.x, p.y));
-            }
-            overlay_.nurbs_.push_back(ns);
+            overlay_.nurbs_.push_back({currentCurve()});
         }
     }
 }
 
-void NurbsTool::onKey(const input::KeyEvent& e)
+core::sketch::NurbsCurve2 NurbsTool::currentCurve() const
 {
-    if (e.action != input::KeyAction::Press || e.key != input::KeyCode::Enter || e.isAutoRepeat)
-    {
-        return;
-    }
-    if (points_.size() < 4)
-    {
-        std::cerr << "A cubic NURBS curve needs at least four control points.\n";
-        return;
-    }
-
     core::sketch::NurbsCurve2 nc;
     nc.degree = degree;
     for (const auto& p : points_)
@@ -66,8 +55,22 @@ void NurbsTool::onKey(const input::KeyEvent& e)
         nc.knots.push_back(static_cast<double>(i) / static_cast<double>(spans));
     }
     nc.knots.insert(nc.knots.end(), nc.degree + 1, 1.0);
+    return nc;
+}
 
-    const auto added = document_.sketch().addEntity(nc);
+void NurbsTool::onKey(const input::KeyEvent& e)
+{
+    if (e.action != input::KeyAction::Press || e.key != input::KeyCode::Enter || e.isAutoRepeat)
+    {
+        return;
+    }
+    if (points_.size() <= degree)
+    {
+        std::cerr << "A cubic NURBS curve needs at least four control points.\n";
+        return;
+    }
+
+    const auto added = document_.sketch().addEntity(currentCurve());
     if (!added)
     {
         std::cerr << "Cannot add NURBS curve: " << added.error().message << '\n';

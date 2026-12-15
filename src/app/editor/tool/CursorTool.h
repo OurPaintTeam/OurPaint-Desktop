@@ -2,14 +2,13 @@
 #define OURPAINT_APPLICATION_CURSOR_TOOL_H_
 
 #include "../../../core/Document.h"
-#include "../../../render/Camera2D.h"
+#include "SketchProjection.h"
 #include "../OverlayModel.h"
-#include "../pick/Cpu2dPicker.h"
+#include "../pick/Picker.h"
 #include "../render/constraints/ConstraintPresentationState.h"
 #include "IInteractionTool.h"
 #include "constraints/ConstraintLayout.h"
 #include "geometry/GeometryTypes.h"
-#include "snap/SnapSystem.h"
 
 class SnapTool;
 
@@ -21,9 +20,9 @@ namespace app
     {
     public:
         explicit CursorTool(Document& document,
-                            render::Camera2D& camera,
+                            const app::SketchProjection& projection,
                             SnapTool& snap,
-                            Cpu2dPicker& picker,
+                            Picker& picker,
                             OverlayModel& overlay,
                             ConstraintPresentationState& constraintPresentation,
                             const app::ConstraintLayout& constraintLayout);
@@ -85,9 +84,6 @@ namespace app
         bool dragAttempted_ = false;
         bool dragStopped_ = false;
 
-        glm::dvec2 lastCursorWorldPos_{};
-        glm::dvec2 copiedPos_{};
-
         struct ClipboardFragment
         {
             std::vector<sketch::SketchEntity> entities;
@@ -100,9 +96,9 @@ namespace app
         SnapTool& snapTool_;
         OverlayModel& overlay_;
         Document& document_;
-        render::Camera2D& camera_;
-        Cpu2dPicker& picker_;
-        ConstraintLayout constraintLayout_;
+        const app::SketchProjection& projection_;
+        Picker& picker_;
+        const ConstraintLayout& constraintLayout_;
         ConstraintPresentationState& constraintPresentation_;
     };
 }

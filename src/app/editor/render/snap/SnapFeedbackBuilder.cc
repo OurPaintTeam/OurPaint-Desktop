@@ -4,135 +4,14 @@
 #include <cmath>
 #include <limits>
 #include <numbers>
-#include <utility>
-#include <vector>
 
-#include "../../../../render/Camera2D.h"
-#include "../../../../render/RenderScene.h"
-#include "SnapFeedbackStyle.h"
+#include "Camera3D.h"
+#include "RenderScene.h"
 #include "SnapFeedback.h"
-#include "sketch/Sketch.h"
+#include "SnapFeedbackStyle.h"
 
 namespace app {
 namespace {
-
-using core::sketch::GeometryRef;
-using core::sketch::Line2;
-using core::sketch::SubElement;
-using core::sketch::Vec2;
-
-bool finite(Vec2 point) { return std::isfinite(point.x) && std::isfinite(point.y); }
-
-bool renderable(double value) { return std::isfinite(value) && std::abs(value) <= std::numeric_limits<float>::max(); }
-
-bool renderable(Vec2 point) { return renderable(point.x) && renderable(point.y); }
-
-bool validColor(const render::Color& color) { return std::isfinite(color.r) && std::isfinite(color.g) && std::isfinite(color.b) && std::isfinite(color.a); }
-
-bool validStroke(const render::StrokeStyle& style) {
-    return validColor(style.color) && std::isfinite(style.widthPx) && style.widthPx >= 0.0f &&
-           (!style.edgeSoftnessPx || (std::isfinite(*style.edgeSoftnessPx) && *style.edgeSoftnessPx >= 0.0f));
-}
-
-bool validMarker(const render::MarkerStyle& style) {
-    return validColor(style.color) && std::isfinite(style.radius) && style.radius > 0.0f &&
-           (!style.edgeSoftnessPx || (std::isfinite(*style.edgeSoftnessPx) && *style.edgeSoftnessPx >= 0.0f));
-}
-
-render::DrawLayer makeLayer(const char* name, int order, render::CoordinateSpace coordinateSpace) {
-    render::DrawLayer layer;
-    layer.name = name;
-    layer.order = order;
-    layer.coordinateSpace = coordinateSpace;
-    return layer;
-}
-
-void appendLayer(render::DrawLayer layer, render::RenderScene& scene) {
-    if (!layer.empty()) {
-        scene.layers.push_back(std::move(layer));
-    }
-}
-
-bool appendLine(Vec2 start, Vec2 end, render::LineBatch& batch) {
-    if (!renderable(start) || !renderable(end)) {
-        return false;
-    }
-    const render::Line line{static_cast<float>(start.x), static_cast<float>(start.y), static_cast<float>(end.x), static_cast<float>(end.y)};
-    const double length = std::hypot(static_cast<double>(line.x2) - line.x1, static_cast<double>(line.y2) - line.y1);
-    // The line shader calculates its length in float, including squared components.
-    if (length == 0.0 || length > std::sqrt(std::numeric_limits<float>::max())) {
-        return false;
-    }
-    batch.lines.push_back(line);
-    return true;
-}
-
-bool renderableCircle(Vec2 center, double radius) {
-    return renderable(center) && std::isfinite(radius) && radius > 0.0 && radius <= std::numeric_limits<float>::max() && static_cast<float>(radius) > 0.0f &&
-           std::abs(center.x) <= std::numeric_limits<float>::max() - radius && std::abs(center.y) <= std::numeric_limits<float>::max() - radius;
-}
-
-void appendSources(const SnapFeedback& feedback, const core::sketch::Sketch& sketch, const SnapFeedbackStyle& style, render::RenderScene& scene) {
-    auto layer = makeLayer("snap_sources", 2100, render::CoordinateSpace::World);
-    render::MarkerBatch points;
-    points.style = style.referencePoint;
-    render::LineBatch lines;
-    lines.style = style.referenceCurve;
-    render::CircleBatch circles;
-    circles.stroke = style.referenceCurve;
-    render::ArcBatch arcs;
-    arcs.stroke = style.referenceCurve;
-    std::vector<GeometryRef> visited;
-    for (const auto ref : feedback.sources) {
-        if (std::find(visited.begin(), visited.end(), ref) != visited.end()) {
-            continue;
-        }
-        visited.push_back(ref);
-        const auto entity = sketch.entity(ref.entity);
-        if (!entity) {
-            continue;
-        }
-        const auto& geometry = entity.value().geometry;
-        if (ref.sub != SubElement::Whole || std::holds_alternative<core::sketch::Point2>(geometry)) {
-            const auto position = sketch.pointPosition(ref);
-            if (position && renderable(position.value()) && validMarker(points.style)) {
-                points.markers.push_back({static_cast<float>(position.value().x), static_cast<float>(position.value().y)});
-            }
-            continue;
-        }
-        if (!validStroke(style.referenceCurve)) {
-            continue;
-        }
-        if (const auto* line = std::get_if<Line2>(&geometry)) {
-            appendLine(line->start, line->end, lines);
-        } else if (const auto* circle = std::get_if<core::sketch::Circle2>(&geometry)) {
-            if (renderableCircle(circle->center, circle->radius)) {
-                circles.circles.push_back({static_cast<float>(circle->center.x), static_cast<float>(circle->center.y), static_cast<float>(circle->radius)});
-            }
-        } else if (const auto* arc = std::get_if<core::sketch::Arc2>(&geometry)) {
-            const double radius = std::hypot(arc->start.x - arc->center.x, arc->start.y - arc->center.y);
-            if (finite(arc->start) && finite(arc->end) && arc->start != arc->end && arc->end != arc->center && renderableCircle(arc->center, radius)) {
-                // Match base geometry rendering even when an unsolved arc has unequal radii.
-                arcs.arcs.push_back({static_cast<float>(arc->center.x), static_cast<float>(arc->center.y), static_cast<float>(radius),
-                                     static_cast<float>(std::atan2(arc->start.y - arc->center.y, arc->start.x - arc->center.x)),
-                                     static_cast<float>(std::atan2(arc->end.y - arc->center.y, arc->end.x - arc->center.x))});
-            }
-        }
-    }
-    if (!points.markers.empty()) {
-        layer.markerBatches.push_back(std::move(points));
-    }
-    if (!lines.lines.empty()) {
-        layer.lineBatches.push_back(std::move(lines));
-    }
-    if (!circles.circles.empty()) {
-        layer.circleBatches.push_back(std::move(circles));
-    }
-    if (!arcs.arcs.empty()) {
-        layer.arcBatches.push_back(std::move(arcs));
-    }
-    appendLayer(std::move(layer), scene);
-}
 
 bool clipAxis(double origin, double direction, double minimum, double maximum, double& first, double& last) {
     if (direction == 0.0) {
@@ -148,79 +27,39 @@ bool clipAxis(double origin, double direction, double minimum, double maximum, d
     return first <= last;
 }
 
-bool clipGuide(const SnapGuide& guide, const render::RectD& bounds, Line2& clipped) {
-    if (!finite(guide.line.start) || !finite(guide.line.end)) {
-        return false;
-    }
-    Vec2 direction{guide.line.end.x - guide.line.start.x, guide.line.end.y - guide.line.start.y};
-    const double scale = std::max(std::abs(direction.x), std::abs(direction.y));
-    if (!finite(direction) || scale == 0.0) {
-        return false;
-    }
-    direction.x /= scale;
-    direction.y /= scale;
-    double first;
-    double last;
-    switch (guide.extent) {
-        case SnapGuideExtent::Segment:
-            first = 0.0;
-            last = scale;
-            break;
-        case SnapGuideExtent::InfiniteLine:
-            first = -std::numeric_limits<double>::infinity();
-            last = std::numeric_limits<double>::infinity();
-            break;
-        default:
-            return false;
-    }
-    if (!clipAxis(guide.line.start.x, direction.x, bounds.min.x, bounds.max.x, first, last) ||
-        !clipAxis(guide.line.start.y, direction.y, bounds.min.y, bounds.max.y, first, last) || !std::isfinite(first) || !std::isfinite(last)) {
-        return false;
-    }
-    clipped = {{std::fma(direction.x, first, guide.line.start.x), std::fma(direction.y, first, guide.line.start.y)},
-               {std::fma(direction.x, last, guide.line.start.x), std::fma(direction.y, last, guide.line.start.y)}};
-    return finite(clipped.start) && finite(clipped.end);
-}
-
-void appendGuides(const SnapFeedback& feedback, const render::RectD& bounds, const SnapFeedbackStyle& style, render::RenderScene& scene) {
-    if (!validStroke(style.guide)) {
+void appendGuide(const SnapGuide& guide, const render::Camera3D& camera, const render::StrokeStyle& style, render::RenderScene& scene, render::LayerId screen) {
+    const auto a = camera.worldToScreen({guide.line.start.x, guide.line.start.y, 0});
+    const auto b = camera.worldToScreen({guide.line.end.x, guide.line.end.y, 0});
+    if (!a || !b || a->screen == b->screen) {
         return;
     }
-    auto layer = makeLayer("snap_guides", 2110, render::CoordinateSpace::World);
-    render::LineBatch lines;
-    lines.style = style.guide;
+    const glm::dvec2 origin = a->screen;
+    const auto direction = glm::dvec2(b->screen) - origin;
+    const bool infinite = guide.extent == SnapGuideExtent::InfiniteLine;
+    double first = infinite ? -std::numeric_limits<double>::infinity() : 0.0;
+    double last = infinite ? std::numeric_limits<double>::infinity() : 1.0;
+    const auto& viewport = camera.viewport();
+    if (clipAxis(origin.x, direction.x, 0, viewport.logicalWidth, first, last) && clipAxis(origin.y, direction.y, 0, viewport.logicalHeight, first, last)) {
+        scene.addEdge(screen, {glm::vec3(origin + first * direction, 0), glm::vec3(origin + last * direction, 0), style});
+    }
+}
+
+}  // namespace
+
+void appendSnapFeedback(const SnapFeedback& feedback, const render::Camera3D& camera, const SnapFeedbackStyle& style, render::RenderScene& scene,
+                        render::LayerId screen) {
     for (const auto& guide : feedback.guides) {
-        Line2 clipped;
-        if (clipGuide(guide, bounds, clipped)) {
-            appendLine(clipped.start, clipped.end, lines);
-        }
+        appendGuide(guide, camera, style.guide, scene, screen);
     }
-    if (!lines.lines.empty()) {
-        layer.lineBatches.push_back(std::move(lines));
-    }
-    appendLayer(std::move(layer), scene);
-}
-
-void appendGlyph(const SnapFeedback& feedback, const render::Camera2D& camera, const SnapFeedbackStyle& style, render::RenderScene& scene) {
-    const double dpr = camera.viewport().devicePixelRatio;
-    const auto logical = camera.worldToScreenLogical({feedback.position.x, feedback.position.y});
-    const Vec2 center{logical.x * dpr, camera.hFramebuffer() - logical.y * dpr};
-    const double halfSize = style.glyphSizePx * dpr * 0.5;
-    if (!renderable(center) || !std::isfinite(halfSize) || halfSize <= 0.0 || !validStroke(style.marker)) {
+    const auto center = camera.worldToScreen({feedback.position.x, feedback.position.y, 0});
+    const auto halfSize = static_cast<float>(style.glyphSizePx * 0.5);
+    if (!center || !std::isfinite(halfSize) || halfSize <= 0) {
         return;
-    }
-    render::LineBatch lines;
-    lines.style = style.marker;
-    const double width = lines.style.widthPx * dpr;
-    if (!renderable(width) || (lines.style.edgeSoftnessPx && !renderable(*lines.style.edgeSoftnessPx * dpr))) {
-        return;
-    }
-    lines.style.widthPx = static_cast<float>(width);
-    if (lines.style.edgeSoftnessPx) {
-        *lines.style.edgeSoftnessPx = static_cast<float>(*lines.style.edgeSoftnessPx * dpr);
     }
     const auto stroke = [&](double x1, double y1, double x2, double y2) {
-        appendLine({center.x + x1 * halfSize, center.y + y1 * halfSize}, {center.x + x2 * halfSize, center.y + y2 * halfSize}, lines);
+        const auto start = center->screen + halfSize * glm::vec2(x1, -y1);
+        const auto end = center->screen + halfSize * glm::vec2(x2, -y2);
+        scene.addEdge(screen, {glm::vec3(start, 0), glm::vec3(end, 0), style.marker});
     };
     switch (feedback.glyph) {
         case SnapGlyph::Point:
@@ -258,34 +97,6 @@ void appendGlyph(const SnapFeedback& feedback, const render::Camera2D& camera, c
         default:
             return;
     }
-    if (!lines.lines.empty()) {
-        auto layer = makeLayer("snap_glyph", 2120, render::CoordinateSpace::Screen);
-        layer.lineBatches.push_back(std::move(lines));
-        appendLayer(std::move(layer), scene);
-    }
-}
-
-}  // namespace
-
-void appendSnapFeedback(const SnapFeedback& feedback, const core::sketch::Sketch& sketch, const render::Camera2D& camera, const SnapFeedbackStyle& style,
-                        render::RenderScene& scene) {
-    const auto& viewport = camera.viewport();
-    const double framebufferWidth = viewport.logicalWidth * viewport.devicePixelRatio;
-    const double framebufferHeight = viewport.logicalHeight * viewport.devicePixelRatio;
-    if (!finite(feedback.position) || !std::isfinite(camera.zoom()) || camera.zoom() <= 0.0 || viewport.logicalWidth <= 0 || viewport.logicalHeight <= 0 ||
-        !std::isfinite(viewport.devicePixelRatio) || viewport.devicePixelRatio <= 0.0 || !std::isfinite(framebufferWidth) ||
-        !std::isfinite(framebufferHeight) || framebufferWidth < 0.5 || framebufferHeight < 0.5 || framebufferWidth > std::numeric_limits<int>::max() - 0.5 ||
-        framebufferHeight > std::numeric_limits<int>::max() - 0.5 || !renderable(camera.centerWorld().x) || !renderable(camera.centerWorld().y) ||
-        !renderable(camera.centerWorld().x * camera.zoom()) || !renderable(camera.centerWorld().y * camera.zoom())) {
-        return;
-    }
-    const auto bounds = camera.visibleWorldRect();
-    if (!finite({bounds.min.x, bounds.min.y}) || !finite({bounds.max.x, bounds.max.y}) || bounds.min.x >= bounds.max.x || bounds.min.y >= bounds.max.y) {
-        return;
-    }
-    appendSources(feedback, sketch, style, scene);
-    appendGuides(feedback, bounds, style, scene);
-    appendGlyph(feedback, camera, style, scene);
 }
 
 }  // namespace app

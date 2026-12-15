@@ -8,9 +8,6 @@
 
 #include "ConstraintPresentationState.h"
 
-namespace render {
-class Camera2D;
-}
 namespace core::sketch {
 class Sketch;
 struct SketchConstraint;
@@ -19,10 +16,11 @@ namespace render::text {
 class TextMeasurer;
 }
 namespace app {
+class SketchProjection;
 struct ConstraintMarker;
 struct ConstraintMarkerStyle;
 
-// Derived from the current geometry and camera. Both conversions use logical
+// Derived from the current geometry and projection. Both conversions use logical
 // screen pixels (+Y down) and store lengths in sketch units (+Y up).
 struct DimensionPlacementFrame {
     struct Linear {
@@ -44,7 +42,7 @@ struct DimensionPlacementFrame {
 // Builds presentation only; it neither validates solver support nor mutates Sketch.
 void appendDimension(const core::sketch::SketchConstraint& constraint,
                      const core::sketch::Sketch& sketch,
-                     const render::Camera2D& camera,
+                     const SketchProjection& projection,
                      const ConstraintMarkerStyle& style,
                      const ConstraintPresentationState& presentation,
                      const render::text::TextMeasurer& textMeasurer,

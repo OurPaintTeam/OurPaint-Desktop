@@ -7,12 +7,12 @@
 #include <optional>
 #include <utility>
 
-#include "../../../../render/Camera2D.h"
+#include "SketchProjection.h"
 #include "ConstraintLayout.h"
 #include "ConstraintMarkerStyle.h"
 #include "ConstraintPresentationState.h"
 #include "sketch/Sketch.h"
-#include "TextMeasurer.h"
+#include "text/TextMeasurer.h"
 
 namespace app {
 namespace {
@@ -79,17 +79,16 @@ bool validStyle(const ConstraintMarkerStyle& style) {
 }
 
 // sketch::GeometryRef -> Point (in logical pixels)
-std::optional<glm::dvec2> screenPoint(const sketch::Sketch& sketch, sketch::GeometryRef ref, const render::Camera2D& camera) {
+std::optional<glm::dvec2> screenPoint(const sketch::Sketch& sketch, sketch::GeometryRef ref, const SketchProjection& projection) {
     const auto point = sketch.pointPosition(ref);
     if (!point) {
         return std::nullopt;
     }
-    const auto screen = camera.worldToScreenLogical({point.value().x, point.value().y});
-    return finite(screen) ? std::optional(screen) : std::nullopt;
+    return projection.sketchToScreen({point.value().x, point.value().y});
 }
 
 // sketch::GeometryRef -> Line (in logical pixels)
-std::optional<Line> screenLine(const sketch::Sketch& sketch, sketch::GeometryRef ref, const render::Camera2D& camera, bool allowCollapsed = false) {
+std::optional<Line> screenLine(const sketch::Sketch& sketch, sketch::GeometryRef ref, const SketchProjection& projection, bool allowCollapsed = false) {
     if (ref.sub != sketch::SubElement::Whole) {
         return std::nullopt;
     }
@@ -101,7 +100,12 @@ std::optional<Line> screenLine(const sketch::Sketch& sketch, sketch::GeometryRef
     if (!line) {
         return std::nullopt;
     }
-    Line result{camera.worldToScreenLogical({line->start.x, line->start.y}), camera.worldToScreenLogical({line->end.x, line->end.y})};
+    const auto start = projection.sketchToScreen({line->start.x, line->start.y});
+    const auto end = projection.sketchToScreen({line->end.x, line->end.y});
+    if (!start || !end) {
+        return std::nullopt;
+    }
+    Line result{*start, *end};
     if (!finite(result.start) || !finite(result.end) || (!allowCollapsed && length(result.end - result.start) <= kEpsilon)) {
         return std::nullopt;
     }
@@ -109,7 +113,7 @@ std::optional<Line> screenLine(const sketch::Sketch& sketch, sketch::GeometryRef
 }
 
 // sketch::GeometryRef -> CircularCurve (in logical pixels)
-std::optional<CircularCurve> screenCurve(const sketch::Sketch& sketch, sketch::GeometryRef ref, const render::Camera2D& camera) {
+std::optional<CircularCurve> screenCurve(const sketch::Sketch& sketch, sketch::GeometryRef ref, const SketchProjection& projection) {
     if (ref.sub != sketch::SubElement::Whole) {
         return std::nullopt;
     }
@@ -119,8 +123,11 @@ std::optional<CircularCurve> screenCurve(const sketch::Sketch& sketch, sketch::G
     }
     CircularCurve result;
     if (const auto* circle = std::get_if<sketch::Circle2>(&entity.value().geometry)) {
-        result = {camera.worldToScreenLogical({circle->center.x, circle->center.y}),
-                  camera.worldToScreenLogical(circle->radius), std::numbers::pi / 4.0, 0.0};
+        const auto center = projection.sketchToScreen({circle->center.x, circle->center.y});
+        if (!center) {
+            return std::nullopt;
+        }
+        result = {*center, projection.pixelsPerUnit() * circle->radius, std::numbers::pi / 4.0, 0.0};
     } else if (const auto* arc = std::get_if<sketch::Arc2>(&entity.value().geometry)) {
         const glm::dvec2 start{arc->start.x - arc->center.x, arc->start.y - arc->center.y};
         const glm::dvec2 end{arc->end.x - arc->center.x, arc->end.y - arc->center.y};
@@ -128,8 +135,11 @@ std::optional<CircularCurve> screenCurve(const sketch::Sketch& sketch, sketch::G
             return std::nullopt;
         }
         const double angle = std::atan2(start.y, start.x);
-        result = {camera.worldToScreenLogical({arc->center.x, arc->center.y}),
-                  camera.worldToScreenLogical(length(start)), angle + positiveAngle(std::atan2(end.y, end.x) - angle) * 0.5, angle};
+        const auto center = projection.sketchToScreen({arc->center.x, arc->center.y});
+        if (!center) {
+            return std::nullopt;
+        }
+        result = {*center, projection.pixelsPerUnit() * length(start), angle + positiveAngle(std::atan2(end.y, end.x) - angle) * 0.5, angle};
     } else {
         return std::nullopt;
     }
@@ -303,12 +313,12 @@ glm::dvec2 project(glm::dvec2 point, const Line& line, bool clampToSegment = fal
 
 // anchor line (in logical pixels)
 // Get only: Distance, HorizontalDistance, VerticalDistance, Length
-std::optional<Line> linearAnchors(const sketch::ConstraintDefinition& definition, const sketch::Sketch& sketch, const render::Camera2D& camera) {
+std::optional<Line> linearAnchors(const sketch::ConstraintDefinition& definition, const sketch::Sketch& sketch, const SketchProjection& projection) {
     const auto& refs = definition.refs;
 
     // Length (line) constraint
     if (definition.type == sketch::ConstraintType::Length) {
-        return refs.size() == 1 ? screenLine(sketch, refs.front(), camera, /*allowCollapsed=*/true) : std::nullopt;
+        return refs.size() == 1 ? screenLine(sketch, refs.front(), projection, /*allowCollapsed=*/true) : std::nullopt;
     }
 
     // Distance / HorizontalDistance / VerticalDistance constraint
@@ -317,8 +327,8 @@ std::optional<Line> linearAnchors(const sketch::ConstraintDefinition& definition
     }
 
     // Two objects is points
-    const auto first = screenPoint(sketch, refs[0], camera);
-    const auto second = screenPoint(sketch, refs[1], camera);
+    const auto first = screenPoint(sketch, refs[0], projection);
+    const auto second = screenPoint(sketch, refs[1], projection);
     if (first && second) {
         return Line{*first, *second}; // line between two points
     }
@@ -327,8 +337,8 @@ std::optional<Line> linearAnchors(const sketch::ConstraintDefinition& definition
     if (definition.type != sketch::ConstraintType::Distance) {
         return std::nullopt;
     }
-    const auto firstLine = screenLine(sketch, refs[0], camera);
-    const auto secondLine = screenLine(sketch, refs[1], camera);
+    const auto firstLine = screenLine(sketch, refs[0], projection);
+    const auto secondLine = screenLine(sketch, refs[1], projection);
     if (first && secondLine) { // point + line
         return Line{*first, project(*first, *secondLine)};
     }
@@ -348,7 +358,7 @@ std::optional<Line> linearAnchors(const sketch::ConstraintDefinition& definition
 
     // point + curve
     if (const auto point = first ? first : second) {
-        if (const auto curve = screenCurve(sketch, refs[first ? 1 : 0], camera)) {
+        if (const auto curve = screenCurve(sketch, refs[first ? 1 : 0], projection)) {
             return Line{*point, curve->center + unit(*point - curve->center) * curve->radius};
         }
     }
@@ -482,13 +492,14 @@ std::optional<glm::dvec2> DimensionPlacementFrame::toScreen(const ConstraintLabe
 
 void appendDimension(const sketch::SketchConstraint& constraint,
                      const sketch::Sketch& sketch,
-                     const render::Camera2D& camera,
+                     const SketchProjection& projection,
                      const ConstraintMarkerStyle& style,
                      const ConstraintPresentationState& presentation,
                      const render::text::TextMeasurer& textMeasurer,
                      std::vector<ConstraintMarker>& output) {
     const auto& definition = constraint.definition;
-    if (!validStyle(style) || definition.refs.empty()) {
+    // Linear and angular placement frames currently assume screen-aligned sketch axes.
+    if (!projection.isPlanView() || !validStyle(style) || definition.refs.empty()) {
         return;
     }
 
@@ -515,7 +526,7 @@ void appendDimension(const sketch::SketchConstraint& constraint,
         case sketch::ConstraintType::VerticalDistance:
         case sketch::ConstraintType::Length: {
             // Anchor line
-            const auto anchors = linearAnchors(definition, sketch, camera);
+            const auto anchors = linearAnchors(definition, sketch, projection);
             if (!anchors) {
                 return;
             }
@@ -532,8 +543,9 @@ void appendDimension(const sketch::SketchConstraint& constraint,
             if (anchorSpan > kEpsilon && std::isfinite(anchorSpan)) {
                 const bool fixedAxis = definition.type == sketch::ConstraintType::HorizontalDistance || definition.type == sketch::ConstraintType::VerticalDistance;
                 // The directed tangent follows the anchors through a rotation. readable() is only for drawing.
-                label->placementFrame = DimensionPlacementFrame{fixedAxis ? midpoint : anchors->start, camera.zoom(),
-                    DimensionPlacementFrame::Linear{direction, fixedAxis ? camera.zoom() : anchorSpan}};
+                label->placementFrame =
+                    DimensionPlacementFrame{fixedAxis ? midpoint : anchors->start, projection.pixelsPerUnit(),
+                                            DimensionPlacementFrame::Linear{direction, fixedAxis ? projection.pixelsPerUnit() : anchorSpan}};
             }
             const auto placement = userLabel(*label, localPlacement);
             auto automaticCenter = midpoint + normal(u) * d.offsetPx;
@@ -550,11 +562,12 @@ void appendDimension(const sketch::SketchConstraint& constraint,
             if (definition.refs.size() != 1) {
                 return;
             }
-            const auto curve = screenCurve(sketch, definition.refs.front(), camera);
+            const auto curve = screenCurve(sketch, definition.refs.front(), projection);
             if (!curve) {
                 return;
             }
-            label->placementFrame = DimensionPlacementFrame{curve->center, camera.zoom(), DimensionPlacementFrame::Polar{curve->referenceAngle, curve->radius}};
+            label->placementFrame =
+                DimensionPlacementFrame{curve->center, projection.pixelsPerUnit(), DimensionPlacementFrame::Polar{curve->referenceAngle, curve->radius}};
             const auto placement = userLabel(*label, localPlacement);
             // The leader keeps its angle even when an inward placement reaches the center.
             const double angle = placement ? curve->referenceAngle + std::get<PolarLabelPlacement>(*localPlacement).angle : curve->defaultAngle;
@@ -570,12 +583,12 @@ void appendDimension(const sketch::SketchConstraint& constraint,
             if (definition.refs.size() != 2) {
                 return;
             }
-            const auto first = screenLine(sketch, definition.refs[0], camera);
-            const auto second = screenLine(sketch, definition.refs[1], camera);
+            const auto first = screenLine(sketch, definition.refs[0], projection);
+            const auto second = screenLine(sketch, definition.refs[1], projection);
             if (!first || !second) {
                 return;
             }
-            angularDimension(marker, *first, *second, *label, localPlacement, camera.zoom(), style.dimension);
+            angularDimension(marker, *first, *second, *label, localPlacement, projection.pixelsPerUnit(), style.dimension);
             break;
         }
         default:

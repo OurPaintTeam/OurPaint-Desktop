@@ -139,9 +139,11 @@ Center and indexed Control select its point elements independently.
 Selecting a curve does not implicitly select its markers, and selecting a marker
 does not select its curve. Coincident points retain distinct references.
 
-Cpu2dPicker queries pointElements(All) for point hits and entities for curve hits.
+Cpu3dPicker projects the points and chords of SketchPrimitives through the view's
+Camera3D. RenderSceneBuilder uses those same primitives. SketchProjection maps a
+cursor ray back to the XY plane for drawing and dragging.
 Dragging right from the press position shows a blue window and selects fully
-enclosed line segments, circles, and arcs. Dragging left shows a green crossing
+enclosed line segments, circles, arcs and NURBS. Dragging left shows a green crossing
 window that also selects these curves when they touch or cross its boundary.
 Both modes select point elements inside or on the rectangle independently of their curves.
 RenderSceneBuilder draws base/selected markers from pointElements

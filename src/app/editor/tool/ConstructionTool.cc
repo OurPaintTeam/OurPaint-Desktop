@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <vector>
 
-#include "Cpu2dPicker.h"
+#include "Picker.h"
 #include "Document.h"
 #include "OverlayModel.h"
 #include "SelectionModel.h"
@@ -14,7 +14,7 @@ namespace app
 
     ConstructionTool::ConstructionTool(core::Document& document,
                                        OverlayModel& overlay,
-                                       Cpu2dPicker& picker,
+                                       Picker& picker,
                                        const app::ConstraintLayout& constraintLayout)
         : IInteractionTool(), overlay_(overlay), document_(document), picker_(picker),
           constraintLayout_(constraintLayout)

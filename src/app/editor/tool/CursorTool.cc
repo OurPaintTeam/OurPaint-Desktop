@@ -28,14 +28,14 @@ namespace
 } // namespace
 
 CursorTool::CursorTool(Document& document,
-                       render::Camera2D& camera,
+                       const app::SketchProjection& projection,
                        SnapTool& snap,
-                       Cpu2dPicker& picker,
+                       Picker& picker,
                        OverlayModel& overlay,
                        ConstraintPresentationState& constraintPresentation,
                        const app::ConstraintLayout& constraintLayout)
     : IInteractionTool(), sketch_(document.sketch()), snapTool_(snap), overlay_(overlay), document_(document),
-      camera_(camera), picker_(picker),
+      projection_(projection), picker_(picker),
       constraintLayout_(constraintLayout),
       constraintPresentation_(constraintPresentation)
 {
@@ -44,8 +44,6 @@ CursorTool::CursorTool(Document& document,
 void CursorTool::onMouseMove(const input::MouseMoveEvent& e)
 {
     snapTool_.snapVisualClear();
-    const glm::dvec2 v = camera_.screenLogicalToWorld({e.x, e.y});
-    lastCursorWorldPos_ = v;
     lastLogicalPos_ = {e.x, e.y};
 
     if (dimensionDrag_)
@@ -75,6 +73,12 @@ void CursorTool::onMouseMove(const input::MouseMoveEvent& e)
         // Dragging selection items
         if (state_ == State::DraggingSelection)
         {
+            const auto position = projection_.screenToSketch(lastLogicalPos_);
+            if (!position)
+            {
+                return;
+            }
+            const auto v = *position;
             const auto& refs = dragGeometry_;
             if (!refs.empty() && !dragStopped_ && (v.x != lastPos_.x || v.y != lastPos_.y))
             {
@@ -135,13 +139,8 @@ void CursorTool::onMouseMove(const input::MouseMoveEvent& e)
                     const auto dragged = moveSelection(offset);
                     if (!dragged)
                     {
-                        // dragStopped_ = true;
-                        // return;
-                    }
-                    if (dragged.value().solveStatus != sketch::SolveStatus::Converged)
-                    {
-                        //dragStopped_ = true;
-                        //return;
+                        dragStopped_ = true;
+                        return;
                     }
                 }
                 lastPos_ = v;
@@ -215,7 +214,13 @@ void CursorTool::onMouseButton(const input::MouseButtonEvent& e)
                 beginDimensionDrag(*dimension, {e.x, e.y});
                 return;
             }
-            pressWorldPos_ = camera_.screenLogicalToWorld({e.x, e.y});
+            const auto press = projection_.screenToSketch({e.x, e.y});
+            if (!press)
+            {
+                state_ = State::Idle;
+                return;
+            }
+            pressWorldPos_ = *press;
             lastPos_ = pressWorldPos_;
             dragGeometry_ = selection.geometryItems();
             state_ = prepareDragSelection(dragGeometry_) ? State::DraggingSelection : State::Idle;
@@ -234,8 +239,7 @@ void CursorTool::onMouseButton(const input::MouseButtonEvent& e)
 
             marqueeStartLogical_ = {e.x, e.y};
             lastLogicalPos_ = marqueeStartLogical_;
-            const auto worldPos = camera_.screenLogicalToWorld(marqueeStartLogical_);
-            overlay_.selectionRect_ = OverlayModel::Rect(worldPos.x, worldPos.y, worldPos.x, worldPos.y);
+            overlay_.selectionRect_ = OverlayModel::Rect(e.x, e.y, e.x, e.y);
         }
 
         return;
@@ -266,11 +270,10 @@ void CursorTool::onMouseButton(const input::MouseButtonEvent& e)
 void CursorTool::updateMarqueeSelection(glm::dvec2 position, input::Modifiers modifiers)
 {
     const auto mode = position.x < marqueeStartLogical_.x ? RectSelectionMode::Crossing : RectSelectionMode::Window;
-    const auto start = camera_.screenLogicalToWorld(marqueeStartLogical_);
-    const auto end = camera_.screenLogicalToWorld(position);
-    overlay_.selectionRect_ = OverlayModel::Rect(start.x, start.y, end.x, end.y, mode);
+    const auto start = marqueeStartLogical_;
+    overlay_.selectionRect_ = OverlayModel::Rect(start.x, start.y, position.x, position.y, mode);
 
-    const auto hits = picker_.pickInRectAtWorld(start.x, start.y, end.x, end.y, mode);
+    const auto hits = picker_.pickInRectAtScreenLogical(start.x, start.y, position.x, position.y, mode);
     auto& selection = overlay_.selection_.model;
     if (input::has_flag(modifiers, input::Modifiers::Shift))
     {
@@ -525,7 +528,8 @@ void CursorTool::copySelection()
 
 void CursorTool::pasteSelection()
 {
-    if (data_.entities.empty())
+    const auto cursor = projection_.screenToSketch(lastLogicalPos_);
+    if (!cursor || data_.entities.empty())
     {
         return;
     }
@@ -533,7 +537,7 @@ void CursorTool::pasteSelection()
     //ActionReport report{ActionKind::Paste};
     //report.requestedEntities = data_.entities.size();
     //report.requestedConstraints = data_.constraints.size();
-    const sketch::Vec2 offset{lastCursorWorldPos_.x - data_.center.x, lastCursorWorldPos_.y - data_.center.y};
+    const sketch::Vec2 offset{cursor->x - data_.center.x, cursor->y - data_.center.y};
     const auto translate = [offset](sketch::Vec2& point)
     {
         point.x += offset.x;
@@ -658,14 +662,13 @@ sketch::Result<sketch::SolveDiagnostics> CursorTool::moveSelection(sketch::Vec2 
         request.target.y += offset.y;
     }
     return sketch_.dragPoints(requests, {
-                                  sketch::TangencyDragPolicy::SwitchLineSide, camera_.screenLogicalToWorld(4.0)
+                                  sketch::TangencyDragPolicy::SwitchLineSide, 4.0 / projection_.pixelsPerUnit()
                               });
 }
 
 std::optional<std::pair<sketch::GeometryRef, sketch::GeometryRef>> CursorTool::findTwoPointsNearCursor(
     double xLogic, double yLogic)
 {
-    const glm::dvec2 worldCursor = camera_.screenLogicalToWorld({xLogic, yLogic});
     const auto points = sketch_.pointElements();
     if (!points)
     {
@@ -711,7 +714,8 @@ std::optional<std::pair<sketch::GeometryRef, sketch::GeometryRef>> CursorTool::f
     const auto distance = [&](size_t i)
     {
         const auto& position = elements[i].position;
-        return std::hypot(position.x - worldCursor.x, position.y - worldCursor.y);
+        const auto screen = projection_.sketchToScreen({position.x, position.y});
+        return screen ? std::hypot(screen->x - xLogic, screen->y - yLogic) : std::numeric_limits<double>::infinity();
     };
     std::optional<size_t> first;
     double firstDistance = std::numeric_limits<double>::infinity();

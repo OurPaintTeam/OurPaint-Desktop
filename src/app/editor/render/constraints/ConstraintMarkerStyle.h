@@ -28,8 +28,7 @@ struct DimensionMarkerStyle {
 struct ConstraintMarkerStyle {
     // Base stroke style shared by all marker outlines (color, width, dash).
     render::StrokeStyle stroke;
-    // Style of the small point marker itself: {color, radius-size, edge softness}.
-    render::MarkerStyle point{{}, 1.0f, 0.5f};
+    render::PointStyle point{{}, 2.0f, 0.5f};
     // Length of a marker segment
     double lengthPx = 20.0;
     // Also the Fix point-ring radius and the inward offset for fixed circles/arcs.

@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cmath>
 
 #include "DocumentView.h"
 
@@ -10,7 +11,7 @@ using namespace core::sketch;
 class ConstructionEditing : public testing::Test {
 protected:
     void click(glm::dvec2 world) {
-        const auto screen = view_.camera2D_.worldToScreenLogical(world);
+        const auto screen = view_.editorSession_.projection().sketchToScreen(world).value();
         view_.viewportController_.onMouseButton({screen.x, screen.y, input::MouseButton::Left, input::MouseButtonAction::Press, input::MouseButton::Left});
         view_.viewportController_.onMouseButton({screen.x, screen.y, input::MouseButton::Left, input::MouseButtonAction::Release});
     }
@@ -58,8 +59,7 @@ TEST_F(ConstructionEditing, MixedSelectionConvertsWholeCurvesTogetherAndPreserve
 }
 
 TEST_F(ConstructionEditing, ClickModeIgnoresPointsAndEndsOnEscape) {
-    view_.camera2D_.setViewport(800, 600);
-    view_.camera2D_.setCenter({0, 0});
+    view_.viewportController_.onResize({800, 600, 1.0f});
     const auto line = sketch_.addLine({0, 0}, {2, 0});
     const auto point = sketch_.addPoint({1, 0});
     const auto circle = sketch_.addCircle({0, 1}, 0.5);
@@ -88,7 +88,7 @@ TEST_F(ConstructionEditing, ClickModeIgnoresPointsAndEndsOnEscape) {
 }
 
 TEST_F(ConstructionEditing, RationalSplineCanBePickedAndDrawnAsConstruction) {
-    view_.camera2D_.setViewport(800, 600);
+    view_.viewportController_.onResize({800, 600, 1.0f});
     const NurbsCurve2 curve{2, {{{0, 0}}, {{2, 3}}, {{4, 0}}}, {1, 2, 1}, {0, 0, 0, 1, 1, 1}};
     const auto id = sketch_.addEntity(curve);
     ASSERT_TRUE(id);
@@ -100,22 +100,25 @@ TEST_F(ConstructionEditing, RationalSplineCanBePickedAndDrawnAsConstruction) {
     click({2, 2});  // Point on the rational curve at u = 0.5.
     EXPECT_TRUE(sketch_.entity(id.value()).value().construction);
 
-    Cpu2dPicker picker(sketch_, view_.camera2D_);
-    const auto crossing = picker.pickInRectAtWorld(1.9, 1.9, 2.1, 2.1, app::RectSelectionMode::Crossing);
+    auto& primitives = view_.editorSession_.primitives();
+    Cpu3dPicker picker(primitives);
+    const auto& projection = view_.editorSession_.projection();
+    const auto a = projection.sketchToScreen({1.9, 1.9}).value();
+    const auto b = projection.sketchToScreen({2.1, 2.1}).value();
+    const auto crossing = picker.pickInRectAtScreenLogical(a.x, a.y, b.x, b.y, app::RectSelectionMode::Crossing);
     EXPECT_EQ(crossing, (std::vector<GeometryRef>{{id.value()}}));
-    EXPECT_TRUE(picker.pickInRectAtWorld(1.9, 1.9, 2.1, 2.1, app::RectSelectionMode::Window).empty());
+    EXPECT_TRUE(picker.pickInRectAtScreenLogical(a.x, a.y, b.x, b.y, app::RectSelectionMode::Window).empty());
 
     render::RenderScene scene;
-    AxisTexts axis(view_.camera2D_);
-    RenderSceneBuilder builder(document_, view_.overlay_, axis, style_, scene, view_.camera2D_, view_.constraintLayout_);
+    RenderSceneBuilder builder(primitives, view_.overlay_, style_, scene, view_.constraintLayout_);
     builder.rebuild();
-    const auto layer = std::ranges::find(scene.layers, "geometry", &render::DrawLayer::name);
-    ASSERT_NE(layer, scene.layers.end());
-    ASSERT_EQ(layer->lineBatches.size(), 1U);
-    EXPECT_FALSE(layer->lineBatches.front().lines.empty());
-    const auto color = layer->lineBatches.front().style.color;
-    EXPECT_FLOAT_EQ(color.r, 63.f / 255);
-    EXPECT_FLOAT_EQ(color.g, 72.f / 255);
-    EXPECT_FLOAT_EQ(color.b, 204.f / 255);
+    const auto& data = scene.renderData();
+    const auto& color = style_.constructionColor;
+    const auto drawn = std::ranges::count_if(data.edgeInstances, [&](const auto& edge) {
+        return edge.rgba[0] == std::lround(255 * color.r) && edge.rgba[1] == std::lround(255 * color.g) && edge.rgba[2] == std::lround(255 * color.b);
+    });
+    ASSERT_EQ(primitives.curves().size(), 1u);
+    EXPECT_GT(drawn, 0);
+    EXPECT_EQ(static_cast<std::size_t>(drawn), primitives.curves().front().count);
 }
 }  // namespace

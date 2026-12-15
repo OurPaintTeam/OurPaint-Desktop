@@ -1,6 +1,7 @@
 #include <stdio.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <filesystem>
 #include <memory>
@@ -24,7 +25,7 @@
 
 #include <iostream>  // TEST
 
-#include "Camera2D.h"
+#include "Camera3D.h"
 #include "IViewportController.h"
 #include "OpenGLRenderTarget.h"
 #include "ToolbarIcons.h"
@@ -39,8 +40,6 @@ constexpr ImVec2 kViewportPadding(10.0f, 10.0f);
 // Background of the main window framebuffer.
 constexpr float kClearColor[4] = {0.5f, 0.5f, 0.5f, 1.0f};
 constexpr float kIconLogical = 32.0f;
-
-render::OpenGLRenderTarget target_;
 
 GLuint LoadTextureFromSVG(std::string svg, float scale) {
     // NanoSVG parses in place, so each call owns a writable copy of the SVG.
@@ -82,8 +81,93 @@ static void glfw_error_callback(int error, const char* description) {
     fprintf(stderr, "GLFW Error %d: %s\n", error, description);
 }
 
-void draw(app::ViewportController* controller);
+void draw(app::ViewportController* controller, render::OpenGLRenderTarget& target);
 input::Modifiers modifiers(const ImGuiIO& io);
+
+// Keep view controls separate from the sketch toolbar. Changing the view must
+// leave the active tool and its current construction in place.
+static void drawCameraControls(app::ViewportController& controller) {
+    using render::StandardView;
+    if (ImGui::Button("Reset view")) {
+        controller.resetView();
+    }
+    ImGui::SetItemTooltip("Return to the XY plane at the origin and restore the initial zoom");
+    ImGui::SameLine();
+    if (ImGui::Button("Fit sketch")) {
+        controller.fitSketch();
+    }
+    ImGui::SameLine();
+    auto camera = controller.camera();
+    bool changed = false;
+    if (ImGui::Button("Top")) {
+        camera.setStandardView(StandardView::Top);
+        changed = true;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Isometric")) {
+        camera.setStandardView(StandardView::FrontTopRight);
+        changed = true;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Camera...")) {
+        ImGui::OpenPopup("Camera settings");
+    }
+    if (ImGui::BeginPopup("Camera settings")) {
+        ImGui::SeparatorText("Standard views");
+        const auto preset = [&](const char* name, StandardView view) {
+            if (ImGui::Button(name, ImVec2(ImGui::GetFontSize() * 6.0f, 0))) {
+                camera.setStandardView(view);
+                changed = true;
+            }
+        };
+        preset("Front", StandardView::Front);
+        ImGui::SameLine();
+        preset("Right", StandardView::Right);
+        ImGui::SameLine();
+        preset("Top", StandardView::Top);
+        preset("Back", StandardView::Back);
+        ImGui::SameLine();
+        preset("Left", StandardView::Left);
+        ImGui::SameLine();
+        preset("Bottom", StandardView::Bottom);
+
+        ImGui::SeparatorText("Orbit center and distance");
+        auto target = camera.target();
+        float distance = camera.distance();
+        ImGui::PushItemWidth(ImGui::GetFontSize() * 18.0f);
+        if (ImGui::DragFloat3("Target", &target.x, camera.worldUnitsPerPixel(), 0, 0, "%.3f")) {
+            camera.setTarget(target);
+            changed = true;
+        }
+        if (ImGui::DragFloat("Distance", &distance, camera.distance() * 0.01f, 0, 0, "%.3f") && distance > 0) {
+            camera.zoom(distance / camera.distance());
+            changed = true;
+        }
+        ImGui::PopItemWidth();
+        ImGui::Separator();
+        ImGui::TextDisabled("Pan with MMB, orbit with Shift + MMB");
+        ImGui::TextDisabled("Zoom to the cursor with the wheel");
+        ImGui::EndPopup();
+    }
+    ImGui::SameLine();
+    bool perspective = !camera.isOrthographic();
+    if (ImGui::Checkbox("Perspective", &perspective)) {
+        if (perspective) {
+            camera.setPerspective();
+        } else {
+            camera.setOrthographic();
+        }
+        changed = true;
+    }
+    if (changed) {
+        controller.setCamera(camera);
+    }
+    ImGui::SameLine();
+    bool grid = controller.gridVisible();
+    if (ImGui::Checkbox("Grid", &grid)) {
+        controller.setGridVisible(grid);
+    }
+}
 
 int main(int argc, char** argv) {
     glfwSetErrorCallback(glfw_error_callback);
@@ -196,9 +280,7 @@ int main(int argc, char** argv) {
     // This scope deliberately ends before GLFW destroys the OpenGL context below.
     // The target owns GPU resources, so its destructor must run with that context current.
     {
-        // Destruction is in reverse order: view first, then host/FBO, then document.
-        // All of them leave this scope before the GLFW context is destroyed.
-
+        render::OpenGLRenderTarget target;
         app::UIController controller;
         const app::DocumentId document_id = controller.createDocument("Untitled");
         const app::ViewId view_id = controller.createDocumentView(document_id);
@@ -349,6 +431,7 @@ int main(int argc, char** argv) {
                 ImGui::EndChild();
                 ImGui::PopStyleColor(5);
                 ImGui::PopStyleVar(3);
+                drawCameraControls(*viewport_controller);
 
                 // Open the modal at the same ImGui ID scope where it is displayed.
                 if (openParameterPopup) {
@@ -376,7 +459,7 @@ int main(int argc, char** argv) {
                 }
 
                 if (ImGui::BeginChild("RenderArea", ImVec2(0, 0), ImGuiChildFlags_None, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
-                    draw(viewport_controller);
+                    draw(viewport_controller, target);
                 }
                 ImGui::EndChild();
             }
@@ -406,7 +489,7 @@ int main(int argc, char** argv) {
 
             glfwSwapBuffers(window);
         }
-
+        viewport_controller->shutdown();
     }
 
 
@@ -421,9 +504,9 @@ int main(int argc, char** argv) {
     return 0;
 }
 
-void dispatchInput(float originX, float originY, float imageWidth, float imageHeight, bool hovered, app::ViewportController* controller, render::Viewport2D);
+void dispatchInput(float originX, float originY, float imageWidth, float imageHeight, bool hovered, app::ViewportController* controller, render::Viewport);
 
-void draw(app::ViewportController* controller) {
+void draw(app::ViewportController* controller, render::OpenGLRenderTarget& target) {
     const ImVec2 available = ImGui::GetContentRegionAvail();
     if (available.x <= 0.0f || available.y <= 0.0f) {
         return;
@@ -441,8 +524,8 @@ void draw(app::ViewportController* controller) {
     // to convert ImGui logical units into actual framebuffer pixels, regardless of platform.
     const double ratio = uiScale * viewport->FramebufferScale.x;
 
-    const render::Viewport2D newSize{width, height, ratio};
-    if (!target_.resize(newSize.framebufferWidth(), newSize.framebufferHeight())) {
+    const render::Viewport newSize{width, height, ratio};
+    if (!target.resize(newSize.framebufferWidth(), newSize.framebufferHeight())) {
         ImGui::TextUnformatted("Could not allocate the CAD render target.");
         return;
     }
@@ -457,14 +540,15 @@ void draw(app::ViewportController* controller) {
     GLint viewport_[4]{};
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &framebuffer_);
     glGetIntegerv(GL_VIEWPORT, viewport_);
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, target_.framebuffer());
-    glViewport(0, 0, target_.width(), target_.height());
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, target.framebuffer());
+    glViewport(0, 0, target.width(), target.height());
 
     controller->onResize({width, height, static_cast<float>(ratio)});
 
     dispatchInput(origin.x, origin.y, available.x, available.y, hovered, controller, newSize);
 
     controller->render();
+    controller->dirty_ = false;
 
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, static_cast<GLuint>(framebuffer_));
     glViewport(viewport_[0], viewport_[1], viewport_[2], viewport_[3]);
@@ -472,7 +556,7 @@ void draw(app::ViewportController* controller) {
 
     // AddImage uses the already reserved rectangle. Image() would reserve another.
     // This texture remains alive until the UI backend executes the queued draw data.
-    ImGui::GetWindowDrawList()->AddImage(ImTextureRef(target_.colorTexture()),
+    ImGui::GetWindowDrawList()->AddImage(ImTextureRef(target.colorTexture()),
                                    origin,
                                    ImVec2(origin.x + available.x, origin.y + available.y),
                                   ImVec2(0, 1),
@@ -508,14 +592,14 @@ double lastMouseY_ = 0.0;
 input::Modifiers lastModifiers_ = input::Modifiers::None;
 bool wasHovered_ = false;
 
-void dispatchInput(float originX, float originY, float imageWidth, float imageHeight, bool hovered, app::ViewportController* controller_, render::Viewport2D size_) {
+void dispatchInput(float originX, float originY, float imageWidth, float imageHeight, bool hovered, app::ViewportController* controller_,
+                   render::Viewport size_) {
     const auto& io = ImGui::GetIO();
     const auto mods = modifiers(io);
     const auto time = static_cast<uint64_t>(ImGui::GetTime() * 1000.0);
     // On focus loss ImGui can invalidate MousePos. Release at the last known local
     // position instead of feeding its sentinel coordinates into camera/geometry math.
     const bool mouseValid = ImGui::IsMousePosValid(&io.MousePos);
-
     bool mouseChanged = mods != lastModifiers_ || hovered != wasHovered_;
     if (mouseValid) {
         const double newX = (io.MousePos.x - originX) *  size_.logicalWidth / imageWidth;
@@ -529,7 +613,7 @@ void dispatchInput(float originX, float originY, float imageWidth, float imageHe
     const double x = lastMouseX_;
     const double y = lastMouseY_;
     constexpr std::array buttons{input::MouseButton::Left, input::MouseButton::Right, input::MouseButton::Middle};
-    // Seed the position before a new press, avoiding a camera jump on right-button pan.
+    // Seed the position before a new press, avoiding a camera jump on middle-button pan.
     // A stationary mouse must not force expensive scene rebuilding every UI frame.
     // A dirty controller still gets a refresh, e.g. after choosing a different tool.
     if (mouseValid && (hovered || capturedButtons_ != input::MouseButton::None) && (mouseChanged || controller_->dirty_)) {

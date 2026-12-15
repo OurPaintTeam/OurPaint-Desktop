@@ -8,6 +8,7 @@
 
 #include "RectSelectionMode.h"
 #include "SelectionModel.h"
+#include "SketchTypes.h"
 #include "render/snap/SnapFeedback.h"
 
 class OverlayModel {
@@ -27,6 +28,7 @@ public:
         float a{};
     };
 
+    // Marquee corners in logical pixels relative to the viewport's top left.
     struct Rect {
         float xMin{};
         float yMin{};
@@ -71,7 +73,7 @@ public:
     };
 
     struct Nurbs {
-        std::vector<Point> points;
+        core::sketch::NurbsCurve2 curve;
         OverlayType type = OverlayType::Preview;
         Color color;
     };

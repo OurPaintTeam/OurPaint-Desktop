@@ -15,9 +15,9 @@ struct SelectionRectStyle {
 };
 
 struct ViewportStyle {
-    MarkerStyle baseMarker;
-    MarkerStyle selectedMarker;
-    MarkerStyle overlayMarker;
+    PointStyle baseMarker;
+    PointStyle selectedMarker;
+    PointStyle overlayMarker;
 
     StrokeStyle baseLine;
     StrokeStyle selectedLine;

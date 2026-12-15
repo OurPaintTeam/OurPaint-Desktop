@@ -20,7 +20,7 @@ namespace core
 }
 
 class ConstraintActions;
-class Cpu2dPicker;
+class Picker;
 class OverlayModel;
 
 namespace
@@ -33,7 +33,7 @@ class ConstraintTool : public IInteractionTool
 public:
     ConstraintTool(Document& document,
                    OverlayModel& overlay,
-                   Cpu2dPicker& picker);
+                   Picker& picker);
 
     void onMouseMove(const input::MouseMoveEvent& e) override;
     void onMouseButton(const input::MouseButtonEvent& e) override;
@@ -63,7 +63,7 @@ private:
     Document& document_;
     sketch::Sketch& sketch_;
     OverlayModel& overlay_;
-    Cpu2dPicker& picker_;
+    Picker& picker_;
 };
 
 #endif  // ! OURPAINT_APPLICATION_CONSTRAINT_TOOL_H_

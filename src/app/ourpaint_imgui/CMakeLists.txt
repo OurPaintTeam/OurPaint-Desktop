@@ -69,5 +69,5 @@ add_custom_command(TARGET ourpaint_imgui POST_BUILD
     COMMENT "Copy shaders and fonts"
 )
 
-set_target_properties(ourpaint_imgui PROPERTIES WIN32_EXECUTABLE TRUE)
+#set_target_properties(ourpaint_imgui PROPERTIES WIN32_EXECUTABLE TRUE)
 

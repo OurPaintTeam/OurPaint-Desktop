@@ -1,17 +1,17 @@
 #include "SnapTool.h"
 
-#include "Cpu2dPicker.h"
-#include "Document.h"
-#include "OverlayModel.h"
-#include "SnapSystem.h"
-#include "constraints/ConstraintLayout.h"
-#include "GeometryTypes.h"
+#include <utility>
 
-SnapTool::SnapTool(core::Document& document, render::Camera2D& camera, snap::SnapSystem& snap,
-                   OverlayModel& overlay, Cpu2dPicker& picker,
-                   const app::ConstraintLayout& constraint_layout)
-    : document_(document), camera_(camera), overlay_(overlay),
-      picker_(picker), constraintLayout_(constraint_layout), snap_(snap)
+#include "Document.h"
+#include "GeometryTypes.h"
+#include "OverlayModel.h"
+#include "Picker.h"
+#include "constraints/ConstraintLayout.h"
+
+SnapTool::SnapTool(core::Document& document, OverlayModel& overlay, Picker& picker,
+                   const app::ConstraintLayout& constraintLayout, Query query)
+    : document_(document), overlay_(overlay), picker_(picker), constraintLayout_(constraintLayout),
+      query_(std::move(query)), isSnap(static_cast<bool>(query_))
 {
 }
 
@@ -30,7 +30,7 @@ void SnapTool::snapVisual(const snap::SnapRequest& request)
     snapVisualClear();
     lastRequest_ = request;
 
-    const auto result = snap_.getSnapCandidates(request);
+    const auto result = query_(request);
 
     app::SnapFeedback feedback;
     for (const auto& ref : activeObjects_)
@@ -324,5 +324,5 @@ void SnapTool::refreshActiveVisual()
 
 void SnapTool::setSnapFlag(const bool flag)
 {
-    isSnap = flag;
+    isSnap = flag && static_cast<bool>(query_);
 }

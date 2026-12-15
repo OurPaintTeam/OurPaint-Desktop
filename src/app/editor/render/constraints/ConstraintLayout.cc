@@ -7,7 +7,8 @@
 #include <utility>
 
 #include "../../../../core/sketch/Sketch.h"
-#include "../../../../render/Camera2D.h"
+#include "SketchProjection.h"
+#include "Tessellation.h"
 #include "ConstraintMarkerStyle.h"
 #include "ConstraintPresentationState.h"
 #include "DimensionLayout.h"
@@ -162,7 +163,7 @@ bool glyphIsEntityAgnostic(sketch::ConstraintType type) {
            type == sketch::ConstraintType::Fix;
 }
 
-std::map<sketch::EntityId, LineMarkers> collectLines(const sketch::Sketch& sketch, const render::Camera2D& camera) {
+std::map<sketch::EntityId, LineMarkers> collectLines(const sketch::Sketch& sketch, const SketchProjection& projection) {
     std::map<sketch::EntityId, LineMarkers> lines;
     const auto entities = sketch.lines();
     if (!entities) {
@@ -179,8 +180,13 @@ std::map<sketch::EntityId, LineMarkers> collectLines(const sketch::Sketch& sketc
             continue;
         }
 
-        auto start = camera.worldToScreenLogical(worldStart);
-        auto end = camera.worldToScreenLogical(worldEnd);
+        const auto first = projection.sketchToScreen(worldStart);
+        const auto last = projection.sketchToScreen(worldEnd);
+        if (!first || !last) {
+            continue;
+        }
+        auto start = *first;
+        auto end = *last;
         const double length = std::hypot(end.x - start.x, end.y - start.y);
         if (!finite(start) || !finite(end) || !std::isfinite(length) || length <= kMinLineLength) {
             continue;
@@ -255,22 +261,21 @@ void appendLineConstraint(const sketch::SketchConstraint& constraint, const Cons
     }
 }
 
-std::optional<glm::dvec2> screenPoint(const sketch::Sketch& sketch, sketch::GeometryRef ref, const render::Camera2D& camera) {
+std::optional<glm::dvec2> screenPoint(const sketch::Sketch& sketch, sketch::GeometryRef ref, const SketchProjection& projection) {
     const auto position = sketch.pointPosition(ref);
     if (!position || !finite({position.value().x, position.value().y})) {
         return std::nullopt;
     }
-    const auto screen = camera.worldToScreenLogical({position.value().x, position.value().y});
-    return finite(screen) ? std::optional<glm::dvec2>(screen) : std::nullopt;
+    return projection.sketchToScreen({position.value().x, position.value().y});
 }
 
-void appendFixedPoint(const sketch::SketchConstraint& constraint, const sketch::Sketch& sketch, const render::Camera2D& camera, const ConstraintMarkerStyle& style,
-                      std::vector<ConstraintMarker>& output) {
+void appendFixedPoint(const sketch::SketchConstraint& constraint, const sketch::Sketch& sketch, const SketchProjection& projection,
+                      const ConstraintMarkerStyle& style, std::vector<ConstraintMarker>& output) {
     if (constraint.definition.refs.size() != 1) {
         return;
     }
     const auto ref = constraint.definition.refs.front();
-    const auto center = screenPoint(sketch, ref, camera);
+    const auto center = screenPoint(sketch, ref, projection);
     if (!center) {
         return;
     }
@@ -282,8 +287,8 @@ void appendFixedPoint(const sketch::SketchConstraint& constraint, const sketch::
     output.push_back(std::move(marker));
 }
 
-void appendFixedCurve(const sketch::SketchConstraint& constraint, const sketch::Sketch& sketch, const render::Camera2D& camera, const ConstraintMarkerStyle& style,
-                      std::vector<ConstraintMarker>& output) {
+void appendFixedCurve(const sketch::SketchConstraint& constraint, const sketch::Sketch& sketch, const SketchProjection& projection,
+                      const ConstraintMarkerStyle& style, std::vector<ConstraintMarker>& output) {
     const auto& refs = constraint.definition.refs;
     if (refs.size() != 1 || refs.front().sub != sketch::SubElement::Whole) {
         return;
@@ -294,25 +299,59 @@ void appendFixedCurve(const sketch::SketchConstraint& constraint, const sketch::
     }
     ConstraintMarker marker{
         {constraint.id}, refs.front(), constraint.definition.type, {}, {}, style.hitTolerancePx + static_cast<double>(style.stroke.widthPx) * 0.5};
+    // At an oblique angle the projected outline is no longer circular. Inset each
+    // projected chord toward the projected center by the marker's screen gap.
+    if (!projection.isPlanView()) {
+        const auto appendInset = [&](sketch::Vec2 origin, const tessellation::Polyline& segments) {
+            const auto center = projection.sketchToScreen({origin.x, origin.y});
+            if (!center) {
+                return;
+            }
+            const auto inset = [&](sketch::Vec2 point) -> std::optional<glm::dvec2> {
+                const auto screen = projection.sketchToScreen({point.x, point.y});
+                if (!screen || glm::distance(*center, *screen) <= style.offsetPx) {
+                    return std::nullopt;
+                }
+                return *screen + glm::normalize(*center - *screen) * style.offsetPx;
+            };
+            for (const auto& segment : segments) {
+                const auto start = inset(segment.start);
+                const auto end = inset(segment.end);
+                if (start && end) {
+                    marker.strokes.push_back({*start, *end});
+                }
+            }
+        };
+        const double tolerance = 0.25 / projection.pixelsPerUnit();
+        if (const auto* circle = std::get_if<sketch::Circle2>(&entity.value().geometry)) {
+            appendInset(circle->center, tessellation::tessellateCircle(*circle, tolerance));
+        } else if (const auto* arc = std::get_if<sketch::Arc2>(&entity.value().geometry)) {
+            appendInset(arc->center, tessellation::tessellateArc(*arc, tolerance));
+        }
+        if (!marker.strokes.empty()) {
+            output.push_back(std::move(marker));
+        }
+        return;
+    }
     if (const auto* circle = std::get_if<sketch::Circle2>(&entity.value().geometry)) {
-        const auto center = camera.worldToScreenLogical({circle->center.x, circle->center.y});
-        const double radius = camera.worldToScreenLogical(circle->radius) - style.offsetPx;
+        const auto center = projection.sketchToScreen({circle->center.x, circle->center.y});
+        const double radius = circle->radius * projection.pixelsPerUnit() - style.offsetPx;
         // Keep the requested gap; skip circles too small to contain the inset.
-        if (!finite(center) || !std::isfinite(radius) || radius <= 0.0) {
+        if (!center || !std::isfinite(radius) || radius <= 0.0) {
             return;
         }
-        marker.circles.push_back({center, radius});
+        marker.circles.push_back({*center, radius});
     } else if (const auto* arc = std::get_if<sketch::Arc2>(&entity.value().geometry)) {
-        const auto center = camera.worldToScreenLogical({arc->center.x, arc->center.y});
+        const auto center = projection.sketchToScreen({arc->center.x, arc->center.y});
         const glm::dvec2 start{arc->start.x - arc->center.x, arc->start.y - arc->center.y};
         const glm::dvec2 end{arc->end.x - arc->center.x, arc->end.y - arc->center.y};
         // Match base arc rendering: its radius comes from the start point, even during an unsolved edit.
-        const double radius = camera.worldToScreenLogical(std::hypot(start.x, start.y)) - style.offsetPx;
-        if (!finite(center) || !finite(start) || !finite(end) || end == glm::dvec2{0.0, 0.0} || arc->start == arc->end || !std::isfinite(radius) ||
+        const double radius = std::hypot(start.x, start.y) * projection.pixelsPerUnit() - style.offsetPx;
+        if (!center || !finite(start) || !finite(end) || end == glm::dvec2{0.0, 0.0} || arc->start == arc->end || !std::isfinite(radius) ||
             radius <= 0.0) {
             return;
         }
-        marker.arcs.push_back({center, radius, std::atan2(start.y, start.x), std::atan2(end.y, end.x)});
+        marker.arcs.push_back({*center, radius, std::atan2(start.y, start.x), std::atan2(end.y, end.x)});
     } else {
         return;
     }
@@ -331,8 +370,8 @@ struct CoincidentNode {
 
 using CoincidentGraph = std::map<sketch::GeometryRef, CoincidentNode>;
 
-void collectCoincident(const sketch::SketchConstraint& constraint, const sketch::Sketch& sketch, const render::Camera2D& camera, const ConstraintMarkerStyle& style,
-                       CoincidentGraph& graph, std::vector<ConstraintMarker>& output) {
+void collectCoincident(const sketch::SketchConstraint& constraint, const sketch::Sketch& sketch, const SketchProjection& projection,
+                       const ConstraintMarkerStyle& style, CoincidentGraph& graph, std::vector<ConstraintMarker>& output) {
     const auto& refs = constraint.definition.refs;
     if (refs.size() != 2 || refs[0] == refs[1]) {
         return;
@@ -343,12 +382,12 @@ void collectCoincident(const sketch::SketchConstraint& constraint, const sketch:
         // Point-on-curve coincidence does not join all points attached to that curve.
         if (first || second) {
             const auto attachment = first ? refs[0] : refs[1];
-            if (const auto position = screenPoint(sketch, attachment, camera)) {
+            if (const auto position = screenPoint(sketch, attachment, projection)) {
                 output.push_back({{constraint.id},
                                   attachment,
                                   sketch::ConstraintType::Coincident,
                                   {},
-                                  {{*position, style.point.radius, style.point.radius + style.hitTolerancePx}}});
+                                  {{*position, style.point.sizePx * 0.5, style.point.sizePx * 0.5 + style.hitTolerancePx}}});
             }
         }
         return;
@@ -357,7 +396,7 @@ void collectCoincident(const sketch::SketchConstraint& constraint, const sketch:
     graph[refs[1]].neighbors.push_back({refs[0], constraint.id});
 }
 
-void appendCoincidentMarkers(CoincidentGraph& graph, const sketch::Sketch& sketch, const render::Camera2D& camera, const ConstraintMarkerStyle& style,
+void appendCoincidentMarkers(CoincidentGraph& graph, const sketch::Sketch& sketch, const SketchProjection& projection, const ConstraintMarkerStyle& style,
                              std::vector<ConstraintMarker>& output) {
     for (auto& [attachment, node] : graph) {
         if (node.visited) {
@@ -371,7 +410,7 @@ void appendCoincidentMarkers(CoincidentGraph& graph, const sketch::Sketch& sketc
         while (!pending.empty()) {
             const auto ref = pending.back();
             pending.pop_back();
-            if (const auto position = screenPoint(sketch, ref, camera)) {
+            if (const auto position = screenPoint(sketch, ref, projection)) {
                 positions.emplace(std::make_pair(position->x, position->y), *position);
             }
             for (const auto& neighbor : graph.at(ref).neighbors) {
@@ -387,7 +426,7 @@ void appendCoincidentMarkers(CoincidentGraph& graph, const sketch::Sketch& sketc
         marker.constraints.erase(std::unique(marker.constraints.begin(), marker.constraints.end()), marker.constraints.end());
         // An unsatisfied group keeps its actual positions instead of inventing a midpoint.
         for (const auto& position : positions) {
-            marker.dots.push_back({position.second, style.point.radius, style.point.radius + style.hitTolerancePx});
+            marker.dots.push_back({position.second, style.point.sizePx * 0.5, style.point.sizePx * 0.5 + style.hitTolerancePx});
         }
         if (!marker.dots.empty()) {
             output.push_back(std::move(marker));
@@ -395,7 +434,7 @@ void appendCoincidentMarkers(CoincidentGraph& graph, const sketch::Sketch& sketc
     }
 }
 
-void appendGeometricRelation(const sketch::SketchConstraint&, const sketch::Sketch&, const render::Camera2D&, const ConstraintMarkerStyle&,
+void appendGeometricRelation(const sketch::SketchConstraint&, const sketch::Sketch&, const SketchProjection&, const ConstraintMarkerStyle&,
                              std::vector<ConstraintMarker>&) {
     // TODO: Build relation-specific anchors and glyphs for Tangent, Equal,
     // Concentric, Symmetric and Midpoint. These do not share line-slot placement.
@@ -413,8 +452,8 @@ std::optional<ConstraintLabelPlacement> ConstraintLayout::dimensionPlacementAt(s
     return std::nullopt;
 }
 
-void ConstraintLayout::rebuild(const sketch::Sketch& sketch, const render::Camera2D& camera, const ConstraintMarkerStyle& style,
-                               const ConstraintPresentationState& presentation, const render::text::TextMeasurer& textMeasurer) {
+void ConstraintLayout::rebuild(const sketch::Sketch& sketch, const SketchProjection& projection, const ConstraintMarkerStyle& style,
+                               const ConstraintPresentationState& presentation, const render::text::TextMeasurer* textMeasurer) {
     // Single entry point: rebuild all markers from scratch.
     markers_.clear();
 
@@ -431,10 +470,10 @@ void ConstraintLayout::rebuild(const sketch::Sketch& sketch, const render::Camer
     // Separate validity flags: stroke glyphs require the whole style, dots only
     // need a finite radius. This lets e.g. coincident dots survive a bad style.
     const bool strokeGlyphsValid = validStyle(style);
-    const bool dotsValid = std::isfinite(style.point.radius);
+    const bool dotsValid = std::isfinite(style.point.sizePx) && style.point.sizePx > 0.0f;
     // Precompute screen-space line frames once; skipped entirely if no strokes
     // can be drawn, so line-based constraints become no-ops.
-    auto lines = strokeGlyphsValid ? collectLines(sketch, camera) : std::map<sketch::EntityId, LineMarkers>{};
+    auto lines = strokeGlyphsValid ? collectLines(sketch, projection) : std::map<sketch::EntityId, LineMarkers>{};
     // Coincident constraints are collected into a graph and flushed after the
     // loop, because chains (A-B, B-C) must be merged into a single marker.
     CoincidentGraph coincidences;
@@ -452,7 +491,7 @@ void ConstraintLayout::rebuild(const sketch::Sketch& sketch, const render::Camer
                 break;
             case sketch::ConstraintType::Coincident:
                 if (dotsValid) {
-                    collectCoincident(constraint, sketch, camera, style, coincidences, markers_);
+                    collectCoincident(constraint, sketch, projection, style, coincidences, markers_);
                 }
                 break;
             case sketch::ConstraintType::Fix:
@@ -462,8 +501,8 @@ void ConstraintLayout::rebuild(const sketch::Sketch& sketch, const render::Camer
                     if (refs.size() == 1 && refs.front().sub == sketch::SubElement::Whole && lines.contains(refs.front().entity)) {
                         appendLineConstraint(constraint, style, lines);
                     } else {
-                        appendFixedPoint(constraint, sketch, camera, style, markers_);
-                        appendFixedCurve(constraint, sketch, camera, style, markers_);
+                        appendFixedPoint(constraint, sketch, projection, style, markers_);
+                        appendFixedCurve(constraint, sketch, projection, style, markers_);
                     }
                 }
                 break;
@@ -472,7 +511,7 @@ void ConstraintLayout::rebuild(const sketch::Sketch& sketch, const render::Camer
             case sketch::ConstraintType::Concentric:
             case sketch::ConstraintType::Symmetric:
             case sketch::ConstraintType::Midpoint:
-                appendGeometricRelation(constraint, sketch, camera, style, markers_);
+                appendGeometricRelation(constraint, sketch, projection, style, markers_);
                 break;
             case sketch::ConstraintType::Distance:
             case sketch::ConstraintType::HorizontalDistance:
@@ -481,14 +520,17 @@ void ConstraintLayout::rebuild(const sketch::Sketch& sketch, const render::Camer
             case sketch::ConstraintType::Radius:
             case sketch::ConstraintType::Diameter:
             case sketch::ConstraintType::Angle:
-                appendDimension(constraint, sketch, camera, style, presentation, textMeasurer, markers_);
+                // Do not generate invisible dimension hit targets without a text pass.
+                if (textMeasurer) {
+                    appendDimension(constraint, sketch, projection, style, presentation, *textMeasurer, markers_);
+                }
                 break;
         }
     }
 
     // Flush the coincident graph: each connected component becomes one marker
     // carrying every represented constraint ID and one dot per unique position.
-    appendCoincidentMarkers(coincidences, sketch, camera, style, markers_);
+    appendCoincidentMarkers(coincidences, sketch, projection, style, markers_);
 
     // Layout phase: position each line's glyphs along the line (translation from
     // local frame to screen-space) and move them into the final output.

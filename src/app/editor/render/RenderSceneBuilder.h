@@ -1,64 +1,53 @@
 #ifndef OURPAINT_APPLICATION_RENDER_SCENE_BUILDER_H_
 #define OURPAINT_APPLICATION_RENDER_SCENE_BUILDER_H_
 
-namespace core {class Scene;}
+#include "RenderScene.h"
+
 class OverlayModel;
-namespace render { class RenderScene; }
-class AxisTexts;
 namespace app {
-struct ViewportStyle;
 class ConstraintLayout;
-}
+class SketchPrimitives;
+struct ViewportStyle;
+}  // namespace app
 
-#include "../../../render/Camera2D.h"
-#include "Document.h"
-
-using namespace core;
-
+// Turns the view's pickable geometry and transient tool state into render
+// layers. The scene keeps its static grid and base geometry between frames,
+// while previews, highlights and screen annotations may change on every move.
+// The controller owns the scene. Its layer IDs must outlive the builder.
 class RenderSceneBuilder {
 public:
-    RenderSceneBuilder(Document& document,
-                       const OverlayModel& overlay,
-                       AxisTexts& axis,
-                       const app::ViewportStyle& style,
-                       render::RenderScene& renderScene,
-                       const render::Camera2D& camera,
-                       const app::ConstraintLayout& constraintLayout);
+    RenderSceneBuilder(app::SketchPrimitives& primitives, const OverlayModel& overlay, const app::ViewportStyle& style, render::RenderScene& scene,
+                       const app::ConstraintLayout& constraints);
 
     void rebuild();
+    void setGridVisible(bool visible) { scene_.setLayerVisible(grid_, visible); }
 
 private:
     void buildGrid();
-
-    void buildBaseObjects();
-    void buildBaseMarkers();
-
-    void buildBezierCurves();
-    void buildBezierHandles();
-
-    void buildOverlayObjects();
-    void buildOverlayMarkers();
-
-    void buildSelectedObjects();
-    void buildSelectedMarkers();
-
+    void buildSketch();
+    void buildPreview();
+    void buildConstraints();
     void buildSelectionRectangle();
-    void buildAxisText();
 
-    void buildConstraintsMarkers();
-    void buildSnapFeedback();
-
-    void buildNurbsPreview();
-
-private:
-    Document& document_;
-    sketch::Sketch& sketch_;
+    app::SketchPrimitives& primitives_;
     const OverlayModel& overlay_;
-    AxisTexts& axis_;
     const app::ViewportStyle& style_;
-    render::RenderScene& renderScene_;
-    const render::Camera2D& camera_;
-    const app::ConstraintLayout& constraintLayout_;
+    render::RenderScene& scene_;
+    const app::ConstraintLayout& constraints_;
+
+    render::LayerId grid_;
+    render::LayerId geometry_;
+    render::LayerId highlights_;
+    render::LayerId points_;
+    render::LayerId preview_;
+    render::LayerId markers_;
+    render::LayerId screen_;
+
+    std::size_t revision_ = 0;
+    render::StrokeStyle lineStyle_;
+    render::StrokeStyle circleStyle_;
+    render::PointStyle pointStyle_;
+    render::Color constructionColor_;
 };
 
-#endif // ! OURPAINT_APPLICATION_RENDER_SCENE_BUILDER_H_
+#endif  // OURPAINT_APPLICATION_RENDER_SCENE_BUILDER_H_

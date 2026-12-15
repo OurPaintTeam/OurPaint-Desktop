@@ -7,8 +7,8 @@
 #include "SnapTool.h"
 #include "objects/Objects.h"
 
-LineTool::LineTool(core::Document& document, render::Camera2D& camera, SnapTool& snap, OverlayModel& overlay)
-    : IInteractionTool(), snapTool_(snap), overlay_(overlay), document_(document), camera_(camera)
+LineTool::LineTool(core::Document& document, const app::SketchProjection& projection, SnapTool& snap, OverlayModel& overlay)
+    : IInteractionTool(), snapTool_(snap), overlay_(overlay), document_(document), projection_(projection)
 {
 }
 
@@ -95,8 +95,11 @@ glm::dvec2 LineTool::applyShiftConstraint(glm::dvec2 cursor, input::Modifiers mo
 
 void LineTool::onMouseMove(const input::MouseMoveEvent& e)
 {
-    snapTool_.updateActiveFromPicker(e);
-    updateCursor(camera_.screenLogicalToWorld({e.x, e.y}), e.modifiers);
+    if (const auto point = projection_.screenToSketch({e.x, e.y}))
+    {
+        snapTool_.updateActiveFromPicker(e);
+        updateCursor(*point, e.modifiers);
+    }
 }
 
 void LineTool::onMouseButton(const input::MouseButtonEvent& e)
@@ -106,7 +109,12 @@ void LineTool::onMouseButton(const input::MouseButtonEvent& e)
         return;
     }
 
-    glm::dvec2 point = updateCursor(camera_.screenLogicalToWorld({e.x, e.y}), e.modifiers);
+    const auto position = projection_.screenToSketch({e.x, e.y});
+    if (!position)
+    {
+        return;
+    }
+    glm::dvec2 point = updateCursor(*position, e.modifiers);
 
     const auto currentSnap = snapTool_.snap_results_;
 

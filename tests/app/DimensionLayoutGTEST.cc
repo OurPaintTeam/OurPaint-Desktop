@@ -10,12 +10,13 @@
 #include "constraints/ConstraintMarkerStyle.h"
 #include "constraints/ConstraintPresentationState.h"
 #include "constraints/DimensionLayout.h"
-#include "Camera2D.h"
+#include "SketchProjection.h"
 #include "sketch/Sketch.h"
 
 namespace {
 using namespace core::sketch;
-constexpr double kTolerance = 1e-8;
+// Camera3D projects to float logical pixel coordinates.
+constexpr double kTolerance = 1e-4;
 
 void expectPosition(glm::dvec2 actual, glm::dvec2 expected) {
     EXPECT_NEAR(actual.x, expected.x, kTolerance);
@@ -24,10 +25,12 @@ void expectPosition(glm::dvec2 actual, glm::dvec2 expected) {
 
 class DimensionLayoutBehavior : public testing::Test {
 protected:
+    glm::dvec2 screen(glm::dvec2 point) const { return projection_.sketchToScreen(point).value(); }
+
     void SetUp() override {
         camera_.setViewport(800, 600);
-        camera_.setCenter({0, 0});
-        camera_.setZoom(100);
+        camera_.setStandardView(render::StandardView::Top);
+        camera_.zoom(0.01f / camera_.worldUnitsPerPixel());
     }
 
     GeometryRef point(Vec2 position) {
@@ -45,14 +48,14 @@ protected:
     void layout(ConstraintType type, std::vector<GeometryRef> refs, double value) {
         markers_.clear();
         // Presentation also supports definitions whose solver adapters are not implemented yet.
-        app::appendDimension({id_, {type, std::move(refs), value}}, sketch_, camera_, style_, presentation_, textMeasurer_, markers_);
+        app::appendDimension({id_, {type, std::move(refs), value}}, sketch_, projection_, style_, presentation_, textMeasurer_, markers_);
     }
 
     void place(ConstraintType type, const std::vector<GeometryRef>& refs, double value, glm::dvec2 worldCenter) {
         layout(type, refs, value);
         ASSERT_EQ(markers_.size(), 1u);
         ASSERT_TRUE(label().placementFrame);
-        const auto placement = label().placementFrame->toLocal(camera_.worldToScreenLogical(worldCenter));
+        const auto placement = label().placementFrame->toLocal(screen(worldCenter));
         ASSERT_TRUE(placement);
         presentation_.labelPlacements.insert_or_assign(id_, *placement);
         layout(type, refs, value);
@@ -61,7 +64,8 @@ protected:
     const app::ConstraintLabel& label() const { return markers_.front().labels.front(); }
 
     Sketch sketch_;
-    render::Camera2D camera_;
+    render::Camera3D camera_;
+    app::SketchProjection projection_{camera_};
     app::ConstraintMarkerStyle style_;
     app::ConstraintPresentationState presentation_;
     TestTextMeasurer textMeasurer_;
@@ -106,18 +110,18 @@ TEST_F(DimensionLayoutBehavior, ManualPlacementExtendsBothEndsAndWitnesses) {
     for (double x : {-3.0, 3.0}) {
         place(ConstraintType::Distance, {a, b}, 2, {x, 2});
         ASSERT_EQ(markers_.size(), 1u);
-        expectPosition(label().center, camera_.worldToScreenLogical({x, 2}));
+        expectPosition(label().center, screen({x, 2}));
         double low = std::numeric_limits<double>::infinity();
         double high = -low;
         int witnesses = 0;
         for (const auto& stroke : markers_.front().strokes) {
-            if (stroke.start.y == 100 && stroke.end.y == 100) {
+            if (std::abs(stroke.start.y - 100) < kTolerance && std::abs(stroke.end.y - 100) < kTolerance) {
                 low = std::min({low, stroke.start.x, stroke.end.x});
                 high = std::max({high, stroke.start.x, stroke.end.x});
             }
             if (stroke.start.x == stroke.end.x) {
                 ++witnesses;
-                EXPECT_DOUBLE_EQ(stroke.end.y, 100 - style_.dimension.extensionOverrunPx);
+                EXPECT_NEAR(stroke.end.y, 100 - style_.dimension.extensionOverrunPx, kTolerance);
             }
         }
         const double halfGap = label().sizePx.x * 0.5 + style_.dimension.textGapPx;
@@ -133,18 +137,18 @@ TEST_F(DimensionLayoutBehavior, PlacementSurvivesCameraChangesWithConstantLogica
     place(ConstraintType::Distance, {a, b}, 2, {3, 2});
     ASSERT_EQ(markers_.size(), 1u);
     const auto size = label().sizePx;
-    camera_.setZoom(20);
-    camera_.setCenter({1, 1});
+    camera_.zoom(0.05f / camera_.worldUnitsPerPixel());
+    camera_.setTarget({1, 1, 0});
     camera_.setViewport(800, 600, 2.0);
     layout(ConstraintType::Distance, {a, b}, 2);
 
     ASSERT_EQ(markers_.size(), 1u);
-    expectPosition(label().center, camera_.worldToScreenLogical({3, 2}));
+    expectPosition(label().center, screen({3, 2}));
     expectPosition(label().sizePx, size);
     EXPECT_DOUBLE_EQ(label().heightPx, style_.dimension.textHeightPx);
     const auto local = std::get<app::LinearLabelPlacement>(presentation_.labelPlacements.at(id_));
-    EXPECT_DOUBLE_EQ(local.along, 2.0);
-    EXPECT_DOUBLE_EQ(local.normalOffset, 2.0);
+    EXPECT_NEAR(local.along, 2.0, kTolerance);
+    EXPECT_NEAR(local.normalOffset, 2.0, kTolerance);
 
     ASSERT_TRUE(sketch_.updatePoint(a.entity, {{4, 3}}));
     ASSERT_TRUE(sketch_.updatePoint(b.entity, {{4, 3}}));
@@ -154,7 +158,7 @@ TEST_F(DimensionLayoutBehavior, PlacementSurvivesCameraChangesWithConstantLogica
     ASSERT_TRUE(sketch_.updatePoint(b.entity, {{0, 3}}));
     layout(ConstraintType::Distance, {a, b}, 4);
     ASSERT_EQ(markers_.size(), 1u);
-    expectPosition(label().center, camera_.worldToScreenLogical({-4, 1}));
+    expectPosition(label().center, screen({-4, 1}));
 }
 
 TEST_F(DimensionLayoutBehavior, ReversingPointReferencesKeepsAutomaticSideAndReadableText) {
@@ -193,7 +197,7 @@ TEST_F(DimensionLayoutBehavior, HorizontalAndVerticalDistancesUseAxisProjections
     ASSERT_TRUE(sketch_.updatePoint(b.entity, {{3, -1}}));
     layout(ConstraintType::VerticalDistance, {a, b}, 0);
     ASSERT_EQ(markers_.size(), 1u);
-    expectPosition(label().center, camera_.worldToScreenLogical({4, 1}));
+    expectPosition(label().center, screen({4, 1}));
 }
 
 TEST_F(DimensionLayoutBehavior, ZeroDistanceAndInvalidPlacementRemainFinite) {
@@ -239,15 +243,15 @@ TEST_F(DimensionLayoutBehavior, RadiusAndDiameterShareTheLinearPipelineAndRespec
         expectPosition(label().center, {700, 300});
         EXPECT_DOUBLE_EQ(label().rotationRad, 0.0);
         const auto& strokes = markers_.front().strokes;
-        EXPECT_TRUE(std::ranges::any_of(strokes, [](const auto& stroke) { return stroke.start == glm::dvec2(500, 300); }));
+        EXPECT_TRUE(std::ranges::any_of(strokes, [](const auto& stroke) { return glm::distance(stroke.start, glm::dvec2(500, 300)) < kTolerance; }));
         if (type == ConstraintType::Diameter) {
-            EXPECT_TRUE(std::ranges::any_of(strokes, [](const auto& stroke) { return stroke.start == glm::dvec2(300, 300); }));
+            EXPECT_TRUE(std::ranges::any_of(strokes, [](const auto& stroke) { return glm::distance(stroke.start, glm::dvec2(300, 300)) < kTolerance; }));
         }
     }
     ASSERT_TRUE(sketch_.updateCircle(ref.entity, {{2, -1}, 3}));
     layout(ConstraintType::Diameter, {ref}, 6);
     ASSERT_EQ(markers_.size(), 1u);
-    expectPosition(label().center, camera_.worldToScreenLogical({7, -1}));
+    expectPosition(label().center, screen({7, -1}));
 }
 
 TEST_F(DimensionLayoutBehavior, ArcRadiusDefaultsToItsCounterclockwiseMidpoint) {
@@ -255,7 +259,7 @@ TEST_F(DimensionLayoutBehavior, ArcRadiusDefaultsToItsCounterclockwiseMidpoint) 
     ASSERT_TRUE(arc);
     layout(ConstraintType::Radius, {{arc.value(), SubElement::Whole}}, 1);
     ASSERT_EQ(markers_.size(), 1u);
-    const auto delta = label().center - camera_.worldToScreenLogical({0, 0});
+    const auto delta = label().center - screen({0, 0});
     EXPECT_GT(delta.x, 0);
     EXPECT_NEAR(delta.x, -delta.y, kTolerance);
     EXPECT_DOUBLE_EQ(label().rotationRad, -std::numbers::pi / 4.0);
@@ -264,7 +268,7 @@ TEST_F(DimensionLayoutBehavior, ArcRadiusDefaultsToItsCounterclockwiseMidpoint) 
     ASSERT_TRUE(sketch_.updateArc(ref.entity, {{2, 1}, {2, 3}, {0, 1}}));
     layout(ConstraintType::Radius, {ref}, 2);
     ASSERT_EQ(markers_.size(), 1u);
-    expectPosition(label().center, camera_.worldToScreenLogical({-2, 1}));
+    expectPosition(label().center, screen({-2, 1}));
 }
 
 TEST_F(DimensionLayoutBehavior, AngleUsesArcGapAndManualRadius) {
@@ -292,7 +296,7 @@ TEST_F(DimensionLayoutBehavior, AngleUsesArcGapAndManualRadius) {
     ASSERT_TRUE(sketch_.updateLine(b.entity, {{3, 2}, {2, 2}}));
     layout(ConstraintType::Angle, {a, b}, std::numbers::pi / 2.0);
     ASSERT_EQ(markers_.size(), 1u);
-    expectPosition(label().center, camera_.worldToScreenLogical({1, 4}));
+    expectPosition(label().center, screen({1, 4}));
 }
 
 TEST_F(DimensionLayoutBehavior, AngleAcrossZeroAndOutsideSectorDoesNotBecomeAFullCircle) {
@@ -324,7 +328,7 @@ TEST_F(DimensionLayoutBehavior, MissingFontMetricsSuppressOnlyDimensions) {
     ASSERT_TRUE(sketch_.addConstraint({ConstraintType::Horizontal, {a}}));
     textMeasurer_.available = false;
     app::ConstraintLayout layout;
-    layout.rebuild(sketch_, camera_, style_, presentation_, textMeasurer_);
+    layout.rebuild(sketch_, projection_, style_, presentation_, textMeasurer_);
     ASSERT_EQ(layout.markers().size(), 1u);
     EXPECT_EQ(layout.markers().front().type, ConstraintType::Horizontal);
     EXPECT_TRUE(layout.markers().front().labels.empty());

@@ -1,16 +1,17 @@
 #include "ConstraintTool.h"
 
+#include <cmath>
 #include <iostream>
 #include <numeric>
 #include <optional>
 
-#include "../pick/Cpu2dPicker.h"
+#include "../pick/Picker.h"
 #include "../OverlayModel.h"
 #include "Document.h"
 
 ConstraintTool::ConstraintTool(Document& document,
                                OverlayModel& overlay,
-                               Cpu2dPicker& picker)
+                               Picker& picker)
     : IInteractionTool(), subTool_(), document_(document), sketch_(document.sketch()),
       overlay_(overlay), picker_(picker)
 {
