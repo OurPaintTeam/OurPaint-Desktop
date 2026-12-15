@@ -234,7 +234,13 @@ void ArcTool::onMouseButton(const input::MouseButtonEvent& e)
 
             const auto arcId = arcResult.value();
 
-            const bool swapEnds = start.x > end.x;
+            const double d0 = glm::dot(points_[0] - glm::dvec2(a.cx, a.cy),
+                           points_[0] - glm::dvec2(a.cx, a.cy));
+
+            const double d2 = glm::dot(points_[2] - glm::dvec2(a.cx, a.cy),
+                                       points_[2] - glm::dvec2(a.cx, a.cy));
+
+            const bool swapEnds = d0 > d2;
 
             const auto& startSnap = swapEnds ? thirdSnap_ : firstSnap_;
             const auto& endSnap = swapEnds ? firstSnap_ : thirdSnap_;
