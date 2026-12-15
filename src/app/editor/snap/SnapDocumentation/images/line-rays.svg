@@ -1,0 +1,40 @@
+
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 300 300"
+     width="300" height="300"
+     fill="none">
+
+    <!-- Main diagonal -->
+    <line x1="50" y1="250" x2="250" y2="50"
+          stroke="#64748b" stroke-width="2"/>
+
+    <!-- Guide rays: start -->
+    <g stroke="#94a3b8" stroke-width="1"
+       stroke-dasharray="3 4">
+        <path d="M50 250 H12 M50 250 H88"/>
+        <path d="M50 250 V288 M50 250 V212"/>
+        <path d="M50 250 L23 277 M50 250 L77 223"/>
+        <path d="M50 250 L23 223 M50 250 L77 277"/>
+        <path d="M50 250 L25 275"/>
+
+        <!-- Guide rays: center -->
+        <path d="M150 150 H110 M150 150 H190"/>
+        <path d="M150 150 V110 M150 150 V190"/>
+        <path d="M150 150 L122 122 M150 150 L178 178"/>
+        <path d="M150 150 L122 178 M150 150 L178 122"/>
+
+        <!-- Guide rays: end -->
+        <path d="M250 50 H212 M250 50 H288"/>
+        <path d="M250 50 V12 M250 50 V88"/>
+        <path d="M250 50 L223 23 M250 50 L277 77"/>
+        <path d="M250 50 L223 77 M250 50 L277 23"/>
+        <path d="M250 50 L275 25"/>
+    </g>
+
+    <!-- Control points -->
+    <g fill="#2684FF" stroke="white" stroke-width="2">
+        <circle cx="50" cy="250" r="6"/>
+        <circle cx="150" cy="150" r="6"/>
+        <circle cx="250" cy="50" r="6"/>
+    </g>
+</svg>

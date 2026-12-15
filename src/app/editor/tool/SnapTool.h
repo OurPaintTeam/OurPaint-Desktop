@@ -37,6 +37,9 @@ private:
     render::Camera2D& camera_;
     OverlayModel& overlay_;
     Cpu2dPicker& picker_;
+    std::vector<snap::SnapResult> results_;
+    snap::SnapResult currentResult_;
+    std::vector<core::sketch::GeometryRef> activeObjects_;
 
     const app::ConstraintLayout& constraintLayout_;
 
@@ -54,14 +57,18 @@ private:
     bool isSnap = true;
 
 public:
-    snap::SnapResult snap_results_;
-    std::vector<core::sketch::GeometryRef> activeObjects_;
+
 
     SnapTool(core::Document& document, render::Camera2D& camera, snap::SnapSystem& snap,
              OverlayModel& overlay, Cpu2dPicker& picker,
              const app::ConstraintLayout& constraint_layout);
 
-    void snapVisual(const snap::SnapRequest& request);
+    snap::SnapResult currentResult();
+    snap::SnapResult pushSnapResult();
+    snap::SnapResult popSnapResult();
+    void clearSnaps();
+
+    void snapVisual(snap::SnapRequest& request);
 
     bool applySnapConstraint(const snap::SnapResult& result,
                              const core::sketch::GeometryRef& newPoint) const;

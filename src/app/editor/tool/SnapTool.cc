@@ -1,5 +1,7 @@
 #include "SnapTool.h"
 
+#include <iostream>
+
 #include "Cpu2dPicker.h"
 #include "Document.h"
 #include "OverlayModel.h"
@@ -14,20 +16,48 @@ SnapTool::SnapTool(core::Document& document, render::Camera2D& camera, snap::Sna
       picker_(picker), constraintLayout_(constraint_layout), snap_(snap)
 {
 }
+snap::SnapResult SnapTool::currentResult() {
+    return currentResult_;
+}
+
+snap::SnapResult SnapTool::pushSnapResult() {
+    results_.push_back(currentResult_);
+    return currentResult_;
+}
+
+snap::SnapResult SnapTool::popSnapResult() {
+    if (results_.empty()) {
+        return {};
+    }
+
+    snap::SnapResult result = std::move(results_.back());
+    results_.pop_back();
+    return result;
+}
+
+void SnapTool::clearSnaps()
+{
+    results_.clear();
+}
 
 void SnapTool::snapVisualClear()
 {
-    snap_results_ = {};
+    currentResult_ = {};
     overlay_.clearSnap();
 }
 
-void SnapTool::snapVisual(const snap::SnapRequest& request)
+
+
+void SnapTool::snapVisual(snap::SnapRequest& request)
 {
     if (!isSnap)
     {
         return;
     }
     snapVisualClear();
+
+    request.activeObjects = activeObjects_;
+
     lastRequest_ = request;
 
     const auto result = snap_.getSnapCandidates(request);
@@ -44,8 +74,8 @@ void SnapTool::snapVisual(const snap::SnapRequest& request)
         return;
     }
 
-    snap_results_ = *result;
-    feedback.position = snap_results_.point.position;
+    currentResult_ = *result;
+    feedback.position = currentResult_.point.position;
 
     const auto isSet = [](const core::sketch::GeometryRef& r)
     {
@@ -54,7 +84,7 @@ void SnapTool::snapVisual(const snap::SnapRequest& request)
 
     // PointSnap
     {
-        const auto& ps = snap_results_.pointSnap;
+        const auto& ps = currentResult_.pointSnap;
         if (ps.kind != snap::PointSnapTypes::None)
         {
             if (isSet(ps.firstObject)) { feedback.sources.push_back(ps.firstObject); }
@@ -65,7 +95,12 @@ void SnapTool::snapVisual(const snap::SnapRequest& request)
                 using PT = snap::PointSnapTypes;
                 switch (ps.kind)
                 {
-                case PT::Coincident:
+                case PT::IndependentPoint:
+                    case PT::ControlPoint:
+                    case PT::Quadrant:
+                    case PT::Endpoint:
+                    case PT::Center:
+                    case PT::Body:
                     feedback.glyph = ps.firstObject.sub == core::sketch::SubElement::Whole
                                          ? app::SnapGlyph::Point
                                          : app::SnapGlyph::Endpoint;
@@ -73,6 +108,7 @@ void SnapTool::snapVisual(const snap::SnapRequest& request)
                 case PT::Midpoint:
                     feedback.glyph = app::SnapGlyph::Midpoint;
                     break;
+                    case PT::Tangent:
                 case PT::Intersection:
                     feedback.glyph = app::SnapGlyph::Intersection;
                     break;
@@ -85,7 +121,7 @@ void SnapTool::snapVisual(const snap::SnapRequest& request)
 
     // DirectionSnap
     {
-        const auto& ds = snap_results_.directionSnap;
+        const auto& ds = currentResult_.directionSnap;
         if (ds.kind != snap::DirectionSnapTypes::None)
         {
             if (isSet(ds.object)) { feedback.sources.push_back(ds.object); }
@@ -117,8 +153,8 @@ void SnapTool::snapVisual(const snap::SnapRequest& request)
         if (r.type == snap::TypeRays::None) { return; }
         feedback.guides.push_back({r.ray, app::SnapGuideExtent::Segment});
     };
-    addRayGuide(snap_results_.raysSnap.firstRaySnap);
-    addRayGuide(snap_results_.raysSnap.secondRaySnap);
+    addRayGuide(currentResult_.raysSnap.firstRaySnap);
+    addRayGuide(currentResult_.raysSnap.secondRaySnap);
 
     if (feedback.glyph == app::SnapGlyph::None)
     {
@@ -167,7 +203,13 @@ bool SnapTool::applySnapConstraint(const snap::SnapResult& result,
     const auto& ps = result.pointSnap;
     switch (ps.kind)
     {
-    case PT::Coincident:
+
+    case PT::IndependentPoint:
+        case PT::Quadrant:
+        case PT::Endpoint:
+        case PT::Center:
+        case PT::Body:
+        case PT::ControlPoint:
         if (isSet(ps.firstObject))
         {
             add(CT::Coincident, {newPoint, ps.firstObject});
@@ -185,7 +227,11 @@ bool SnapTool::applySnapConstraint(const snap::SnapResult& result,
         if (isSet(ps.firstObject)) { add(CT::Coincident, {newPoint, ps.firstObject}); }
         if (isSet(ps.secondObject)) { add(CT::Coincident, {newPoint, ps.secondObject}); }
         break;
-
+        case PT::Tangent: {
+            if (isSet(ps.firstObject)) { add(CT::Tangent, {body, ps.firstObject}); }
+            else if (isSet(ps.secondObject)) { add(CT::Tangent, {body, ps.secondObject}); }
+        }
+            break;
     default:
         break;
     }

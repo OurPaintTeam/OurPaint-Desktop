@@ -122,12 +122,11 @@ glm::dvec2 CircleTool::initSnap(const input::MouseMoveEvent& e) const
         if (step_ == Step::WaitingSecondInput)
         {
             request.drawState = snap::DrawState::Body;
-            request.anchors.push_back(
-                {
-                    sketch::Vec2{points_[0].x, points_[0].y},
-                    snap::AnchorRole::Center
-                }
-            );
+            const double r = glm::distance(cursor, points_[0]);
+            request.geometryObject = core::sketch::Circle2{
+                {points_[0].x, points_[0].y},
+                r
+            };
         }
         break;
 
@@ -135,12 +134,12 @@ glm::dvec2 CircleTool::initSnap(const input::MouseMoveEvent& e) const
         request.drawState = snap::DrawState::Body;
         if (step_ == Step::WaitingSecondInput)
         {
-            request.anchors.push_back(
-                {
-                    sketch::Vec2{points_[0].x, points_[0].y},
-                    snap::AnchorRole::Body
-                }
-            );
+            const glm::dvec2 center = (points_[0] + cursor) * 0.5;
+            const double r = glm::distance(points_[0], cursor) * 0.5;
+            request.geometryObject = core::sketch::Circle2{
+                {center.x, center.y},
+                r
+            };
         }
         break;
 
@@ -148,27 +147,16 @@ glm::dvec2 CircleTool::initSnap(const input::MouseMoveEvent& e) const
         request.drawState = snap::DrawState::Body;
         if (step_ == Step::WaitingSecondInput)
         {
-            request.anchors.push_back(
-                {
-                    sketch::Vec2{points_[0].x, points_[0].y},
-                    snap::AnchorRole::Body
-                }
-            );
         }
         else if (step_ == Step::WaitingThirdInput)
         {
-            request.anchors.push_back(
-                {
-                    sketch::Vec2{points_[0].x, points_[0].y},
-                    snap::AnchorRole::Body
-                }
-            );
-            request.anchors.push_back(
-                {
-                    sketch::Vec2{points_[1].x, points_[1].y},
-                    snap::AnchorRole::Body
-                }
-            );
+            if (const auto circle = buildCircleFromThreePoints(points_[0], points_[1], cursor))
+            {
+                request.geometryObject = core::sketch::Circle2{
+                    {circle->cx, circle->cy},
+                    circle->r
+                };
+            }
         }
         break;
 
@@ -179,10 +167,10 @@ glm::dvec2 CircleTool::initSnap(const input::MouseMoveEvent& e) const
 
     snapTool_.snapVisual(request);
 
-    if (!snapTool_.snap_results_.empty)
+    if (!snapTool_.currentResult().empty)
     {
-        cursor.x = snapTool_.snap_results_.point.position.x;
-        cursor.y = snapTool_.snap_results_.point.position.y;
+        cursor.x = snapTool_.currentResult().point.position.x;
+        cursor.y = snapTool_.currentResult().point.position.y;
     }
 
     return cursor;
@@ -214,44 +202,30 @@ void CircleTool::onMouseButton(const input::MouseButtonEvent& e)
 
     glm::dvec2 cursor = screenToWorld(e.x, e.y);
 
-    const auto currentSnap = snapTool_.snap_results_;
-
-    if (!currentSnap.empty)
+    if (const auto currentSnap = snapTool_.currentResult(); !currentSnap.empty)
     {
         cursor = {currentSnap.point.position.x, currentSnap.point.position.y};
-        if (step_ == Step::WaitingFirstInput)
-        {
-            firstSnap_ = currentSnap;
-        }
-        else if (step_ == Step::WaitingSecondInput)
-        {
-            secondSnap_ = currentSnap;
-        }
-        else
-        {
-            thirdSnap_ = currentSnap;
-        }
     }
 
+    snapTool_.pushSnapResult();
+
     auto applyCircleSnaps = [&](core::sketch::EntityId circleId,
-                                bool centerFirstSnap)
+                                    std::size_t snapCount,
+                                    bool centerFirstSnap)
     {
         const core::sketch::GeometryRef centerRef{circleId, core::sketch::SubElement::Center};
         const core::sketch::GeometryRef bodyRef{circleId, core::sketch::SubElement::Whole};
 
-        if (!firstSnap_.empty)
+        std::vector<snap::SnapResult> snaps(snapCount);
+        for (std::size_t i = 0; i < snapCount; ++i)
         {
-            snapTool_.applySnapConstraint(firstSnap_,
-                                          centerFirstSnap ? centerRef : bodyRef);
+            snaps[snapCount - 1 - i] = snapTool_.popSnapResult();
         }
 
-        if (!secondSnap_.empty)
+        for (std::size_t i = 0; i < snapCount; ++i)
         {
-            snapTool_.applySnapConstraint(secondSnap_, bodyRef);
-        }
-        if (!thirdSnap_.empty)
-        {
-            snapTool_.applySnapConstraint(thirdSnap_, bodyRef);
+            const auto& ref = (i == 0 && centerFirstSnap) ? centerRef : bodyRef;
+            snapTool_.applySnapConstraint(snaps[i], ref);   // пустой → no-op
         }
     };
 
@@ -274,7 +248,7 @@ void CircleTool::onMouseButton(const input::MouseButtonEvent& e)
             double r = glm::distance(cursor, points_[0]);
 
             auto circleResult = pushCircleToModel({cx, cy, r});
-            applyCircleSnaps(circleResult.value(), /*centerFromFirstSnap=*/true);
+            applyCircleSnaps(circleResult.value(),2, /*centerFromFirstSnap=*/true);
 
             reset();
 
@@ -300,7 +274,7 @@ void CircleTool::onMouseButton(const input::MouseButtonEvent& e)
             double r = glm::distance(a, b) * 0.5;
 
             auto circleResult = pushCircleToModel({center.x, center.y, r});
-            applyCircleSnaps(circleResult.value(), /*centerFromFirstSnap=*/false);
+            applyCircleSnaps(circleResult.value(),2, /*centerFromFirstSnap=*/false);
 
             reset();
 
@@ -335,7 +309,7 @@ void CircleTool::onMouseButton(const input::MouseButtonEvent& e)
             }
 
             auto circleResult = pushCircleToModel(*circle);
-            applyCircleSnaps(circleResult.value(), /*centerFromFirstSnap=*/false);
+            applyCircleSnaps(circleResult.value(),3, /*centerFromFirstSnap=*/false);
 
             reset();
 
@@ -435,6 +409,7 @@ void CircleTool::onKey(const input::KeyEvent& e)
 
 bool CircleTool::cancel()
 {
+    snapTool_.clearSnaps();
     snapTool_.snapVisualClear();
     if (points_.empty())
     {
@@ -454,9 +429,7 @@ void CircleTool::reset()
     step_ = Step::WaitingFirstInput;
     overlay_.circles_.clear();
     overlay_.points_.clear();
-    firstSnap_ = {};
-    secondSnap_ = {};
-    thirdSnap_ = {};
+    snapTool_.clearSnaps();
 }
 
 std::optional<CircleTool::Circle> CircleTool::buildCircleFromThreePoints(

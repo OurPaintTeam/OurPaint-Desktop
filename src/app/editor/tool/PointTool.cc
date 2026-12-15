@@ -23,28 +23,43 @@ void PointTool::onMouseMove(const input::MouseMoveEvent& e)
 
 void PointTool::onMouseButton(const input::MouseButtonEvent& e)
 {
-    if (e.button != input::MouseButton::Left || e.action != input::MouseButtonAction::Press)
+    if (e.button != input::MouseButton::Left ||
+        e.action != input::MouseButtonAction::Press)
     {
         return;
     }
 
-    glm::dvec2 v = camera_.screenLogicalToWorld({e.x, e.y});
+    glm::dvec2 point = camera_.screenLogicalToWorld({e.x, e.y});
 
+    const auto snap = snapTool_.pushSnapResult();
 
-    auto addResult = document_.sketch().addPoint({v.x, v.y});
+    if (!snap.empty)
+    {
+        point = {
+            snap.point.position.x,
+            snap.point.position.y
+        };
+    }
+
+    auto& sketch = document_.sketch();
+
+    const auto addResult = sketch.addPoint({point.x, point.y});
+
     if (!addResult)
     {
-        std::cout << "addPoint failed\n";
         return;
     }
+
     const auto newPointId = addResult.value();
 
-    if (!snapTool_.snap_results_.empty)
+    if (!snap.empty)
     {
-        if (const core::sketch::GeometryRef ref{newPointId, core::sketch::SubElement::Whole};
-            snapTool_.applySnapConstraint(snapTool_.snap_results_, ref))
-        {
-        }
+        const core::sketch::GeometryRef ref{
+            newPointId,
+            core::sketch::SubElement::Whole
+        };
+
+        if (snapTool_.applySnapConstraint(snap, ref)){};
     }
 
     document_.sketch().pushState(); // FOR UNDO/REDO

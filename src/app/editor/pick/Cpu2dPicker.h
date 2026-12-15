@@ -77,6 +77,8 @@ private:
 
     sketch::Sketch& sketch_;
     render::Camera2D& camera_;
+
+    const double PICK_TOLERANCE_PX = 5.0;
 };
 
 #endif // ! OURPAINT_APPLICATION_CPU_2D_PICKER_H_

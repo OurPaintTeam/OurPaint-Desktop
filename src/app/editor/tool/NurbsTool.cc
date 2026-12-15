@@ -14,6 +14,48 @@ NurbsTool::NurbsTool(core::Document& document, render::Camera2D& camera, SnapToo
 
 void NurbsTool::onMouseMove(const input::MouseMoveEvent& e)
 {
+    snapTool_.updateActiveFromPicker(e);
+
+    glm::dvec2 cursor = camera_.screenLogicalToWorld({e.x, e.y});
+
+    snap::SnapRequest request{
+        core::sketch::Vec2{cursor.x, cursor.y},
+        snap::ActionType::Draw,
+        snap::PrimitiveType::Nurbs
+    };
+
+
+        request.drawState = snap::DrawState::Control;
+
+        core::sketch::NurbsCurve2 nc;
+        nc.degree = degree;
+        for (const auto& p : points_)
+        {
+            nc.controlPoints.push_back({{p.x, p.y}});
+        }
+        nc.controlPoints.push_back({{cursor.x, cursor.y}});
+        nc.weights.assign(nc.controlPoints.size(), 1.0);
+
+        if (nc.controlPoints.size() > nc.degree)
+        {
+            nc.knots.assign(nc.degree + 1, 0.0);
+            const size_t spans = nc.controlPoints.size() - nc.degree;
+            for (size_t i = 1; i < spans; ++i)
+            {
+                nc.knots.push_back(static_cast<double>(i) / static_cast<double>(spans));
+            }
+            nc.knots.insert(nc.knots.end(), nc.degree + 1, 1.0);
+
+            request.geometryObject = nc;
+        }
+
+    snapTool_.snapVisual(request);
+
+    if (!snapTool_.currentResult().empty)
+    {
+        cursor.x = snapTool_.currentResult().point.position.x;
+        cursor.y = snapTool_.currentResult().point.position.y;
+    }
 }
 
 void NurbsTool::onMouseButton(const input::MouseButtonEvent& e)

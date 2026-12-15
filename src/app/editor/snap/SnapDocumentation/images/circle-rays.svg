@@ -1,0 +1,44 @@
+
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="128" height="128"
+     viewBox="0 0 128 128"
+     fill="none">
+
+    <!-- Circle -->
+    <circle cx="64" cy="64" r="36"
+            stroke="#94A3B8"
+            stroke-width="1.2"/>
+
+    <!-- Dashed square -->
+    <path d="M28 28 H100 V100 H28 Z"
+          stroke="#94A3B8"
+          stroke-width="1"
+          stroke-dasharray="3 4"
+          stroke-linejoin="round"/>
+
+    <!-- Center to cardinal points -->
+    <g stroke="#94A3B8"
+       stroke-width="1"
+       stroke-dasharray="3 4">
+        <path d="M64 64 L64 28"/>
+        <path d="M64 64 L100 64"/>
+        <path d="M64 64 L64 100"/>
+        <path d="M64 64 L28 64"/>
+    </g>
+
+    <!-- Cardinal points -->
+    <g fill="#2684FF"
+       stroke="#FFFFFF"
+       stroke-width="1.5">
+        <circle cx="64" cy="28" r="4"/>
+        <circle cx="100" cy="64" r="4"/>
+        <circle cx="64" cy="100" r="4"/>
+        <circle cx="28" cy="64" r="4"/>
+    </g>
+
+    <!-- Center point -->
+    <circle cx="64" cy="64" r="3"
+            fill="#2684FF"
+            stroke="#FFFFFF"
+            stroke-width="1"/>
+</svg>

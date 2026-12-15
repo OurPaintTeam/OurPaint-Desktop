@@ -1,6 +1,5 @@
 #include "ArcTool.h"
 
-#include <iostream>
 
 #include "SnapRequest.h"
 #include "SnapTool.h"
@@ -30,9 +29,7 @@ void ArcTool::reset()
     points_.clear();
     step_ = Step::WaitingFirstInput;
     overlay_.clearPreview();
-    firstSnap_ = {};
-    secondSnap_ = {};
-    thirdSnap_ = {};
+    snapTool_.clearSnaps();
 }
 
 glm::dvec2 ArcTool::initSnap(const input::MouseMoveEvent& e)
@@ -57,38 +54,35 @@ glm::dvec2 ArcTool::initSnap(const input::MouseMoveEvent& e)
         else if (step_ == Step::WaitingSecondInput)
         {
             request.drawState = snap::DrawState::Body;
-            request.anchors.push_back(
-                {
-                    sketch::Vec2{points_[0].x, points_[0].y},
-                    snap::AnchorRole::Start
-                }
-            );
         }
         else if (step_ == Step::WaitingThirdInput)
         {
             request.drawState = snap::DrawState::End;
-            request.anchors.push_back(
-                {
-                    sketch::Vec2{points_[0].x, points_[0].y},
-                    snap::AnchorRole::Start
-                }
-            );
-            request.anchors.push_back(
-                {
-                    sketch::Vec2{points_[0].x, points_[0].y},
-                    snap::AnchorRole::Body
-                }
-            );
+
+            if (Arc a = buildArcFromThreePoints(points_[0], points_[1], cursor); a.valid)
+            {
+                const sketch::Vec2 center = {a.cx, a.cy};
+                const sketch::Vec2 start = {
+                    a.cx + a.r * std::cos(a.startAngle),
+                    a.cy + a.r * std::sin(a.startAngle)
+                };
+                const sketch::Vec2 end = {
+                    a.cx + a.r * std::cos(a.endAngle),
+                    a.cy + a.r * std::sin(a.endAngle)
+                };
+
+                request.geometryObject = core::sketch::Arc2{center, start, end};
+            }
         }
         break;
     }
 
     snapTool_.snapVisual(request);
 
-    if (!snapTool_.snap_results_.empty)
+    if (!snapTool_.currentResult().empty)
     {
-        cursor.x = snapTool_.snap_results_.point.position.x;
-        cursor.y = snapTool_.snap_results_.point.position.y;
+        cursor.x = snapTool_.currentResult().point.position.x;
+        cursor.y = snapTool_.currentResult().point.position.y;
     }
 
     return cursor;
@@ -130,9 +124,6 @@ void ArcTool::onMouseMove(const input::MouseMoveEvent& e)
                 }
             }
         }
-        else if (step_ == Step::WaitingSecondInput)
-        {
-        }
         break;
     }
 }
@@ -146,48 +137,36 @@ void ArcTool::onMouseButton(const input::MouseButtonEvent& e)
 
     glm::dvec2 cursor = screenToWorld(e.x, e.y);
 
-    const auto currentSnap = snapTool_.snap_results_;
-
-    if (!currentSnap.empty)
+    if (const auto currentSnap = snapTool_.currentResult(); !currentSnap.empty)
     {
         cursor = {currentSnap.point.position.x, currentSnap.point.position.y};
-        if (step_ == Step::WaitingFirstInput)
-        {
-            firstSnap_ = currentSnap;
-        }
-        else if (step_ == Step::WaitingSecondInput)
-        {
-            secondSnap_ = currentSnap;
-        }
-        else
-        {
-            thirdSnap_ = currentSnap;
-        }
     }
 
+    snapTool_.pushSnapResult();
+
+    const auto takeChronological = [&](std::size_t snapCount)
+    {
+        std::vector<snap::SnapResult> snaps(snapCount);
+        for (std::size_t i = 0; i < snapCount; ++i)
+        {
+            snaps[snapCount - 1 - i] = snapTool_.popSnapResult();
+        }
+        return snaps;
+    };
 
     const auto applyArcSnaps = [&](core::sketch::EntityId arcId,
                                    const snap::SnapResult& startSnap,
                                    const snap::SnapResult& endSnap,
                                    const snap::SnapResult& bodySnap)
     {
-        if (!startSnap.empty)
-        {
-            snapTool_.applySnapConstraint(startSnap,
-                                          core::sketch::GeometryRef{arcId, core::sketch::SubElement::Start});
-        }
+        using core::sketch::SubElement;
 
-        if (!endSnap.empty)
-        {
-            snapTool_.applySnapConstraint(endSnap,
-                                          core::sketch::GeometryRef{arcId, core::sketch::SubElement::End});
-        }
-
-        if (!bodySnap.empty)
-        {
-            snapTool_.applySnapConstraint(bodySnap,
-                                          core::sketch::GeometryRef{arcId, core::sketch::SubElement::Whole});
-        }
+        snapTool_.applySnapConstraint(startSnap,
+                                      core::sketch::GeometryRef{arcId, SubElement::Start});
+        snapTool_.applySnapConstraint(endSnap,
+                                      core::sketch::GeometryRef{arcId, SubElement::End});
+        snapTool_.applySnapConstraint(bodySnap,
+                                      core::sketch::GeometryRef{arcId, SubElement::Whole});
     };
 
     switch (mode_)
@@ -230,15 +209,24 @@ void ArcTool::onMouseButton(const input::MouseButtonEvent& e)
                 a.cy + a.r * std::sin(a.endAngle)
             };
 
+            const double dx0 = start.x - points_[0].x;
+            const double dy0 = start.y - points_[0].y;
+            const double dx2 = start.x - points_[2].x;
+            const double dy2 = start.y - points_[2].y;
+            const bool swapEnds =
+                (dx2 * dx2 + dy2 * dy2) < (dx0 * dx0 + dy0 * dy0);
+
+            const auto snaps = takeChronological(3);
+            const auto& snapPoint0 = snaps[0];
+            const auto& snapPoint1 = snaps[1];
+            const auto& snapPoint2 = snaps[2];
+
+            const auto& startSnap = swapEnds ? snapPoint2 : snapPoint0;
+            const auto& endSnap   = swapEnds ? snapPoint0 : snapPoint2;
+            const auto& bodySnap  = snapPoint1;
+
             auto arcResult = document_.sketch().addArc(center, start, end);
-
             const auto arcId = arcResult.value();
-
-            const bool swapEnds = start.x > end.x;
-
-            const auto& startSnap = swapEnds ? thirdSnap_ : firstSnap_;
-            const auto& endSnap = swapEnds ? firstSnap_ : thirdSnap_;
-            const auto& bodySnap = secondSnap_;
 
             applyArcSnaps(arcId, startSnap, endSnap, bodySnap);
 

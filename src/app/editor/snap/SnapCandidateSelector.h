@@ -3,21 +3,12 @@
 
 #include <optional>
 #include <vector>
-#include "SnapResult.h"
 
-namespace core::sketch
-{
-    class Sketch;
-}
+#include "SnapCandidate.h"
+#include "SnapPolicy.h"
 
-namespace render
-{
-    class Camera2D;
-}
+namespace snap::resolution {
+std::optional<SnapCandidate> selectCandidate(std::vector<SnapCandidate> candidates, const SnapPolicy& policy);
+}  // namespace snap::resolution
 
-namespace snap::resolution
-{
-    std::optional<SnapCandidate> selectCandidate(
-        std::vector<SnapCandidate> candidates, const render::Camera2D& camera);
-}
-#endif
+#endif  // OURPAINT_SNAP_CANDIDATE_SELECTOR_H_

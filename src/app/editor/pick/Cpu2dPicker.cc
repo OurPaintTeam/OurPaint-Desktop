@@ -364,7 +364,7 @@ std::optional<GeometryPickResult> Cpu2dPicker::pickCurveAt(double worldX, double
     if (!nurbs) {
         return std::nullopt;
     }
-    const double tolerance = 5.0 / camera_.zoom();
+    const double tolerance = PICK_TOLERANCE_PX / camera_.zoom();
     for (const auto& entity : nurbs.value()) {
         const auto samples = app::sampleNurbsPolyline(std::get<sketch::NurbsCurve2>(entity.geometry));
         const auto hit = std::ranges::adjacent_find(samples, [&](auto a, auto b) {
@@ -378,7 +378,7 @@ std::optional<GeometryPickResult> Cpu2dPicker::pickCurveAt(double worldX, double
 }
 
 std::optional<GeometryPickResult> Cpu2dPicker::pickPointAt(double worldX, double worldY) const {
-    const double eps = 0.05 / (camera_.zoom() / 100.0);
+    const double eps = PICK_TOLERANCE_PX / camera_.zoom();
     auto result = sketch_.pointElements();
     if (!result) {
         return {};
@@ -392,7 +392,7 @@ std::optional<GeometryPickResult> Cpu2dPicker::pickPointAt(double worldX, double
 }
 
 std::optional<GeometryPickResult> Cpu2dPicker::pickLineAt(double worldX, double worldY) const {
-    const double eps = 0.05 / (camera_.zoom() / 100.0);
+    const double eps = PICK_TOLERANCE_PX / camera_.zoom();
     auto result = sketch_.lines();
     if (!result) {
         return {};
@@ -431,7 +431,7 @@ std::optional<GeometryPickResult> Cpu2dPicker::pickLineAt(double worldX, double 
 }
 
 std::optional<GeometryPickResult> Cpu2dPicker::pickCircleAt(double worldX, double worldY) const {
-    const double eps = 0.05 / (camera_.zoom() / 100.0);
+    const double eps = PICK_TOLERANCE_PX  / camera_.zoom();
     auto result = sketch_.circles();
     if (!result) {
         return {};
@@ -453,7 +453,7 @@ std::optional<GeometryPickResult> Cpu2dPicker::pickCircleAt(double worldX, doubl
 }
 
 std::optional<GeometryPickResult> Cpu2dPicker::pickArcAt(double worldX, double worldY) const {
-    const double eps = 0.05 / (camera_.zoom() / 100.0);
+    const double eps = PICK_TOLERANCE_PX / camera_.zoom();
     auto result = sketch_.arcs();
     if (!result) {
         return std::nullopt;

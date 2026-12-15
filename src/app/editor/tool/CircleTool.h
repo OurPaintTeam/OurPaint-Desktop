@@ -72,10 +72,6 @@ private:
     std::vector<glm::dvec2> points_;
     std::vector<sketch::EntityId> objects_;
 
-    snap::SnapResult firstSnap_;
-    snap::SnapResult secondSnap_;
-    snap::SnapResult thirdSnap_;
-
     SnapTool& snapTool_;
     OverlayModel& overlay_;
     Document& document_;
