@@ -46,6 +46,7 @@ enum class SolverType {
     DOGLEG,
     GAUSS_NEWTON,
     NEWTON,
+    ML,
     UNKNOWN
 };
 struct SketchError {

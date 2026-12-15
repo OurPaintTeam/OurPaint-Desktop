@@ -1959,12 +1959,12 @@ Status Sketch::installState(const SketchSnapshot& state) {
             return added;
         }
     }
+    if (solverType_) {
+        staging.setSolverType(*solverType_);
+    }
     impl_.swap(staging.impl_);
     entityIds_.reset(std::max(entityIds_.getLast().get(), state.lastEntityId));
     constraintIds_.reset(std::max(constraintIds_.getLast().get(), state.lastConstraintId));
-    if (state.solverType_.has_value()) {
-        setSolverType(state.solverType_.value());
-    }
     return Status::success();
 }
 
@@ -1983,6 +1983,9 @@ void Sketch::undo() {
     if (undo_.empty()) {
         auto sketch = Sketch();
         impl_.swap(sketch.impl_);
+        if (solverType_) {
+            setSolverType(solverType_.value());
+        }
         return;
     }
 
