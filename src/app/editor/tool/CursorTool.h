@@ -102,7 +102,7 @@ namespace app
         Document& document_;
         render::Camera2D& camera_;
         Cpu2dPicker& picker_;
-        ConstraintLayout constraintLayout_;
+        const ConstraintLayout& constraintLayout_;
         ConstraintPresentationState& constraintPresentation_;
     };
 }
