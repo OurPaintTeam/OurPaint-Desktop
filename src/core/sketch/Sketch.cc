@@ -872,6 +872,8 @@ private:
 
                     if (kind == EntityKind::Circle) {
                         add(du::RequirementDescriptor::circleRadius(id, r));
+                    } else if (kind == EntityKind::Arc){
+                        add(du::RequirementDescriptor::arcRadius(id, r));
                     }
 
                     break;
