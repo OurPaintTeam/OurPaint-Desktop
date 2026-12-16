@@ -353,6 +353,8 @@ void ConstraintTool::onMouseMove(const input::MouseMoveEvent& e)
                 // point line
                 // line point
                 // line line
+                // arc arc
+                // arc line
                 if (firstIsPoint)
                 {
                     auto pick = picker_.pickArcAtScreenLogical(e.x, e.y);
@@ -366,7 +368,7 @@ void ConstraintTool::onMouseMove(const input::MouseMoveEvent& e)
                     }
                     pushEntityToOverlay(pick.value().ref);
                 }
-                else if (firstIsLine)
+                else if (firstIsLine)// can merge with arc firstIsLine || firstIsArc
                 {
                     auto pick = picker_.pickPointAtScreenLogical(e.x, e.y);
                     if (!pick)
@@ -374,7 +376,10 @@ void ConstraintTool::onMouseMove(const input::MouseMoveEvent& e)
                         pick = picker_.pickLineAtScreenLogical(e.x, e.y);
                         if (!pick)
                         {
-                            return;
+                            pick = picker_.pickLineAtScreenLogical(e.x, e.y);
+                            if (!pick){
+                                return;
+                            }
                         }
                     }
                     pushEntityToOverlay(pick.value().ref);
@@ -384,7 +389,15 @@ void ConstraintTool::onMouseMove(const input::MouseMoveEvent& e)
                     auto pick = picker_.pickPointAtScreenLogical(e.x, e.y);
                     if (!pick)
                     {
-                        return;
+                        pick = picker_.pickArcAtScreenLogical(e.x, e.y);
+                        if (!pick)
+                        {
+                            pick = picker_.pickLineAtScreenLogical(e.x, e.y);
+                            if (!pick)
+                            {
+                            return;
+                            }
+                        }
                     }
                     pushEntityToOverlay(pick.value().ref);
                 }
@@ -1424,7 +1437,10 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
                         (firstIsArc && secondIsPoint) ||
                         (firstIsPoint && secondIsLine) ||
                         (firstIsLine && secondIsPoint) ||
-                        (firstIsLine && secondIsLine))
+                        (firstIsLine && secondIsLine) ||
+                        (firstIsArc && secondIsArc)||
+                        (firstIsLine && secondIsArc) ||
+                        (firstIsArc && secondIsLine))
                     {
                         definitions.push_back({.type = ConstraintType::Midpoint, .refs = refs_});
                     }
@@ -1480,7 +1496,11 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
                     (firstIsArc && secondIsPoint) ||
                     (firstIsPoint && secondIsLine) ||
                     (firstIsLine && secondIsPoint) ||
-                    (firstIsLine && secondIsLine))
+                    (firstIsLine && secondIsLine) ||
+                    (firstIsArc && secondIsArc)   ||
+                    (firstIsLine && secondIsArc)  ||
+                    (firstIsArc && secondIsLine)
+                    )
                 {
                     definitions.push_back({.type = ConstraintType::Midpoint, .refs = refs_});
                 }
