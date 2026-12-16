@@ -1548,8 +1548,14 @@ Status Sketch::validateConstraint(const ConstraintDefinition& definition) const 
             valid = circles[0] && circles[1];
             break;
         case ConstraintType::Midpoint:
-            valid = (lines[0] || circles[0]) ||
-                    (lines[1] || circles[1]);
+            valid = (points[0] && lines[1]) ||
+                    (lines[0] && points[1]) ||
+                    (circles[0] && points[1]) ||
+                    (points[0] && circles[1]) ||
+                    (lines[0] && lines[1]) ||
+                    (circles[0] && circles[1]) ||
+                    (circles[0] && lines[1]) ||
+                    (lines[0] && circles[1]); //think to simplify
             break;
         case ConstraintType::Fix:
             valid = points[0] || lines[0] || circles[0];
