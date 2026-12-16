@@ -990,14 +990,14 @@ private:
                             add(du::RequirementDescriptor::pointAtMidpoint(pointAt(1), whole(0)));
                         }
                         if (kind2 == EntityKind::Arc && type_subEt2 == SubElement::Whole){
-                            add(du::RequirementDescriptor::lineArcMidpoint(pointAt(0), pointAt(1)));
+                            add(du::RequirementDescriptor::lineArcMidpoint(whole(0), whole(1)));
                         }
                     } else if (kind1 == EntityKind::Arc) {
                         if (kind2 == EntityKind::Point || type_subEt2 != SubElement::Whole) {
                             add(du::RequirementDescriptor::pointAtArcMidpoint(pointAt(1), whole(0)));
                         }
                         if (kind2 == EntityKind::Line && type_subEt2 == SubElement::Whole){
-                            add(du::RequirementDescriptor::lineArcMidpoint(pointAt(0), pointAt(1)));
+                            add(du::RequirementDescriptor::lineArcMidpoint(whole(1), whole(0)));
                         }
                     }
                     break;
