@@ -34,7 +34,7 @@ namespace QtApp {
         explicit QtUIController(app::UIController& controller);
         void     start();
         void     openFilesFromCommandLine(const QStringList& paths);
-        ~QtUIController() override = default;
+        ~QtUIController() override;
 
     private:
         enum class UiElement {

@@ -91,12 +91,7 @@ void QtApp::QtUIController::startPageDocumentInfos() {
         if (info.path.isEmpty()) {
             continue;
         }
-        info.name = QFileInfo(info.path).fileName();
-
-        const app::DocumentId appDocumentId = controller_.findOpenDocument(path);
-        if (appDocumentId != app::InvalidDocumentId) {
-            info.name = QString::fromStdString(controller_.documentName(appDocumentId));
-        }
+        info.name = QFileInfo(info.path).completeBaseName();
         fileInfos.push_back(info);
     }
     recentDocumentInfos_ = fileInfos;

@@ -45,6 +45,13 @@ QtApp::QtUIController::QtUIController(app::UIController& controller)
                      &QtUIController::handleMainEditorClosed);
     QObject::connect(&uiManager_, &UI::UIManager::lightEditorClosed, this,
                      &QtUIController::handleLightEditorClosed);
+
+    controller_.setObserver(&observer_);
+    initObserverSignals();
+}
+
+QtApp::QtUIController::~QtUIController() {
+    controller_.setObserver(nullptr);
 }
 
 void QtApp::QtUIController::start() {
