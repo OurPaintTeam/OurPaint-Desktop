@@ -184,6 +184,26 @@ void UIController::endInteractions() {
     }
 }
 
+void UIController::exportDocument(DocumentId document,
+        FileFormat& format) {
+
+}
+
+void UIController::cancelActionDocument(DocumentId document,
+        CancelType& type) {}
+
+bool UIController::updateSettings(const Settings::SettingsChangePayload& payload) {
+    if (!settings_.updateSettings(payload)) {
+        return false;
+    }
+    return settings_.save();
+}
+
+void UIController::saveSetting() {
+    settings_.save();
+}
+
+
 std::vector<ViewId> UIController::documentViews(DocumentId document) const {
     std::vector<ViewId> result;
     for (const auto& [id, view] : views_) {
