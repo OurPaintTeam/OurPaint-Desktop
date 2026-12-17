@@ -96,6 +96,7 @@ void QtApp::QtUIController::startPageDocumentInfos() {
     }
     recentDocumentInfos_ = fileInfos;
 }
+
 void QtApp::QtUIController::openDocumentFile(const QString& path) {
     if (path.trimmed().isEmpty()) {
         return;
@@ -147,30 +148,32 @@ void QtApp::QtUIController::openDocumentFile(const QString& path) {
 
 void QtApp::QtUIController::renameOpenDocument(
     const UI::DocumentID documentId, const QString& requestedName) {
-    const app::ViewId view = static_cast<app::ViewId>(documentId);
-    const app::DocumentId appDocumentId = controller_.documentOf(view);
+    const auto view = static_cast<app::ViewId>(documentId);
+    const auto appDocumentId = controller_.documentOf(view);
     if (appDocumentId == app::InvalidDocumentId || !isOpen(documentId)) {
         return;
     }
 
-    const QString currentName = QString::fromStdString(controller_.documentName(appDocumentId));
-    const QByteArray utf8Name = requestedName.toUtf8();
-    const std::string appName(utf8Name.constData(), static_cast<std::size_t>(utf8Name.size()));
+    const QString currentName =
+        QString::fromStdString(controller_.documentName(appDocumentId));
+    const QByteArray utf8Name = requestedName.trimmed().toUtf8();
+    const std::string appName(utf8Name.constData(),
+                              static_cast<std::size_t>(utf8Name.size()));
+
     if (!controller_.renameDocument(appDocumentId, appName)) {
         renameDocumentTab(documentId, currentName);
         notifyUser(UI::TextId::InvalidDocumentName, {}, UI::NotificationSeverity::Error);
         return;
     }
 
-    for (UI::DocumentInfo& document : documents_) {
-        const app::ViewId documentView = static_cast<app::ViewId>(document.id);
-        if (controller_.documentOf(documentView) == appDocumentId) {
-            document.name = requestedName;
-            renameDocumentTab(document.id, requestedName);
-        }
+    updateDocumentPath(documentId, controller_.documentPath(appDocumentId));
+
+    const QString newName =
+        QString::fromStdString(controller_.documentName(appDocumentId));
+    if (newName != currentName) {
+        notifyUser(UI::TextId::NotificationDocumentRenamed, newName,
+                   UI::NotificationSeverity::Info);
     }
-    notifyUser(UI::TextId::NotificationDocumentRenamed, requestedName,
-               UI::NotificationSeverity::Info);
 }
 
 void QtApp::QtUIController::renameRecentDocument(

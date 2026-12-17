@@ -30,8 +30,8 @@ bool validDirectoryPath(const Path& path) {
 }
 
 bool validStep(const double step) {
-    return std::isfinite(step) && step >= Settings::MINIMUM_STEP &&
-           step <= Settings::MAXIMUM_STEP;
+    return std::isfinite(step) && step >= Settings::SnapSettings::MINIMUM_STEP &&
+           step <= Settings::SnapSettings::MAXIMUM_STEP;
 }
 
 std::string pathToUtf8(const Path& path) {

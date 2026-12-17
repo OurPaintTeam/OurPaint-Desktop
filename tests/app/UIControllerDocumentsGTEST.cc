@@ -38,7 +38,9 @@ protected:
 
 TEST_F(UIControllerDocuments, DraftIsOnlyInMemoryAndLastViewDoesNotOwnTheDocument) {
     UIController ui;
-    EXPECT_FALSE(ui.loadApplicationMetadata(root / ".ourpaint"));
+
+    const auto metadata = app::ApplicationPaths::recentDocumentsFilePath();
+    EXPECT_FALSE(fs::exists(metadata));
     const auto document = ui.createDocument("Untitled");
     const auto first = ui.createDocumentView(document);
     const auto second = ui.createDocumentView(document);
@@ -135,7 +137,7 @@ TEST_F(UIControllerDocuments, MetadataContainsRecentPathsAndNoUnsavedDraft) {
     const auto file = root / "drawing.ourp";
     {
         UIController ui;
-        ASSERT_FALSE(ui.loadApplicationMetadata(metadata));
+        ASSERT_FALSE(ui.start());
         ui.createDocument("Private unsaved draft");
         const auto document = ui.createDocument("Drawing");
         ASSERT_TRUE(ui.saveDocumentAs(document, file));
@@ -144,7 +146,7 @@ TEST_F(UIControllerDocuments, MetadataContainsRecentPathsAndNoUnsavedDraft) {
         ASSERT_EQ(ui.recentDocuments().size(), 1U);
     }
     UIController restored;
-    ASSERT_FALSE(restored.loadApplicationMetadata(metadata));
+    ASSERT_FALSE(restored.start());
     ASSERT_EQ(restored.recentDocuments().size(), 1U);
     EXPECT_EQ(restored.recentDocuments().front(), fs::weakly_canonical(file));
     EXPECT_TRUE(restored.documents().empty());
@@ -157,7 +159,7 @@ TEST_F(UIControllerDocuments, BrokenMetadataIsNotOverwrittenAndDoesNotFailDocume
     const auto metadata = root / ".ourpaint";
     std::ofstream(metadata) << "future or corrupt metadata";
     UIController ui;
-    EXPECT_TRUE(ui.loadApplicationMetadata(metadata));
+    EXPECT_TRUE(ui.start());
     const auto document = ui.createDocument("Drawing");
     EXPECT_TRUE(ui.saveDocumentAs(document, root / "drawing.ourp"));
     EXPECT_FALSE(ui.documentModified(document));
@@ -170,7 +172,7 @@ TEST_F(UIControllerDocuments, BrokenMetadataIsNotOverwrittenAndDoesNotFailDocume
 TEST_F(UIControllerDocuments, MetadataWriteFailureDoesNotFailDocumentSave) {
     const auto metadata = root / "blocked" / ".ourpaint";
     UIController ui;
-    ASSERT_FALSE(ui.loadApplicationMetadata(metadata));
+    ASSERT_FALSE(ui.start());
     std::ofstream(root / "blocked") << "This is a file, not a directory";
     const auto document = ui.createDocument("Drawing");
     EXPECT_TRUE(ui.saveDocumentAs(document, root / "drawing.ourp"));

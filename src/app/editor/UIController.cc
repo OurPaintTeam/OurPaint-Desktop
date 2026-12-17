@@ -36,6 +36,13 @@ bool UIController::renameDocument(DocumentId id, const std::string& name) {
     if (!document || name.empty()) {
         return false;
     }
+
+    const auto path = documentPath(id);
+    if (!path.empty()) {
+        const auto result = renameRecentDocumentFile(path, name);
+        return static_cast<bool>(result);
+    }
+
     if (std::as_const(*document).name() != name) {
         document->name() = name;
     }

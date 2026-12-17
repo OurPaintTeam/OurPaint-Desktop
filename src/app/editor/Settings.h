@@ -4,6 +4,8 @@
 #include <filesystem>
 #include <variant>
 
+#include "ApplicationPaths.h"
+
 class Settings {
 public:
     enum class SettingsCategory {
@@ -19,6 +21,8 @@ public:
         Solver,
         Language,
         Theme,
+
+        // SNAP
         GridEnabled,
         GridStep,
         SnapEnabled,
@@ -63,12 +67,11 @@ public:
         std::variant<std::filesystem::path, bool, double, SolverAlgorithm, UiLanguage, ThemeVariant> value;
     };
 
-    static constexpr double MINIMUM_STEP = 1.0;
-    static constexpr double MAXIMUM_STEP = 20.0;
-
     struct GeneralSettings {
-        std::filesystem::path defaultScriptsDirectory;
-        std::filesystem::path defaultProjectsDirectory;
+        std::filesystem::path defaultScriptsDirectory{
+            app::ApplicationPaths::documentsDirectory()};
+        std::filesystem::path defaultProjectsDirectory{
+            app::ApplicationPaths::documentsDirectory()};
         bool notificationsEnabled{true};
         bool hideConstraintRendering{false};
         SolverAlgorithm solver{SolverAlgorithm::LM};
@@ -93,6 +96,9 @@ public:
         bool quadrantsEnabled{true};
         bool horizontalEnabled{true};
         bool verticalEnabled{true};
+
+        static constexpr double MINIMUM_STEP = 1.0;
+        static constexpr double MAXIMUM_STEP = 20.0;
     };
 
     struct ApplicationSettings {

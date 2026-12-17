@@ -97,30 +97,36 @@ DocumentId UIController::addDocument(std::unique_ptr<core::Document> document, P
     return id;
 }
 
-FileResult<DocumentId> UIController::openDocument(const Path& path) {
+    FileResult<DocumentId> UIController::openDocument(const Path& path) {
     using Result = FileResult<DocumentId>;
     if (path.empty() || !documentExtension(path)) {
         return Result::failure(invalidPath(path));
     }
+
     std::error_code error;
     auto absolute = normalized(path, error);
     if (error) {
         return Result::failure({path, FileStage::ValidatePath, error, {}});
     }
+
     for (const auto& [id, state] : documentStates_) {
         if (samePath(state.path, absolute)) {
             rememberDocument(absolute);
             return Result::success(id);
         }
     }
+
     auto bytes = detail::readFile(path);
     if (!bytes) {
         return Result::failure(bytes.error());
     }
+
     auto decoded = core::persistence::decodeDocument(bytes.value());
     if (!decoded) {
         return Result::failure({path, FileStage::Decode, {}, decoded.error()});
     }
+
+    decoded.value()->name() = utf8(absolute.stem());
     const auto id = addDocument(std::move(decoded.value()), absolute);
     rememberDocument(absolute);
     return Result::success(id);
@@ -215,6 +221,7 @@ FileResult<Path> UIController::saveDocumentAs(DocumentId id, const Path& path) {
 FileResult<bool> UIController::renameRecentDocumentFile(
     const Path& oldPath, const std::string& requestedName) {
     using Result = FileResult<bool>;
+
     if (oldPath.empty() || !oldPath.is_absolute() || !documentExtension(oldPath)) {
         return Result::failure(invalidPath(oldPath));
     }
@@ -227,14 +234,7 @@ FileResult<bool> UIController::renameRecentDocumentFile(
         fileName += oldPath.extension();
     }
 
-    if (std::any_of(documentStates_.cbegin(), documentStates_.cend(),
-                    [&oldPath](const auto& entry) {
-                        return samePath(entry.second.path, oldPath);
-                    })) {
-        return Result::failure(FileError{
-            oldPath, FileStage::Replace,
-            std::make_error_code(std::errc::device_or_resource_busy), {}});
-    }
+    const auto openId = findOpenDocument(oldPath);
 
     std::error_code error;
     const auto sourceStatus = std::filesystem::symlink_status(oldPath, error);
@@ -268,9 +268,15 @@ FileResult<bool> UIController::renameRecentDocumentFile(
         return Result::failure(FileError{target, FileStage::Replace, error, {}});
     }
 
+    if (openId != InvalidDocumentId) {
+        documentStates_.at(openId).path = target;
+        manager_.at(openId)->name() = utf8(target.stem());
+    }
+
     replaceRecentDocumentPath(source, target);
     return Result::success(true);
 }
+
 std::optional<FileError> UIController::deleteDocumentFile(const Path& path) {
     if (path.empty() || !path.is_absolute() || !documentExtension(path)) {
         return invalidPath(path);
