@@ -162,7 +162,6 @@ void ConstraintTool::onMouseMove(const input::MouseMoveEvent& e)
             pushEntityToOverlay(pick.value().ref);
             break;
         }
-    case ToolId::Angle:
     case ToolId::Collinear:
     case ToolId::Parallel:
     case ToolId::Perpendicular:
@@ -175,6 +174,21 @@ void ConstraintTool::onMouseMove(const input::MouseMoveEvent& e)
             pushEntityToOverlay(pick.value().ref);
             break;
         }
+    case ToolId::Angle:
+    {
+        auto pick = picker_.pickLineAtScreenLogical(e.x, e.y);
+        if (!pick && refs_.empty())
+        {
+            pick = picker_.pickArcAtScreenLogical(e.x, e.y);
+        }
+        if (!pick)
+        {
+            return;
+        }
+        pushEntityToOverlay(pick.value().ref);
+        break;
+    }
+    
     case ToolId::Tangent:
         {
             if (refs_.empty())
@@ -994,6 +1008,21 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
             {
                 std::optional<GeometryPickResult> pick;
                 pick = picker_.pickLineAtScreenLogical(e.x, e.y);
+
+                if (!pick && subTool_ == ToolId::Angle && refs_.empty())
+                {
+                    pick = picker_.pickArcAtScreenLogical(e.x, e.y);
+                    if (pick)
+                    {
+                        definitions.push_back({
+                            .type = ConstraintType::Angle,
+                            .refs = {pick.value().ref},
+                            .value = dimension
+                        });
+                        break;
+                    }
+                }
+
                 if (!pick)
                 {
                     return;
@@ -1016,7 +1045,24 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
             // Selection entities
             else
             {
-                refs_ = selectedGeometry; // should be two lines
+                refs_ = selectedGeometry;
+
+                if (subTool_ == ToolId::Angle && refs_.size() == 1)
+                {
+                    auto result = sketch_.entity(refs_[0].entity);
+                    if (result &&
+                        std::holds_alternative<sketch::Arc2>(result.value().geometry) &&
+                        refs_[0].sub == sketch::SubElement::Whole)
+                    {
+                        definitions.push_back({
+                            .type = ConstraintType::Angle,
+                            .refs = refs_,
+                            .value = dimension
+                        });
+                        break;
+                    }
+                }
+
                 if (refs_.size() != 2)
                 {
                     refs_.clear();
@@ -1043,8 +1089,8 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
                 auto& ent1 = result1.value();
                 auto& ent2 = result2.value();
 
-                if (!std::holds_alternative<sketch::Line2>(ent1.geometry) || !std::holds_alternative<sketch::Line2>(
-                    ent2.geometry))
+                if (!std::holds_alternative<sketch::Line2>(ent1.geometry) ||
+                    !std::holds_alternative<sketch::Line2>(ent2.geometry))
                 {
                     refs_.clear();
                     overlay_.selection_.model.clear();

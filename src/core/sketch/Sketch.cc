@@ -900,9 +900,25 @@ private:
                     auto type_subEt1 = definition.refs[0].sub;
                     break;
                 }
-                case ConstraintType::Angle:
-                    add(du::RequirementDescriptor::lineLineAngle(whole(0), whole(1), dcmParameter(definition)));
+                case ConstraintType::Angle: {
+                    auto kind1 = entities_.at(definition.refs[0].entity).kind;
+                    auto id1 = entities_.at(definition.refs[0].entity).handle;
+                    auto type_subEt1 = definition.refs[0].sub;
+
+                    if (kind1 == EntityKind::Arc && type_subEt1 == SubElement::Whole) {
+                        add(du::RequirementDescriptor::arcAngle(whole(0), dcmParameter(definition)));
+                    } else {
+                        auto kind2 = entities_.at(definition.refs[1].entity).kind;
+                        auto id2 = entities_.at(definition.refs[1].entity).handle;
+                        auto type_subEt2 = definition.refs[1].sub;
+
+                        if ((kind1 == EntityKind::Line && type_subEt1 == SubElement::Whole) &&
+                            (kind2 == EntityKind::Line && type_subEt2 == SubElement::Whole)) {
+                            add(du::RequirementDescriptor::lineLineAngle(whole(0), whole(1), dcmParameter(definition)));
+                        }
+                    }
                     break;
+                }
                 case ConstraintType::Equal: {
                     const auto handle1 = entities_.at(definition.refs[0].entity).handle;
                     const auto descriptor1 = figure(handle1);
@@ -1436,8 +1452,11 @@ Status Sketch::validateConstraint(const ConstraintDefinition& definition) const 
         case ConstraintType::Distance:
         case ConstraintType::HorizontalDistance:
         case ConstraintType::VerticalDistance:
-        case ConstraintType::Angle:
             count = 2;
+            dimensional = true;
+            break;
+        case ConstraintType::Angle:
+            count = definition.refs.size() == 2 ? 2 : 1;
             dimensional = true;
             break;
         case ConstraintType::Length:
@@ -1550,10 +1569,14 @@ Status Sketch::validateConstraint(const ConstraintDefinition& definition) const 
             break;
         case ConstraintType::Parallel:
         case ConstraintType::Perpendicular:
-        case ConstraintType::Angle:
         case ConstraintType::Collinear:
             valid = lines[0] && lines[1];
             break;
+        case ConstraintType::Angle:
+            valid = (lines[0] && lines[1]) ||
+                    (circles[0]);
+            break;
+
         case ConstraintType::Tangent:
             valid = (lines  [0] && circles[1]) ||
                     (circles[0] && lines  [1]) ||
