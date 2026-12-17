@@ -97,7 +97,7 @@ DocumentId UIController::addDocument(std::unique_ptr<core::Document> document, P
     return id;
 }
 
-    FileResult<DocumentId> UIController::openDocument(const Path& path) {
+FileResult<DocumentId> UIController::openDocument(const Path& path) {
     using Result = FileResult<DocumentId>;
     if (path.empty() || !documentExtension(path)) {
         return Result::failure(invalidPath(path));
@@ -277,6 +277,15 @@ FileResult<bool> UIController::renameRecentDocumentFile(
     return Result::success(true);
 }
 
+std::optional<FileError> UIController::deleteDocumentFile(DocumentId id) {
+    const auto path = documentPath(id);
+    if (path.empty()) {
+        return invalidPath(path);
+    }
+
+    return deleteDocumentFile(path);
+}
+
 std::optional<FileError> UIController::deleteDocumentFile(const Path& path) {
     if (path.empty() || !path.is_absolute() || !documentExtension(path)) {
         return invalidPath(path);
@@ -312,6 +321,16 @@ std::optional<FileError> UIController::deleteDocumentFile(const Path& path) {
 
     removeRecentDocumentPath(path);
     return {};
+}
+
+void UIController::removeRecentDocumentPath(const Path& path) {
+    const auto previousSize = recentDocuments_.size();
+    std::erase_if(recentDocuments_, [&](const Path& recentPath) {
+        return samePath(recentPath, path);
+    });
+    if (recentDocuments_.size() != previousSize) {
+        persistRecentDocuments();
+    }
 }
 
 std::optional<FileError> UIController::start() {
@@ -423,15 +442,6 @@ void UIController::replaceRecentDocumentPath(const Path& oldPath, const Path& ne
     persistRecentDocuments();
 }
 
-void UIController::removeRecentDocumentPath(const Path& path) {
-    const auto previousSize = recentDocuments_.size();
-    std::erase_if(recentDocuments_, [&](const Path& recentPath) {
-        return samePath(recentPath, path);
-    });
-    if (recentDocuments_.size() != previousSize) {
-        persistRecentDocuments();
-    }
-}
 
 void UIController::persistRecentDocuments() {
     if (metadataPath_.empty()) {

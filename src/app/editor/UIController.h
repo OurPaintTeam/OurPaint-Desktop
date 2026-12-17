@@ -57,7 +57,8 @@ public:
     bool closeDocument(DocumentId document);
     const std::vector<DocumentId>& documents() const { return documents_; }
     std::string documentName(DocumentId document) const;
-    bool renameDocument(DocumentId document, const std::string& name);
+    FileResult<bool> renameDocument( const std::filesystem::path& path, const std::string& name);
+    FileResult<bool> renameDocument(DocumentId document, const std::string& name);
     std::filesystem::path documentPath(DocumentId document) const;
     // Compares against the last saved/loaded state, or the initial empty draft.
     // Intended for close/save decisions, not for every render frame.
@@ -93,14 +94,10 @@ public:
     bool registerProjectFileAssociation() const;
 
     const std::vector<std::filesystem::path>& recentDocuments() const { return recentDocuments_; }
-    FileResult<bool> renameRecentDocumentFile(
-        const std::filesystem::path& oldPath, const std::string& requestedName);
-    std::optional<FileError> deleteDocumentFile(const std::filesystem::path& path);
-    void replaceRecentDocumentPath(const std::filesystem::path& oldPath,
-                                   const std::filesystem::path& newPath);
-    void removeRecentDocumentPath(const std::filesystem::path& path);
-    const std::optional<FileError>& metadataError() const { return metadataError_; }
 
+    std::optional<FileError> deleteDocumentFile(const DocumentId id);
+    std::optional<FileError> deleteDocumentFile(const std::filesystem::path& path);
+    const std::optional<FileError>& metadataError() const { return metadataError_; }
     int getDOFs(DocumentId id) const;
 
 private:
@@ -113,6 +110,11 @@ private:
     void persistRecentDocuments();
     std::optional<FileError> loadApplicationMetadata(const std::filesystem::path& path);
     void requestRedraw(ViewId view);
+    FileResult<bool> renameRecentDocumentFile(
+    const std::filesystem::path& oldPath, const std::string& requestedName);
+    void removeRecentDocumentPath(const std::filesystem::path& path);
+    void replaceRecentDocumentPath(const std::filesystem::path& oldPath,
+                               const std::filesystem::path& newPath);
 
     Settings settings_;
     core::DocumentManager manager_;

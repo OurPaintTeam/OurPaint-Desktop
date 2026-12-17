@@ -146,37 +146,45 @@ void QtApp::QtUIController::openDocumentFile(const QString& path) {
                UI::NotificationSeverity::Info);
 }
 
-void QtApp::QtUIController::renameOpenDocument(
-    const UI::DocumentID documentId, const QString& requestedName) {
-    const auto view = static_cast<app::ViewId>(documentId);
-    const auto appDocumentId = controller_.documentOf(view);
-    if (appDocumentId == app::InvalidDocumentId || !isOpen(documentId)) {
+void QtApp::QtUIController::renameDocument(const UI::ActionRequest& request) {
+    if (const auto* tab = std::get_if<UI::DocumentRenamePayload>(&request.payload)) {
+        renameFromTab(tab->documentId, tab->name);
         return;
     }
 
-    const QString currentName =
-        QString::fromStdString(controller_.documentName(appDocumentId));
-    const QByteArray utf8Name = requestedName.trimmed().toUtf8();
-    const std::string appName(utf8Name.constData(),
-                              static_cast<std::size_t>(utf8Name.size()));
-
-    if (!controller_.renameDocument(appDocumentId, appName)) {
-        renameDocumentTab(documentId, currentName);
-        notifyUser(UI::TextId::InvalidDocumentName, {}, UI::NotificationSeverity::Error);
-        return;
-    }
-
-    updateDocumentPath(documentId, controller_.documentPath(appDocumentId));
-
-    const QString newName =
-        QString::fromStdString(controller_.documentName(appDocumentId));
-    if (newName != currentName) {
-        notifyUser(UI::TextId::NotificationDocumentRenamed, newName,
-                   UI::NotificationSeverity::Info);
+    if (const auto* file = std::get_if<UI::DocumentRenameByPathPayload>(&request.payload)) {
+        renameFromStartPage(file->path, file->name);
     }
 }
 
-void QtApp::QtUIController::renameRecentDocument(
+void QtApp::QtUIController::renameFromTab(
+    UI::DocumentID documentId, const QString& requestedName) {
+    const auto id = controller_.documentOf(static_cast<app::ViewId>(documentId));
+    if (id == app::InvalidDocumentId || !isOpen(documentId)) {
+        return;
+    }
+
+    const auto oldName = QString::fromStdString(controller_.documentName(id));
+    const auto result =
+        controller_.renameDocument(id, requestedName.trimmed().toStdString());
+
+    if (!result || !result.value()) {
+        uiManager_.renameDocumentTab(documentId, oldName);
+        if (!result) {
+            notifyUser(QCoreApplication::translate(
+                           "QtUIController", "The document could not be renamed."),
+                       UI::NotificationSeverity::Error);
+        }
+        return;
+    }
+
+    updateDocumentPath(documentId, controller_.documentPath(id));
+    notifyUser(UI::TextId::NotificationDocumentRenamed,
+               QString::fromStdString(controller_.documentName(id)),
+               UI::NotificationSeverity::Info);
+}
+
+void QtApp::QtUIController::renameFromStartPage(
     const QString& documentPath, const QString& requestedName) {
     const auto recent = std::find_if(
         recentDocumentInfos_.cbegin(), recentDocumentInfos_.cend(),
@@ -187,71 +195,46 @@ void QtApp::QtUIController::renameRecentDocument(
         return;
     }
 
-    const QString currentName = recent->name;
-    const QString submittedName = requestedName.trimmed();
-    if (submittedName == currentName) {
-        return;
-    }
+    const QString oldName = recent->name;
+    const QString name = requestedName.trimmed();
+    const auto path = pathFromQString(documentPath);
+    const auto openId = controller_.findOpenDocument(path);
+    const auto result = controller_.renameDocument(path, name.toStdString());
 
-    const std::filesystem::path sourcePath = pathFromQString(documentPath);
-    if (sourcePath.empty()) {
-        uiManager_.renameStartPageDocument(documentPath, currentName);
-        return;
-    }
-
-    const app::DocumentId openDocumentId = controller_.findOpenDocument(sourcePath);
-    if (openDocumentId != app::InvalidDocumentId) {
-        for (const UI::DocumentInfo& document : documents_) {
-            const app::ViewId view = static_cast<app::ViewId>(document.id);
-            if (controller_.documentOf(view) == openDocumentId) {
-                renameOpenDocument(document.id, requestedName);
-                handleStartPageShown();
-                return;
-            }
-        }
-
-        const QByteArray utf8Name = requestedName.toUtf8();
-        const std::string appName(utf8Name.constData(),
-                                  static_cast<std::size_t>(utf8Name.size()));
-        if (!controller_.renameDocument(openDocumentId, appName)) {
-            notifyUser(UI::TextId::InvalidDocumentName, {},
-                       UI::NotificationSeverity::Error);
-            return;
-        }
-        handleStartPageShown();
-        notifyUser(UI::TextId::NotificationDocumentRenamed, requestedName,
-                   UI::NotificationSeverity::Info);
-        return;
-    }
-
-    const QByteArray utf8Name = submittedName.toUtf8();
-    const std::string appName(utf8Name.constData(),
-                              static_cast<std::size_t>(utf8Name.size()));
-    const auto renameResult = controller_.renameRecentDocumentFile(sourcePath, appName);
-    if (!renameResult) {
-        const app::FileError& error = renameResult.error();
-        uiManager_.renameStartPageDocument(documentPath, currentName);
-        if (error.systemError == std::errc::file_exists ||
-            error.systemError == std::errc::invalid_argument) {
-            notifyUser(UI::TextId::InvalidDocumentName, {},
-                       UI::NotificationSeverity::Error);
-        } else {
+    if (!result || !result.value()) {
+        uiManager_.renameStartPageDocument(documentPath, oldName);
+        if (!result) {
             notifyUser(QCoreApplication::translate(
                            "QtUIController", "The document could not be renamed."),
                        UI::NotificationSeverity::Error);
         }
         return;
     }
-    if (!renameResult.value()) {
-        uiManager_.renameStartPageDocument(documentPath, currentName);
-        return;
+
+    if (openId != app::InvalidDocumentId) {
+        const auto tab = std::find_if(
+            documents_.cbegin(), documents_.cend(),
+            [this, openId](const UI::DocumentInfo& document) {
+                return controller_.documentOf(static_cast<app::ViewId>(document.id))
+                       == openId;
+            });
+
+        if (tab != documents_.cend()) {
+            updateDocumentPath(tab->id, controller_.documentPath(openId));
+            notifyUser(UI::TextId::NotificationDocumentRenamed,
+                       QString::fromStdString(controller_.documentName(openId)),
+                       UI::NotificationSeverity::Info);
+            return;
+        }
     }
 
-    handleStartPageShown();
-    notifyUser(UI::TextId::NotificationDocumentRenamed, submittedName,
+    startPageDocumentInfos();
+    uiManager_.setStartPageDocuments(recentDocumentInfos_);
+    notifyUser(UI::TextId::NotificationDocumentRenamed, name,
                UI::NotificationSeverity::Info);
 }
-void QtApp::QtUIController::deleteRecentDocument(const QString& documentPath) {
+
+void QtApp::QtUIController::deleteDocument(const QString& documentPath) {
     const auto recent = std::find_if(
         recentDocumentInfos_.cbegin(), recentDocumentInfos_.cend(),
         [&documentPath](const UI::DocumentFileInfo& info) {

@@ -90,17 +90,11 @@ void QtApp::QtUIController::handleActionRequest(const UI::ActionRequest& request
             }
             return;
         case UI::ActionId::RenameDocument:
-            if (const auto* pathRename =
-                    std::get_if<UI::DocumentRenameByPathPayload>(&request.payload)) {
-                renameRecentDocument(pathRename->path, pathRename->name);
-            } else if (const auto* tabRename =
-                           std::get_if<UI::DocumentRenamePayload>(&request.payload)) {
-                renameOpenDocument(tabRename->documentId, tabRename->name);
-            }
+            renameDocument(request);
             return;
         case UI::ActionId::DeleteDocument:
             if (const auto* path = std::get_if<QString>(&request.payload)) {
-                deleteRecentDocument(*path);
+                deleteDocument(*path);
             } else if (const auto* documentId =
                            std::get_if<UI::DocumentID>(&request.payload)) {
                 deleteDocument(*documentId);

@@ -31,22 +31,36 @@ std::string UIController::documentName(DocumentId id) const {
     return document ? document->name() : std::string{};
 }
 
-bool UIController::renameDocument(DocumentId id, const std::string& name) {
+FileResult<bool> UIController::renameDocument(
+    const std::filesystem::path& path, const std::string& name) {
+    return renameRecentDocumentFile(path, name);
+}
+
+FileResult<bool> UIController::renameDocument(
+    DocumentId id, const std::string& name) {
+    using Result = FileResult<bool>;
+
     auto* document = manager_.at(id);
     if (!document || name.empty()) {
-        return false;
+        return Result::failure(FileError{
+            {},
+            FileStage::ValidatePath,
+            std::make_error_code(std::errc::invalid_argument),
+            {}
+        });
     }
 
     const auto path = documentPath(id);
     if (!path.empty()) {
-        const auto result = renameRecentDocumentFile(path, name);
-        return static_cast<bool>(result);
+        return renameDocument(path, name);
     }
 
-    if (std::as_const(*document).name() != name) {
-        document->name() = name;
+    if (std::as_const(*document).name() == name) {
+        return Result::success(false);
     }
-    return true;
+
+    document->name() = name;
+    return Result::success(true);
 }
 
 ViewId UIController::createDocumentView(DocumentId id) {

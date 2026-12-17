@@ -77,20 +77,20 @@ namespace QtApp {
         };
 
         // Document data and files
-        QVector<UI::DocumentInfo>::iterator findDocument(UI::DocumentID documentId);
+        QVector<UI::DocumentInfo>::iterator       findDocument(UI::DocumentID documentId);
         QVector<UI::DocumentInfo>::const_iterator findDocument(UI::DocumentID documentId) const;
-        bool isDocumentModified(UI::DocumentID documentId) const;
-        bool isOpen(UI::DocumentID documentId) const;
-        void handleStartPageShown();
-        void startPageDocumentInfos();
-        void openDocumentFile(const QString& path);
-        void renameOpenDocument(UI::DocumentID documentId, const QString& requestedName);
-        void renameRecentDocument(const QString& path, const QString& requestedName);
-        void deleteRecentDocument(const QString& path);
-        void deleteDocument(UI::DocumentID documentId);
-        void updateDocumentPath(UI::DocumentID documentId, const std::filesystem::path& path);
-        QString initialSavePath(const UI::DocumentInfo& document) const;
-        void createNewDocument(const QString& requestedName = {});
+        bool                                      isDocumentModified(UI::DocumentID documentId) const;
+        bool                                      isOpen(UI::DocumentID documentId) const;
+        void                                      handleStartPageShown();
+        void                                      startPageDocumentInfos();
+        void                                      openDocumentFile(const QString& path);
+        void                                      renameFromStartPage(const QString& documentPath,
+                                 const QString&                                      requestedName);
+        void deleteDocument(const QString& path);
+        void                                                                                             deleteDocument(UI::DocumentID documentId);
+        void                                                                                             updateDocumentPath(UI::DocumentID documentId, const std::filesystem::path& path);
+        QString                                                                                          initialSavePath(const UI::DocumentInfo& document) const;
+        void                                                                                             createNewDocument(const QString& requestedName = {});
 
         // Saving and close decisions
         void handleApplicationCloseRequested();
@@ -103,6 +103,9 @@ namespace QtApp {
         void finishSaveAllDocument(UI::DocumentID documentId);
         void requestDocumentSave(UI::DocumentID documentId,
                                  CloseIntent closeIntent = CloseIntent::None);
+        void renameDocument(const UI::ActionRequest& request);
+        void renameFromTab(UI::DocumentID documentId,
+                           const QString& requestedName);
         void requestCloseConfirmation(UI::DocumentID documentId, CloseIntent closeIntent);
         void finishCloseIntent(UI::DocumentID documentId, CloseIntent closeIntent);
         void cancelCloseIntent(CloseIntent closeIntent);
@@ -141,7 +144,6 @@ namespace QtApp {
         void setUiElementsActive(const QVector<UiElement>& elements, bool active);
         void setUiElementsVisible(const QVector<UiElement>& elements, bool visible);
         void addDocumentTab(const UI::DocumentInfo& document);
-        void renameDocumentTab(UI::DocumentID documentId, const QString& name);
         void closeDocumentTab(UI::DocumentID documentId);
         void setToolNavigationPage(UI::ToolStackPage page);
         void setDocumentTabsVisible(bool visible);

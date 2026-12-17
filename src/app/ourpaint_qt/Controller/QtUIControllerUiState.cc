@@ -3,11 +3,6 @@ void QtApp::QtUIController::addDocumentTab(const UI::DocumentInfo& document) {
     uiManager_.createDocumentTab(document);
 }
 
-void QtApp::QtUIController::renameDocumentTab(const UI::DocumentID documentId,
-                                              const QString& name) {
-    uiManager_.renameDocumentTab(documentId, name);
-}
-
 void QtApp::QtUIController::closeDocumentTab(const UI::DocumentID documentId) {
     uiManager_.closeDocumentTab(documentId);
 }
