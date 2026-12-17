@@ -149,6 +149,19 @@ void ConstraintTool::onMouseMove(const input::MouseMoveEvent& e)
         }
     case ToolId::Horizontal:
     case ToolId::Vertical:
+        {
+            auto pick = picker_.pickPointAtScreenLogical(e.x, e.y);
+            if (!pick && refs_.empty())
+            {
+                pick = picker_.pickLineAtScreenLogical(e.x, e.y);
+            }
+            if (!pick)
+            {
+                return;
+            }
+            pushEntityToOverlay(pick.value().ref);
+            break;
+        }
     case ToolId::Angle:
     case ToolId::Collinear:
     case ToolId::Parallel:
@@ -884,26 +897,74 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
     case ToolId::Horizontal:
     case ToolId::Vertical:
         {
-            std::vector<sketch::GeometryRef> refs; // should be lines
+            std::vector<sketch::GeometryRef> refs;
             // Pick entities
             if (selectedGeometry.empty())
             {
                 std::optional<GeometryPickResult> pick;
-                pick = picker_.pickLineAtScreenLogical(e.x, e.y);
-                if (!pick)
+                pick = picker_.pickPointAtScreenLogical(e.x, e.y);
+                if (pick)
+                {
+                    if (refs_.empty())
+                    {
+                        refs_.push_back(pick.value().ref);
+                    }
+                    if (pick->ref == refs_.front())
+                    {
+                        return;
+                    }
+                    if (refs_.size() == 1)
+                    {
+                        refs_.push_back(pick.value().ref);
+                    }
+                    refs = refs_;
+                }
+                else if (refs_.empty())
+                {
+                    pick = picker_.pickLineAtScreenLogical(e.x, e.y);
+                    if (!pick)
+                    {
+                        return;
+                    }
+                    refs.push_back(pick.value().ref);
+                }
+                else
                 {
                     return;
                 }
-                refs.push_back(pick.value().ref); // add just one ref
             }
             // Selection entities
             else
             {
-                refs = selectedGeometry; // can be more than 1 line
+                refs = selectedGeometry;
             }
 
             const auto type = subTool_ == ToolId::Horizontal ? ConstraintType::Horizontal : ConstraintType::Vertical;
             definitions.reserve(refs.size());
+
+            if (refs.size() == 2)
+            {
+                const auto result1 = sketch_.entity(refs[0].entity);
+                const auto result2 = sketch_.entity(refs[1].entity);
+
+                if (result1 && result2)
+                {
+                    bool firstIsPoint =
+                        std::holds_alternative<sketch::Point2>(result1.value().geometry) ||
+                        refs[0].sub != sketch::SubElement::Whole;
+
+                    bool secondIsPoint =
+                        std::holds_alternative<sketch::Point2>(result2.value().geometry) ||
+                        refs[1].sub != sketch::SubElement::Whole;
+
+                    if (firstIsPoint && secondIsPoint)
+                    {
+                        definitions.push_back({.type = type, .refs = refs});
+                        break;
+                    }
+                }
+            }
+
             for (const auto& ref : refs)
             {
                 const auto result = sketch_.entity(ref.entity);

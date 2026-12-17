@@ -786,11 +786,27 @@ private:
                     break;
                 }
                 case ConstraintType::Horizontal:
-                    add(du::RequirementDescriptor::horizontal(whole(0)));
+                case ConstraintType::Vertical: {
+                    auto kind1 = entities_.at(definition.refs[0].entity).kind;
+                    auto type_subEt1 = definition.refs[0].sub;
+
+                    if (kind1 == EntityKind::Line && type_subEt1 == SubElement::Whole) {
+                        add(definition.type == ConstraintType::Horizontal
+                            ? du::RequirementDescriptor::horizontal(whole(0))
+                            : du::RequirementDescriptor::vertical(whole(0)));
+                    } else {
+                        auto kind2 = entities_.at(definition.refs[1].entity).kind;
+                        auto type_subEt2 = definition.refs[1].sub;
+
+                        if ((kind1 == EntityKind::Point || type_subEt1 != SubElement::Whole) &&
+                            (kind2 == EntityKind::Point || type_subEt2 != SubElement::Whole)) {
+                            add(definition.type == ConstraintType::Horizontal
+                                ? du::RequirementDescriptor::pointPointHorizontal(pointAt(0), pointAt(1))
+                                : du::RequirementDescriptor::pointPointVertical(pointAt(0), pointAt(1)));
+                        }
+                    }
                     break;
-                case ConstraintType::Vertical:
-                    add(du::RequirementDescriptor::vertical(whole(0)));
-                    break;
+                }
                 case ConstraintType::Parallel:
                     add(du::RequirementDescriptor::lineLineParallel(whole(0), whole(1)));
                     break;
@@ -1409,6 +1425,8 @@ Status Sketch::validateConstraint(const ConstraintDefinition& definition) const 
             break;
         case ConstraintType::Horizontal:
         case ConstraintType::Vertical:
+            count = definition.refs.size() == 2 ? 2 : 1;
+            break;
         case ConstraintType::Fix:
             count = 1;
             break;
@@ -1524,6 +1542,9 @@ Status Sketch::validateConstraint(const ConstraintDefinition& definition) const 
             break;
         case ConstraintType::Horizontal:
         case ConstraintType::Vertical:
+            valid = (lines[0]) || // need to add && count == 1(its true for line+anything else)
+                    (points[0] && points[1]);
+            break;
         case ConstraintType::Length:
             valid = lines[0];
             break;
