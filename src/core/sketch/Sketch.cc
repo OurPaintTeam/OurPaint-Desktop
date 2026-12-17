@@ -250,6 +250,14 @@ public:
         });
     }
 
+    void setSolverType(SolverType type) {
+        manager_.setSolver(static_cast<du::SolverType>(type));
+    }
+
+    SolverType getSolverType() const {
+        return static_cast<SolverType>(manager_.getSolver());
+    }
+
     Status removeEntity(EntityId id) {
         const auto it = entities_.find(id);
         if (it == entities_.end()) {
@@ -1947,6 +1955,15 @@ Result<SolveDiagnostics> Sketch::diagnose() const {
     return impl_->diagnose();
 }
 
+void Sketch::setSolverType(SolverType type) {
+    solverType_ = type;
+    impl_->setSolverType(type);
+}
+
+SolverType Sketch::getSolverType() const {
+    return impl_->getSolverType();
+}
+
 Result<SketchSnapshot> Sketch::snapshot() const {
     auto geometry = impl_->entities();
     if (!geometry) {
@@ -1957,7 +1974,11 @@ Result<SketchSnapshot> Sketch::snapshot() const {
         return Result<SketchSnapshot>::failure(definitions.error().code, definitions.error().message);
     }
     return Result<SketchSnapshot>::success(
-        {std::move(geometry.value()), std::move(definitions.value()), entityIds_.getLast().get(), constraintIds_.getLast().get()});
+        {std::move(geometry.value()),
+            std::move(definitions.value()),
+            entityIds_.getLast().get(),
+            constraintIds_.getLast().get()
+        });
 }
 
 Status Sketch::installState(const SketchSnapshot& state) {
@@ -2004,7 +2025,9 @@ Status Sketch::installState(const SketchSnapshot& state) {
     return Status::success();
 }
 
-Status Sketch::replaceState(const SketchSnapshot& state) { return installState(state); }
+Status Sketch::replaceState(const SketchSnapshot& state) {
+    return installState(state);
+}
 
 void Sketch::undo() {
     if (undo_.empty()) {
@@ -2017,6 +2040,7 @@ void Sketch::undo() {
     if (undo_.empty()) {
         auto sketch = Sketch();
         impl_.swap(sketch.impl_);
+        sketch.solverType_ = solverType_;
         return;
     }
 
