@@ -1,26 +1,34 @@
-#pragma once
+#ifndef OURPAINT_OURPAINT_QT_UI_QT_APPLICATION_H_
+#define OURPAINT_OURPAINT_QT_UI_QT_APPLICATION_H_
 
 #include <QApplication>
 #include <QLocalServer>
+#include <QStringList>
+
 #include <memory>
 
+#include <Diagnostics/ApplicationLogger.h>
+#include "Controller/QtUIController.h"
 #include "UIController.h"
 
-class QtUIController;
+namespace QtApp {
+    class Application {
+    public:
+        Application(int& argc, char** argv);
+        ~Application();
+        int exec() const;
 
-// Composition root: Qt owns its event loop/windows; App owns documents and views.
-class Application {
-public:
-    Application(int& argc, char** argv);
-    ~Application();
-    int exec();
+    private:
+        bool setupSingleInstance(const QStringList& paths);
+        static bool trySendToRunningInstance(const QStringList& paths);
 
-private:
-    bool setupSingleInstance(const QStringList& paths);
-    static bool trySendToRunningInstance(const QStringList& paths);
-    QApplication qt_;
-    app::UIController controller_;
-    std::unique_ptr<QLocalServer> server_;
-    std::unique_ptr<QtUIController> ui_;
-    bool secondary_ = false;
-};
+        QApplication QT_;
+        UI::ApplicationLogger LOGGER_;
+        app::UIController APP_CONTROLLER_;
+        QtUIController QT_UI_CONTROLLER_;
+        std::unique_ptr<QLocalServer> SERVER_;
+        bool SECONDARY_{false};
+    };
+}
+
+#endif  // OURPAINT_OURPAINT_QT_UI_QT_APPLICATION_H_

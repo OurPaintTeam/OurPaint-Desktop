@@ -75,7 +75,7 @@ glm::dvec2 ArcTool::initSnap(const input::MouseMoveEvent& e)
             );
             request.anchors.push_back(
                 {
-                    sketch::Vec2{points_[0].x, points_[0].y},
+                    sketch::Vec2{points_[1].x, points_[1].y},
                     snap::AnchorRole::Body
                 }
             );
@@ -110,7 +110,8 @@ void ArcTool::onMouseMove(const input::MouseMoveEvent& e)
         }
         else if (step_ == Step::WaitingThirdInput)
         {
-            Arc ca = buildArcFromThreePoints(points_[0], points_[1], cursor);
+            bool swapped = false;
+            Arc ca = buildArcFromThreePoints(points_[0], points_[1], cursor, swapped);
             if (ca.valid)
             {
                 if (!overlay_.arcs_.empty())
@@ -212,7 +213,9 @@ void ArcTool::onMouseButton(const input::MouseButtonEvent& e)
         {
             points_.push_back(cursor);
 
-            Arc a = buildArcFromThreePoints(points_[0], points_[1], points_[2]);
+            bool swapped = false;
+
+            Arc a = buildArcFromThreePoints(points_[0], points_[1], points_[2], swapped);
 
             if (!a.valid)
             {
@@ -234,13 +237,7 @@ void ArcTool::onMouseButton(const input::MouseButtonEvent& e)
 
             const auto arcId = arcResult.value();
 
-            const double d0 = glm::dot(points_[0] - glm::dvec2(a.cx, a.cy),
-                           points_[0] - glm::dvec2(a.cx, a.cy));
-
-            const double d2 = glm::dot(points_[2] - glm::dvec2(a.cx, a.cy),
-                                       points_[2] - glm::dvec2(a.cx, a.cy));
-
-            const bool swapEnds = d0 > d2;
+            const bool swapEnds  = swapped;
 
             const auto& startSnap = swapEnds ? thirdSnap_ : firstSnap_;
             const auto& endSnap = swapEnds ? firstSnap_ : thirdSnap_;
@@ -277,7 +274,7 @@ glm::dvec2 ArcTool::screenToWorld(double x, double y) const
     return camera_.screenLogicalToWorld({x, y});
 }
 
-ArcTool::Arc ArcTool::buildArcFromThreePoints(const glm::dvec2& p0, const glm::dvec2& p1, const glm::dvec2& p2)
+ArcTool::Arc ArcTool::buildArcFromThreePoints(const glm::dvec2& p0, const glm::dvec2& p1, const glm::dvec2& p2, bool& swapped)
 {
     const double x0 = p0.x;
     const double y0 = p0.y;
@@ -369,6 +366,7 @@ ArcTool::Arc ArcTool::buildArcFromThreePoints(const glm::dvec2& p0, const glm::d
         }
         else
         {
+
             return angle >= start || angle <= end;
         }
     };
@@ -382,11 +380,13 @@ ArcTool::Arc ArcTool::buildArcFromThreePoints(const glm::dvec2& p0, const glm::d
     */
     if (angleOnCCWArc(a1m, a0, a2))
     {
+        swapped = false;
         startAngle = a0;
         endAngle = a2;
     }
     else
     {
+        swapped = true;
         startAngle = a2;
         endAngle = a0;
     }

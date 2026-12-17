@@ -7,10 +7,27 @@ find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets OpenGL Network)
 add_executable(ourpaint_qt
         main.cc
         Application.cc
-        QtUIController.cc
-        QtViewport.cc
-        UIObserver.cc
+        Controller/QtUIController.cc
+        Controller/QtUIController.h
+        Controller/QtUIControllerAssociation.cc
+        Controller/QtUIControllerActions.cc
+        Controller/QtUIControllerDocuments.cc
+        Controller/QtUIControllerPrivate.cc
+        Controller/QtUIControllerSave.cc
+        Controller/QtUIControllerSettings.cc
+        Controller/QtUIControllerTools.cc
+        Controller/QtUIControllerUiState.cc
+        Controller/QtUIControllerViews.cc
+        Controller/QtObserverController.cc
+        Controller/UIObserver.h
+        Viewport/QtViewport.cc
+        FileAssociation/ProjectFileAssociationManager.cc
+        FileAssociation/ProjectFileAssociationManager.h
 )
+
+set(OURPAINT_BUILD_DEMO OFF)
+
+set_target_properties(ourpaint_qt PROPERTIES OUTPUT_NAME "OurPaint")
 
 get_target_property(qt_core_type Qt6::Core TYPE)
 if (MINGW AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND qt_core_type STREQUAL "STATIC_LIBRARY")
@@ -24,26 +41,24 @@ set_target_properties(ourpaint_qt PROPERTIES UNITY_BUILD OFF)
 target_link_libraries(ourpaint_qt PRIVATE
         Eigen3::Eigen
         ourpaint_project
-        ourpaint_ui
+        OurPaint::UI
+        Qt6::Network
         Qt6::Widgets
         Qt6::OpenGL
-        Qt6::Network
 )
 
 target_include_directories(ourpaint_qt PRIVATE
-        controllers
-        viewport
+        ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
 
 include(GNUInstallDirs)
 
 if (WIN32)
-    set(APP_ICON_RC "app_icon.rc")
-    if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${APP_ICON_RC}")
-        target_sources(ourpaint_qt PRIVATE ${APP_ICON_RC})
-        set_source_files_properties(${APP_ICON_RC} PROPERTIES LANGUAGE RC)
-    endif()
+    set(OURPAINT_ICON_RESOURCE_PATH "${PROJECT_SOURCE_DIR}/src/app/project/Resources/OurPaint.ico")
+    configure_file("${PROJECT_SOURCE_DIR}/src/app/project/Resources/AppIcon.rc.in" AppIcon.rc @ONLY)
+    target_sources(ourpaint_qt PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/AppIcon.rc")
+    set_source_files_properties("${CMAKE_CURRENT_BINARY_DIR}/AppIcon.rc" PROPERTIES LANGUAGE RC)
 endif()
 
 set(TYPE_OF_COMPILING BOOL 1)
@@ -72,5 +87,10 @@ add_custom_command(TARGET ourpaint_qt
     COMMAND ${CMAKE_COMMAND} -E copy_directory
             ${CMAKE_SOURCE_DIR}/third_party/fonts
             $<TARGET_FILE_DIR:ourpaint_qt>/fonts
-    COMMENT "Copy shaders and fonts"
+    COMMAND ${CMAKE_COMMAND} -E make_directory
+            $<TARGET_FILE_DIR:ourpaint_qt>/Resources
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${CMAKE_SOURCE_DIR}/src/app/project/Resources/OurPaint.svg
+            $<TARGET_FILE_DIR:ourpaint_qt>/Resources/OurPaint.svg
+    COMMENT "Copy application resources"
 )

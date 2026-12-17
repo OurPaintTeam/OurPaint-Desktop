@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "DocumentView.h"
+#include "ProjectFileAssociation.h"
 
 using namespace app;
 
@@ -35,6 +36,13 @@ bool UIController::renameDocument(DocumentId id, const std::string& name) {
     if (!document || name.empty()) {
         return false;
     }
+
+    const auto path = documentPath(id);
+    if (!path.empty()) {
+        const auto result = renameRecentDocumentFile(path, name);
+        return static_cast<bool>(result);
+    }
+
     if (std::as_const(*document).name() != name) {
         document->name() = name;
     }
@@ -183,6 +191,38 @@ void UIController::endInteractions() {
         requestRedraw(id);
     }
 }
+
+void UIController::exportDocument(DocumentId document,
+        FileFormat& format) {
+
+}
+
+void UIController::cancelActionDocument(DocumentId document,
+        CancelType& type) {}
+
+bool UIController::updateSettings(const Settings::SettingsChangePayload& payload) {
+    if (!settings_.updateSettings(payload)) {
+        return false;
+    }
+    return settings_.save();
+}
+
+bool UIController::isProjectFileAssociationSupported() const {
+    return ProjectFileAssociation::isSupported();
+}
+
+bool UIController::isProjectFileAssociationRegistered() const {
+    return ProjectFileAssociation::isRegistered();
+}
+
+bool UIController::registerProjectFileAssociation() const {
+    return ProjectFileAssociation::registerApplication();
+}
+
+void UIController::saveSetting() {
+    settings_.save();
+}
+
 
 std::vector<ViewId> UIController::documentViews(DocumentId document) const {
     std::vector<ViewId> result;
