@@ -7,33 +7,67 @@
 
 #include "Document.h"
 #include "UIController.h"
+#include <cstdlib>
+#include <optional>
 
 namespace app {
 namespace {
 namespace fs = std::filesystem;
 
 class UIControllerDocuments : public testing::Test {
-protected:
-    void SetUp() override {
-        std::random_device random;
-        for (int i = 0; i < 16; ++i) {
-            auto candidate = fs::temp_directory_path() / ("ourpaint-documents-" + std::to_string(random()));
-            std::error_code error;
-            if (fs::create_directory(candidate, error)) {
-                root = std::move(candidate);
-                return;
+    protected:
+        void SetUp() override {
+            std::random_device random;
+            for (int i = 0; i < 16; ++i) {
+                const auto candidate = fs::temp_directory_path() /
+                    ("ourpaint-documents-" + std::to_string(random()));
+                std::error_code error;
+                if (fs::create_directory(candidate, error)) {
+                    root = candidate;
+                    break;
+                }
+                ASSERT_FALSE(error) << error.message();
             }
-            ASSERT_FALSE(error) << error.message();
+            ASSERT_FALSE(root.empty());
+
+            if (const char* value = std::getenv(configVariable)) {
+                previousConfig_ = value;
+            }
+
+            const auto temporaryConfig = root.string();
+            ASSERT_EQ(setConfig(temporaryConfig.c_str()), 0);
+            configChanged_ = true;
         }
-        FAIL() << "Could not create an exclusive temporary directory";
-    }
-    void TearDown() override {
-        if (!root.empty()) {
-            std::error_code error;
-            fs::remove_all(root, error);
+
+        void TearDown() override {
+            if (configChanged_) {
+                EXPECT_EQ(setConfig(previousConfig_ ? previousConfig_->c_str() : nullptr), 0);
+            }
+            if (!root.empty()) {
+                std::error_code error;
+                fs::remove_all(root, error);
+            }
         }
-    }
-    fs::path root;
+
+        fs::path root;
+
+    private:
+#ifdef _WIN32
+        static constexpr const char* configVariable = "APPDATA";
+#else
+        static constexpr const char* configVariable = "XDG_CONFIG_HOME";
+#endif
+
+        static int setConfig(const char* value) {
+#ifdef _WIN32
+            return _putenv_s(configVariable, value ? value : "");
+#else
+            return value ? setenv(configVariable, value, 1) : unsetenv(configVariable);
+#endif
+        }
+
+        std::optional<std::string> previousConfig_;
+        bool configChanged_ = false;
 };
 
 TEST_F(UIControllerDocuments, DraftIsOnlyInMemoryAndLastViewDoesNotOwnTheDocument) {
@@ -155,24 +189,28 @@ TEST_F(UIControllerDocuments, InvalidInputAndDestinationCollisionLeaveOpenViewsI
 }
 
 TEST_F(UIControllerDocuments, MetadataContainsRecentPathsAndNoUnsavedDraft) {
-    const auto metadata = root / "settings" / ".ourpaint";
+    const auto metadata = ApplicationPaths::recentDocumentsFilePath();
     const auto file = root / "drawing.ourp";
     {
         UIController ui;
         ASSERT_FALSE(ui.start());
         ui.createDocument("Private unsaved draft");
+
         const auto document = ui.createDocument("Drawing");
         ASSERT_TRUE(ui.saveDocumentAs(document, file));
-        ASSERT_FALSE(ui.metadataError());
         ASSERT_TRUE(ui.saveDocument(document));
+        ASSERT_FALSE(ui.metadataError());
         ASSERT_EQ(ui.recentDocuments().size(), 1U);
     }
+
     UIController restored;
     ASSERT_FALSE(restored.start());
     ASSERT_EQ(restored.recentDocuments().size(), 1U);
     EXPECT_EQ(restored.recentDocuments().front(), fs::weakly_canonical(file));
     EXPECT_TRUE(restored.documents().empty());
+
     std::ifstream stream(metadata);
+    ASSERT_TRUE(stream);
     const std::string text((std::istreambuf_iterator<char>(stream)), {});
     EXPECT_EQ(text.find("Private unsaved draft"), std::string::npos);
 }
