@@ -158,15 +158,22 @@ void expectError(const CodecResult<T>& result, CodecErrorCode code, const std::s
     EXPECT_FALSE(result.error().message.empty());
 }
 
-TEST(DocumentCodec, EncodesTheVersionOneEnvelopeWithoutChangingTheSource) {
+TEST(DocumentCodec, EncodesTheVersionTwoEnvelopeWithoutChangingTheSource) {
     Document document("Empty sketch");
     const Document& source = document;
     ASSERT_FALSE(source.isDirty());
 
     const auto encoded = encodeDocument(source);
-
     ASSERT_TRUE(encoded);
-    EXPECT_EQ(Json::from_cbor(encoded.value()), emptyEnvelope());
+
+    auto expected = emptyEnvelope();
+    expected["version"] = 2;
+    expected.erase("name");
+
+    const auto actual = Json::from_cbor(encoded.value());
+    EXPECT_FALSE(actual.contains("name"));
+    EXPECT_EQ(actual, expected);
+
     EXPECT_FALSE(source.isDirty());
     EXPECT_EQ(source.name(), "Empty sketch");
     EXPECT_TRUE(source.path().empty());
@@ -175,20 +182,22 @@ TEST(DocumentCodec, EncodesTheVersionOneEnvelopeWithoutChangingTheSource) {
 }
 
 TEST(DocumentCodec, ReturnsAnOwnedDocumentAfterInputBytesAreDestroyed) {
-    auto decoded = decodeEnvelope(emptyEnvelope());
+    auto envelope = emptyEnvelope();
+    envelope["version"] = 2;
+    envelope.erase("name");
+
+    auto decoded = decodeEnvelope(envelope);
 
     ASSERT_TRUE(decoded);
     ASSERT_NE(decoded.value(), nullptr);
     const core::Document& document = *decoded.value();
-    EXPECT_EQ(document.name(), "Empty sketch");
     EXPECT_TRUE(document.path().empty());
     EXPECT_EQ(document.sketch().entityCount(), 0U);
     EXPECT_EQ(document.sketch().constraintCount(), 0U);
 }
 
-TEST(DocumentCodec, EmptyRoundTripRetainsUtf8NamesAndConsumedIdsWithoutFloatingPointConversion) {
-    const std::string name = "Sketch \xd0\xad\xd1\x81\xd0\xba\xd0\xb8\xd0\xb7 \xf0\x9f\x8e\xa8";
-    core::Document document(name);
+TEST(DocumentCodec, EmptyRoundTripRetainsConsumedIdsWithoutFloatingPointConversion) {
+    core::Document document("Sketch");
     sketch::SketchSnapshot state;
     state.lastEntityId = (int64_t{1} << 53) + 17;
     state.lastConstraintId = std::numeric_limits<int64_t>::max();
@@ -196,14 +205,16 @@ TEST(DocumentCodec, EmptyRoundTripRetainsUtf8NamesAndConsumedIdsWithoutFloatingP
 
     const auto encoded = encodeDocument(document);
     ASSERT_TRUE(encoded);
+
     auto decoded = decodeDocument(encoded.value());
     ASSERT_TRUE(decoded);
+
     const core::Document& restored = *decoded.value();
-    EXPECT_EQ(restored.name(), name);
     const auto snapshot = restored.sketch().snapshot();
     ASSERT_TRUE(snapshot);
     EXPECT_EQ(snapshot.value().lastEntityId, state.lastEntityId);
     EXPECT_EQ(snapshot.value().lastConstraintId, state.lastConstraintId);
+
     const auto next = decoded.value()->sketch().addPoint({1, 2});
     ASSERT_TRUE(next);
     EXPECT_EQ(next.value().get(), state.lastEntityId + 1);
@@ -545,7 +556,7 @@ TEST(DocumentCodec, RoundTripsAllGeometryKindsWithIdsConstructionAndConsumedIds)
     auto decoded = decodeDocument(encoded.value());
     ASSERT_TRUE(decoded);
     const Document& restored = *decoded.value();
-    EXPECT_EQ(restored.name(), "Geometry");
+    EXPECT_TRUE(restored.path().empty());
     EXPECT_EQ(restored.sketch().entityCount(), geometry.size());
     EXPECT_EQ(restored.sketch().constraintCount(), 0U);
     for (size_t i = 0; i < geometry.size(); ++i) {
@@ -746,13 +757,16 @@ TEST(DocumentCodec, RequiresTheDocumentFormatAndRecognizedIntegerVersion) {
     auto envelope = emptyEnvelope();
     envelope["format"] = "ourpaint-project";
     expectError(decodeEnvelope(envelope), CodecErrorCode::InvalidSchema, "format");
+
     envelope = emptyEnvelope();
-    envelope["version"] = 2;
+    envelope["version"] = 3;
     expectError(decodeEnvelope(envelope), CodecErrorCode::UnsupportedVersion, "version");
-    for (const Json& version : {Json(true), Json(1.0), Json(-1), Json("1"), Json(std::numeric_limits<uint64_t>::max())}) {
+
+    for (const Json& version : {Json(true), Json(1.0), Json(-1), Json("1"),
+                                Json(std::numeric_limits<uint64_t>::max())}) {
         envelope["version"] = version;
         expectError(decodeEnvelope(envelope), CodecErrorCode::InvalidSchema, "version");
-    }
+                                }
 }
 
 TEST(DocumentCodec, RejectsWrongEnvelopeTypesAndInvalidIdWatermarks) {
@@ -784,16 +798,24 @@ TEST(DocumentCodec, RejectsIndefiniteContainersAndChunkedTextBeforeRecursivePars
     expectError(decodeDocument(array), CodecErrorCode::InvalidCbor, "entities");
 }
 
-TEST(DocumentCodec, RejectsInvalidUtf8WithoutRewritingTheName) {
-    const std::vector<std::string> names{"\x80", "\xc0\xaf", "\xe2\x82", "\xed\xa0\x80", "\xf4\x90\x80\x80"};
+TEST(DocumentCodec, OmitsInMemoryNameOnSaveAndRejectsInvalidUtf8InVersionOne) {
+    const std::vector<std::string> names{
+        "\x80", "\xc0\xaf", "\xe2\x82", "\xed\xa0\x80", "\xf4\x90\x80\x80"
+    };
+
     for (const auto& name : names) {
         const Document source(name);
-        expectError(encodeDocument(source), CodecErrorCode::InvalidSchema, "name");
+        const auto encoded = encodeDocument(source);
+
+        ASSERT_TRUE(encoded);
+        EXPECT_FALSE(Json::from_cbor(encoded.value()).contains("name"));
         EXPECT_EQ(source.name(), name);
         EXPECT_FALSE(source.isDirty());
-        auto envelope = emptyEnvelope();
-        envelope["name"] = name;
-        expectError(decodeEnvelope(envelope), CodecErrorCode::InvalidSchema, "name");
+
+        auto legacy = emptyEnvelope();
+        legacy["version"] = 1;
+        legacy["name"] = name;
+        expectError(decodeEnvelope(legacy), CodecErrorCode::InvalidSchema, "name");
     }
 }
 
