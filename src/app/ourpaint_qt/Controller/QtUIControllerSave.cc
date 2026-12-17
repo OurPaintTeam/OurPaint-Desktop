@@ -9,6 +9,7 @@
 #include <system_error>
 
 #include "Localization/TranslationManager.h"
+#include "Viewport/QtViewport.h"
 
 using namespace QtApp::Private;
 void QtApp::QtUIController::handleApplicationCloseRequested() {
@@ -19,21 +20,33 @@ void QtApp::QtUIController::handleApplicationCloseRequested() {
     applicationClosePending_ = true;
     applicationCloseQueue_.clear();
     QSet<app::DocumentId> queuedDocuments;
-    for (const UI::DocumentInfo& document : documents_) {
-        if (!isOpen(document.id)) {
-            continue;
+    const auto enqueueModifiedDocument = [this, &queuedDocuments](
+        const UI::DocumentID documentId) {
+        if (!isOpen(documentId)) {
+            return;
         }
 
-        const app::ViewId view = static_cast<app::ViewId>(document.id);
+        const app::ViewId view = static_cast<app::ViewId>(documentId);
         const app::DocumentId appDocumentId = controller_.documentOf(view);
         if (appDocumentId == app::InvalidDocumentId || queuedDocuments.contains(appDocumentId) ||
             !controller_.documentModified(appDocumentId)) {
-            continue;
+            return;
         }
 
         queuedDocuments.insert(appDocumentId);
-        applicationCloseQueue_.enqueue(document.id);
+        applicationCloseQueue_.enqueue(documentId);
+    };
+
+    const app::ViewId activeView = controller_.activeDocumentView();
+    if (activeView != app::InvalidViewId) {
+        enqueueModifiedDocument(static_cast<UI::DocumentID>(activeView));
     }
+
+    for (const UI::DocumentInfo& document : documents_) {
+        enqueueModifiedDocument(document.id);
+    }
+
+    controller_.saveSetting();
     processApplicationClose();
 }
 
@@ -52,6 +65,11 @@ void QtApp::QtUIController::finishCloseIntent(const UI::DocumentID documentId,
             if (applicationClosePending_ && !applicationCloseQueue_.isEmpty() &&
                 applicationCloseQueue_.head() == documentId) {
                 applicationCloseQueue_.dequeue();
+                const app::ViewId view = static_cast<app::ViewId>(documentId);
+                const app::DocumentId appDocumentId = controller_.documentOf(view);
+                if (appDocumentId != app::InvalidDocumentId) {
+                    closeOpenDocument(appDocumentId);
+                }
                 processApplicationClose();
             }
             return;
@@ -63,8 +81,6 @@ void QtApp::QtUIController::processApplicationClose() {
         return;
     }
 
-    controller_.saveSetting();
-
     while (!applicationCloseQueue_.isEmpty()) {
         const UI::DocumentID documentId = applicationCloseQueue_.head();
         if (!isOpen(documentId)) {
@@ -75,6 +91,20 @@ void QtApp::QtUIController::processApplicationClose() {
             applicationCloseQueue_.dequeue();
             continue;
         }
+
+        const app::ViewId view = static_cast<app::ViewId>(documentId);
+        if (mainWindowViews_.contains(view)) {
+            if (!uiManager_.activateDocumentTab(documentId)) {
+                controller_.setActiveDocumentView(view);
+            }
+        } else {
+            controller_.setActiveDocumentView(view);
+            const auto renderer = lightWindowViews_.value(view);
+            if (!renderer.isNull()) {
+                renderer->requestActivate();
+            }
+        }
+
         requestCloseConfirmation(documentId, CloseIntent::Application);
         return;
     }
