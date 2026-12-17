@@ -4,7 +4,6 @@ set(CMAKE_AUTOUIC ON)
 
 find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets OpenGL Network)
 
-
 add_executable(ourpaint_qt
         main.cc
         Application.cc
@@ -25,6 +24,8 @@ add_executable(ourpaint_qt
         FileAssociation/ProjectFileAssociationManager.cc
         FileAssociation/ProjectFileAssociationManager.h
 )
+
+set(OURPAINT_BUILD_DEMO OFF)
 
 set_target_properties(ourpaint_qt PROPERTIES OUTPUT_NAME "OurPaint")
 
