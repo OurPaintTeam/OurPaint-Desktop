@@ -4,13 +4,27 @@ set(CMAKE_AUTOUIC ON)
 
 find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets OpenGL Network)
 
+
 add_executable(ourpaint_qt
         main.cc
         Application.cc
-        QtUIController.cc
-        QtViewport.cc
-        UIObserver.cc
+        Controller/QtUIController.cc
+        Controller/QtUIControllerActions.cc
+        Controller/QtUIControllerDocuments.cc
+        Controller/QtUIControllerPrivate.cc
+        Controller/QtUIControllerSave.cc
+        Controller/QtUIControllerSettings.cc
+        Controller/QtUIControllerTools.cc
+        Controller/QtUIControllerUiState.cc
+        Controller/QtUIControllerViews.cc
+        Controller/QtObserverController.cc
+        Controller/UIObserver.h
+        Viewport/QtViewport.cc
+        FileAssociation/ProjectFileAssociationManager.cc
+        FileAssociation/ProjectFileAssociation.cc
 )
+
+set_target_properties(ourpaint_qt PROPERTIES OUTPUT_NAME "OurPaint")
 
 get_target_property(qt_core_type Qt6::Core TYPE)
 if (MINGW AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND qt_core_type STREQUAL "STATIC_LIBRARY")
@@ -24,26 +38,24 @@ set_target_properties(ourpaint_qt PROPERTIES UNITY_BUILD OFF)
 target_link_libraries(ourpaint_qt PRIVATE
         Eigen3::Eigen
         ourpaint_project
-        ourpaint_ui
+        OurPaint::UI
+        Qt6::Network
         Qt6::Widgets
         Qt6::OpenGL
-        Qt6::Network
 )
 
 target_include_directories(ourpaint_qt PRIVATE
-        controllers
-        viewport
+        ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
 
 include(GNUInstallDirs)
 
 if (WIN32)
-    set(APP_ICON_RC "app_icon.rc")
-    if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${APP_ICON_RC}")
-        target_sources(ourpaint_qt PRIVATE ${APP_ICON_RC})
-        set_source_files_properties(${APP_ICON_RC} PROPERTIES LANGUAGE RC)
-    endif()
+    set(OURPAINT_ICON_RESOURCE_PATH "${PROJECT_SOURCE_DIR}/third_party/UI/Lib/Resources/Icons/Logo/Logo.ico")
+    configure_file(Resources/AppIcon.rc.in AppIcon.rc @ONLY)
+    target_sources(ourpaint_qt PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/AppIcon.rc")
+    set_source_files_properties("${CMAKE_CURRENT_BINARY_DIR}/AppIcon.rc" PROPERTIES LANGUAGE RC)
 endif()
 
 set(TYPE_OF_COMPILING BOOL 1)

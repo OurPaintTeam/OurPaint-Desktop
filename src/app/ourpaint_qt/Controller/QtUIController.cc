@@ -1,0 +1,99 @@
+#include "QtUIControllerPrivate.h"
+
+#include <QApplication>
+#include <QCoreApplication>
+#include <QFileInfo>
+
+
+#include "Appearance/AppTheme.h"
+#include "Controls/WidgetName.h"
+#include "Diagnostics/ApplicationLogger.h"
+#include "Localization/TranslationManager.h"
+
+using namespace QtApp::Private;
+
+QtApp::QtUIController::QtUIController(app::UIController& controller)
+    : controller_(controller),
+      uiManager_(),
+      notificationManager_(uiManager_) {
+
+    UI::assignObjectName(*this, QStringLiteral("app.controller.ui"));
+
+    QObject::connect(&uiManager_, &UI::UIManager::actionRequested,
+                     this, &QtUIController::handleActionRequest);
+
+    QObject::connect(&uiManager_, &UI::UIManager::activeDocumentChanged,
+                     this, &QtUIController::handleActiveDocumentChanged);
+
+    QObject::connect(&uiManager_, &UI::UIManager::parameterAccepted,
+                     this, &QtUIController::handleParameterAccepted);
+    QObject::connect(&uiManager_, &UI::UIManager::startPageShown,
+                     this, &QtUIController::handleStartPageShown);
+    QObject::connect(&uiManager_, &UI::UIManager::savePathSelected,
+            this, &QtUIController::handleSavePathSelected);
+    QObject::connect(&uiManager_, &UI::UIManager::savePathCanceled,
+            this, &QtUIController::handleSavePathCanceled);
+    QObject::connect(&uiManager_, &UI::UIManager::unsavedChangesChoice,
+            this, &QtUIController::handleUnsavedChangesChoice);
+    QObject::connect(&uiManager_, &UI::UIManager::applicationCloseRequested,
+            this, &QtUIController::handleApplicationCloseRequested);
+    QObject::connect(&uiManager_, &UI::UIManager::lightEditorCloseRequested,
+            this, &QtUIController::handleLightEditorCloseRequested);
+    QObject::connect(&uiManager_, &UI::UIManager::editorWindowClosed, this,
+                     &QtUIController::handleMainEditorClosed);
+    QObject::connect(&uiManager_, &UI::UIManager::lightEditorClosed, this,
+                     &QtUIController::handleLightEditorClosed);
+}
+
+void QtApp::QtUIController::start() {
+    if (started_) {
+        return;
+    }
+    started_ = true;
+    UI::ApplicationLogger::write(UI::LogLevel::Info, UI::LogCategory::Startup, this,
+                                 QStringLiteral("Loading settings and opening the start page"));
+    Settings& settings = controller_.getSettings();
+    notificationManager_.setEnabled(settings.notificationsEnabled());
+    if (!uiManager_.setLanguage(static_cast<UI::UiLanguage>(settings.language()))) {
+        settings.setLanguage(Settings::UiLanguage::English);
+        settings.save();
+    }
+    UI::AppTheme::applyTo(*qApp, static_cast<UI::ThemeVariant>(settings.theme()));
+    uiManager_.setSettings(makeUiSettingsData(settings));
+
+    ensureMainRenderer();
+    uiManager_.showStartPage();
+}
+
+void QtApp::QtUIController::openFilesFromCommandLine(const QStringList& paths) {
+    for (const QString& path : paths) {
+        if (!path.trimmed().isEmpty()) {
+            openDocumentFile(QFileInfo(path).absoluteFilePath());
+        }
+    }
+}
+
+void QtApp::QtUIController::handleStartPageShown() {
+    startPageVisible_ = true;
+    startPageDocumentInfos();
+    uiManager_.setStartPageDocuments(recentDocumentInfos_);
+}
+
+void QtApp::QtUIController::notifyDocumentSaved(const UI::DocumentID documentId) {
+    const auto document = findDocument(documentId);
+    if (document == documents_.cend()) {
+        return;
+    }
+
+    notifyUser(QCoreApplication::translate("UI", "Document saved: %1").arg(document->name),
+               UI::NotificationSeverity::Info);
+}
+
+void QtApp::QtUIController::notifyUser(const UI::TextId textId, const QString& value,
+                                     const UI::NotificationSeverity severity) {
+    notifyUser(UI::TranslationManager::translatedText(textId).arg(value), severity);
+}
+
+void QtApp::QtUIController::notifyUser(const QString& message, const UI::NotificationSeverity severity) {
+    notificationManager_.enqueue(message, severity);
+}
