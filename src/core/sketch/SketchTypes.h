@@ -42,12 +42,12 @@ enum class ErrorCode {
     BackendFailure
 };
 enum class SolverType {
-    LEVENBERG_MARQUARDT,
-    DOGLEG,
-    GAUSS_NEWTON,
-    NEWTON,
+    LevenbergMarquardt,
+    DogLeg,
+    GaussNewton,
+    Newton,
     ML,
-    UNKNOWN
+    Unknown
 };
 struct SketchError {
     ErrorCode code;
@@ -306,7 +306,6 @@ struct SketchSnapshot {
     std::vector<SketchConstraint> constraints;
     int64_t lastEntityId = 0;
     int64_t lastConstraintId = 0;
-    std::optional<SolverType> solverType_;
 };
 }  // namespace core::sketch
 

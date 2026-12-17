@@ -1916,8 +1916,7 @@ Result<SketchSnapshot> Sketch::snapshot() const {
         {std::move(geometry.value()),
             std::move(definitions.value()),
             entityIds_.getLast().get(),
-            constraintIds_.getLast().get(),
-            solverType_.has_value() ? solverType_ : std::nullopt
+            constraintIds_.getLast().get()
         });
 }
 
@@ -1959,9 +1958,6 @@ Status Sketch::installState(const SketchSnapshot& state) {
             return added;
         }
     }
-    if (solverType_) {
-        staging.setSolverType(*solverType_);
-    }
     impl_.swap(staging.impl_);
     entityIds_.reset(std::max(entityIds_.getLast().get(), state.lastEntityId));
     constraintIds_.reset(std::max(constraintIds_.getLast().get(), state.lastConstraintId));
@@ -1983,9 +1979,7 @@ void Sketch::undo() {
     if (undo_.empty()) {
         auto sketch = Sketch();
         impl_.swap(sketch.impl_);
-        if (solverType_) {
-            setSolverType(solverType_.value());
-        }
+        sketch.solverType_ = solverType_;
         return;
     }
 

@@ -229,7 +229,7 @@ void UIController::setSolverType(DocumentId id, SolverType type) {
 UIController::SolverType UIController::getSolverType(DocumentId id) const {
     auto* document = manager_.at(id);
     if (!document) {
-        return SolverType::UNKNOWN;
+        return SolverType::Unknown;
     }
     return document->sketch().getSolverType();
 }
