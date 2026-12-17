@@ -88,6 +88,9 @@ public:
     void saveSetting();
     Settings& getSettings() { return settings_; }
     bool updateSettings(const Settings::SettingsChangePayload& payload);
+    bool isProjectFileAssociationSupported() const;
+    bool isProjectFileAssociationRegistered() const;
+    bool registerProjectFileAssociation() const;
 
     const std::vector<std::filesystem::path>& recentDocuments() const { return recentDocuments_; }
     FileResult<bool> renameRecentDocumentFile(

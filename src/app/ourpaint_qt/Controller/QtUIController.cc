@@ -19,6 +19,10 @@ QtApp::QtUIController::QtUIController(app::UIController& controller)
 
     UI::assignObjectName(*this, QStringLiteral("app.controller.ui"));
 
+    QObject::connect(&associationManager_,
+                     &ProjectFileAssociationManager::choiceMade,
+                     this, &QtUIController::handleProjectFileAssociationChoice);
+
     QObject::connect(&uiManager_, &UI::UIManager::actionRequested,
                      this, &QtUIController::handleActionRequest);
 
@@ -31,8 +35,6 @@ QtApp::QtUIController::QtUIController(app::UIController& controller)
                      this, &QtUIController::handleStartPageShown);
     QObject::connect(&uiManager_, &UI::UIManager::savePathSelected,
             this, &QtUIController::handleSavePathSelected);
-    QObject::connect(&uiManager_, &UI::UIManager::savePathCanceled,
-            this, &QtUIController::handleSavePathCanceled);
     QObject::connect(&uiManager_, &UI::UIManager::unsavedChangesChoice,
             this, &QtUIController::handleUnsavedChangesChoice);
     QObject::connect(&uiManager_, &UI::UIManager::applicationCloseRequested,
@@ -63,6 +65,11 @@ void QtApp::QtUIController::start() {
 
     ensureMainRenderer();
     uiManager_.showStartPage();
+    if (controller_.isProjectFileAssociationSupported() &&
+        !settings.dontAskAgainForProjectAssociation() &&
+        !controller_.isProjectFileAssociationRegistered()) {
+        associationManager_.showPrompt();
+    }
 }
 
 void QtApp::QtUIController::openFilesFromCommandLine(const QStringList& paths) {

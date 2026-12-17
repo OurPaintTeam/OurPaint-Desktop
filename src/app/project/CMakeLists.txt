@@ -9,6 +9,7 @@ target_link_libraries(ourpaint_project_io PUBLIC ourpaint_document PRIVATE nlohm
 # Compose editor views and project storage behind the client-facing controllers.
 add_library(ourpaint_project STATIC
         ApplicationPaths.cc
+        ProjectFileAssociation.cc
         DocumentView.cc
         ../editor/Settings.cc
         ../editor/UIController.cc
@@ -21,3 +22,7 @@ target_link_libraries(ourpaint_project PUBLIC
 )
 
 target_link_libraries(ourpaint_project PRIVATE nlohmann_json::nlohmann_json)
+
+if (WIN32)
+    target_link_libraries(ourpaint_project PRIVATE advapi32 shell32)
+endif ()

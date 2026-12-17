@@ -12,6 +12,9 @@ public:
     static std::filesystem::path settingsFilePath();
     static std::filesystem::path recentDocumentsFilePath();
     static std::filesystem::path documentsDirectory();
+    static std::filesystem::path userDataDirectory();
+    static std::filesystem::path applicationExecutablePath();
+    static std::filesystem::path projectIconPath();
 };
 }
 

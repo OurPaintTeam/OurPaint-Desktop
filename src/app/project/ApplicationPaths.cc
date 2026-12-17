@@ -1,12 +1,22 @@
 #include "ApplicationPaths.h"
 
 #include <cstdlib>
+#include <string>
+#include <vector>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 namespace {
 using Path = std::filesystem::path;
 
 constexpr auto SETTINGS_FILE_NAME = "settings.json";
 constexpr auto RECENT_DOCUMENTS_FILE_NAME = "recent-documents.json";
+constexpr auto PROJECT_ICON_DIRECTORY_NAME = "Resources";
+constexpr auto PROJECT_ICON_FILE_NAME = "OurPaint.svg";
 }
 
 std::filesystem::path app::ApplicationPaths::configurationDirectory() {
@@ -90,4 +100,54 @@ std::filesystem::path app::ApplicationPaths::documentsDirectory() {
 
     return home / "Documents";
 #endif
+}
+std::filesystem::path app::ApplicationPaths::userDataDirectory() {
+    Path root;
+#ifdef _WIN32
+    if (const wchar_t* const localAppData = _wgetenv(L"LOCALAPPDATA");
+        localAppData != nullptr && localAppData[0] != L'\0') {
+        root = localAppData;
+    } else if (const wchar_t* const appData = _wgetenv(L"APPDATA");
+               appData != nullptr && appData[0] != L'\0') {
+        root = appData;
+    }
+#elif defined(__APPLE__)
+    if (const char* const home = std::getenv("HOME"); home != nullptr && home[0] != '\0') {
+        root = Path(home) / "Library" / "Application Support";
+    }
+#else
+    if (const char* const dataHome = std::getenv("XDG_DATA_HOME");
+        dataHome != nullptr && dataHome[0] != '\0' && Path(dataHome).is_absolute()) {
+        root = dataHome;
+    } else if (const char* const home = std::getenv("HOME");
+               home != nullptr && home[0] != '\0') {
+        root = Path(home) / ".local" / "share";
+    }
+#endif
+    return root;
+}
+
+std::filesystem::path app::ApplicationPaths::applicationExecutablePath() {
+#ifdef _WIN32
+    constexpr std::size_t MAX_PATH_LENGTH = 32768;
+    std::vector<wchar_t> buffer(MAX_PATH_LENGTH, L'\0');
+    const DWORD length = GetModuleFileNameW(
+        nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
+    if (length == 0 || length >= buffer.size()) {
+        return {};
+    }
+    return Path(std::wstring(buffer.data(), length));
+#elif defined(__linux__)
+    std::error_code error;
+    return std::filesystem::read_symlink("/proc/self/exe", error);
+#else
+    return {};
+#endif
+}
+std::filesystem::path app::ApplicationPaths::projectIconPath() {
+    const Path executable = applicationExecutablePath();
+    return executable.empty()
+               ? Path{}
+               : executable.parent_path() / PROJECT_ICON_DIRECTORY_NAME /
+                     PROJECT_ICON_FILE_NAME;
 }

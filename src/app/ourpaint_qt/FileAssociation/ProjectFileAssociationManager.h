@@ -1,29 +1,29 @@
-#ifndef OURPAINT_APP_PROJECTFILEASSOCIATIONMANAGER_H
-#define OURPAINT_APP_PROJECTFILEASSOCIATIONMANAGER_H
+#ifndef OURPAINT_APP_QT_PROJECT_FILE_ASSOCIATION_MANAGER_H
+#define OURPAINT_APP_QT_PROJECT_FILE_ASSOCIATION_MANAGER_H
 
 #include <QObject>
 #include <QPointer>
 
-#include <functional>
-
 namespace UI {
-    class FileAssociationPanel;
+class FileAssociationPanel;
 }
 
 namespace QtApp {
-    class ProjectFileAssociationManager final : public QObject {
-    public:
-        explicit ProjectFileAssociationManager(QObject *parent = nullptr);
-        void start(bool isDontAsked = false);
-        void setDontAskAgainPreferenceWriter(std::function<bool(bool)> writer);
+class ProjectFileAssociationManager final : public QObject {
+    Q_OBJECT
 
-    private:
-        void presentPrompt();
+public:
+    explicit ProjectFileAssociationManager(QObject *parent = nullptr);
+    void showPrompt();
 
-        bool isDontAsked_ = false;
-        std::function<bool(bool)> preferenceWriter_;
-        QPointer<UI::FileAssociationPanel> prompt_;
-    };
+signals:
+    void choiceMade(bool registerAssociation, bool dontAskAgain);
+
+private:
+    void presentPrompt();
+
+    QPointer<UI::FileAssociationPanel> prompt_;
+};
 }
 
-#endif // OURPAINT_APP_PROJECTFILEASSOCIATIONMANAGER_H
+#endif  // OURPAINT_APP_QT_PROJECT_FILE_ASSOCIATION_MANAGER_H

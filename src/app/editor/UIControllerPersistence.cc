@@ -179,9 +179,22 @@ FileResult<Path> UIController::saveDocumentAs(DocumentId id, const Path& path) {
         }
     }
 
+    const std::string previousName = document->name();
+    const std::string targetName = utf8(absolute.stem());
+    if (!sameDestination && targetName.empty()) {
+        return Result::failure(invalidPath(path));
+    }
+    const bool documentNameChanged = !sameDestination && targetName != previousName;
+    if (documentNameChanged) {
+        document->name() = targetName;
+    }
+
     endInteractions();
     auto encoded = core::persistence::encodeDocument(*document);
     if (!encoded) {
+        if (documentNameChanged) {
+            document->name() = previousName;
+        }
         return Result::failure({path, FileStage::Encode, {}, encoded.error()});
     }
     // Allocate the next state before replacing the file. A failed save must not
@@ -189,6 +202,9 @@ FileResult<Path> UIController::saveDocumentAs(DocumentId id, const Path& path) {
     DocumentState next{absolute, std::move(encoded.value())};
     const auto written = detail::replaceFile(absolute, next.savedState);
     if (!written) {
+        if (documentNameChanged) {
+            document->name() = previousName;
+        }
         return Result::failure(*written.error);
     }
     documentStates_.at(id) = std::move(next);

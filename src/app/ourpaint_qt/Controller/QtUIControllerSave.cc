@@ -87,6 +87,25 @@ void QtApp::QtUIController::handleUnsavedChangesChoice(
     const UI::DocumentID documentId, const UI::UnsavedChangesChoice choice) {
     const auto intent = pendingCloseIntents_.constFind(documentId);
     if (intent == pendingCloseIntents_.cend()) {
+        const bool currentSaveAllDocument =
+            saveAllPending_ && !saveAllQueue_.isEmpty() &&
+            saveAllQueue_.head() == documentId;
+        if (!currentSaveAllDocument) {
+            return;
+        }
+
+        switch (choice) {
+            case UI::UnsavedChangesChoice::Save:
+                requestDocumentSave(documentId);
+                return;
+            case UI::UnsavedChangesChoice::Discard:
+                finishSaveAllDocument(documentId);
+                return;
+            case UI::UnsavedChangesChoice::Cancel:
+                saveAllPending_ = false;
+                saveAllQueue_.clear();
+                return;
+        }
         return;
     }
 
@@ -164,17 +183,6 @@ void QtApp::QtUIController::handleSavePathSelected(
     finishSaveAllDocument(documentId);
 }
 
-void QtApp::QtUIController::handleSavePathCanceled(const UI::DocumentID documentId) {
-    if (saveAllPending_ && !saveAllQueue_.isEmpty() &&
-        saveAllQueue_.head() == documentId) {
-        saveAllPending_ = false;
-        saveAllQueue_.clear();
-        return;
-    }
-
-    const CloseIntent closeIntent = pendingCloseIntents_.take(documentId);
-    cancelCloseIntent(closeIntent);
-}
 
 void QtApp::QtUIController::beginSaveAllDocuments() {
     if (saveAllPending_) {

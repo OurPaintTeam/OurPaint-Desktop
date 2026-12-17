@@ -12,6 +12,7 @@
 #include <optional>
 
 #include "UIController.h"
+#include "FileAssociation/ProjectFileAssociationManager.h"
 #include "UIObserver.h"
 #include "Application/UIManager.h"
 #include "Widgets/NotificationManager.h"
@@ -97,7 +98,6 @@ namespace QtApp {
         void handleUnsavedChangesChoice(UI::DocumentID documentId,
                                         UI::UnsavedChangesChoice choice);
         void handleSavePathSelected(UI::DocumentID documentId, const QString& fullPath);
-        void handleSavePathCanceled(UI::DocumentID documentId);
         void beginSaveAllDocuments();
         void processSaveAllDocuments();
         void finishSaveAllDocument(UI::DocumentID documentId);
@@ -128,6 +128,7 @@ namespace QtApp {
                                      double value);
         void handleActionRequest(const UI::ActionRequest& request);
         void handleSettingChanged(const UI::SettingsChangePayload& change);
+        void handleProjectFileAssociationChoice(bool registerAssociation, bool dontAskAgain);
         void setToolButtonsHighlighted(const QVector<UI::SketchAction>& actions,
                                        bool highlighted);
         void handleToolActivatedForDocument(UI::DocumentID documentId,
@@ -158,6 +159,7 @@ namespace QtApp {
         void onRedrawRequested(app::ViewId view);
         void presentActiveTool(const QVector<ToolId>& tools);
         app::UIController&      controller_;
+        ProjectFileAssociationManager associationManager_;
         UI::UIManager           uiManager_;
         UI::NotificationManager notificationManager_;
 

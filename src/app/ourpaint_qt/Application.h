@@ -8,7 +8,6 @@
 #include <memory>
 
 #include <Diagnostics/ApplicationLogger.h>
-#include "FileAssociation/ProjectFileAssociationManager.h"
 #include "Controller/QtUIController.h"
 #include "UIController.h"
 
@@ -27,7 +26,6 @@ namespace QtApp {
         UI::ApplicationLogger LOGGER_;
         app::UIController APP_CONTROLLER_;
         QtUIController QT_UI_CONTROLLER_;
-        ProjectFileAssociationManager ASSOCIATION_MANAGER_;
         std::unique_ptr<QLocalServer> SERVER_;
         bool SECONDARY_{false};
     };

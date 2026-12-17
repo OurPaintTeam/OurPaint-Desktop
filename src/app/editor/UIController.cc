@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "DocumentView.h"
+#include "ProjectFileAssociation.h"
 
 using namespace app;
 
@@ -197,6 +198,18 @@ bool UIController::updateSettings(const Settings::SettingsChangePayload& payload
         return false;
     }
     return settings_.save();
+}
+
+bool UIController::isProjectFileAssociationSupported() const {
+    return ProjectFileAssociation::isSupported();
+}
+
+bool UIController::isProjectFileAssociationRegistered() const {
+    return ProjectFileAssociation::isRegistered();
+}
+
+bool UIController::registerProjectFileAssociation() const {
+    return ProjectFileAssociation::registerApplication();
 }
 
 void UIController::saveSetting() {

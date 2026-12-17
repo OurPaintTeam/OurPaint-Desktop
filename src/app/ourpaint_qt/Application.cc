@@ -58,16 +58,8 @@ QtApp::Application::Application(int& argc, char** argv)
     }
 
     QT_.setWindowIcon(QIcon(QStringLiteral(":/OurPaint/Icons/Logo/Logo.svg")));
-    ASSOCIATION_MANAGER_.setDontAskAgainPreferenceWriter([this](const bool dontAskAgain) {
-        auto& settings = APP_CONTROLLER_.getSettings();
-        settings.setDontAskAgainForProjectAssociation(dontAskAgain);
-        return settings.save();
-    });
-
     QT_UI_CONTROLLER_.start();
     QT_UI_CONTROLLER_.openFilesFromCommandLine(paths);
-    ASSOCIATION_MANAGER_.start(
-        APP_CONTROLLER_.getSettings().dontAskAgainForProjectAssociation());
 }
 
 QtApp::Application::~Application() {

@@ -9,6 +9,8 @@ add_executable(ourpaint_qt
         main.cc
         Application.cc
         Controller/QtUIController.cc
+        Controller/QtUIController.h
+        Controller/QtUIControllerAssociation.cc
         Controller/QtUIControllerActions.cc
         Controller/QtUIControllerDocuments.cc
         Controller/QtUIControllerPrivate.cc
@@ -21,7 +23,7 @@ add_executable(ourpaint_qt
         Controller/UIObserver.h
         Viewport/QtViewport.cc
         FileAssociation/ProjectFileAssociationManager.cc
-        FileAssociation/ProjectFileAssociation.cc
+        FileAssociation/ProjectFileAssociationManager.h
 )
 
 set_target_properties(ourpaint_qt PROPERTIES OUTPUT_NAME "OurPaint")
@@ -52,8 +54,8 @@ target_include_directories(ourpaint_qt PRIVATE
 include(GNUInstallDirs)
 
 if (WIN32)
-    set(OURPAINT_ICON_RESOURCE_PATH "${PROJECT_SOURCE_DIR}/third_party/UI/Lib/Resources/Icons/Logo/Logo.ico")
-    configure_file(Resources/AppIcon.rc.in AppIcon.rc @ONLY)
+    set(OURPAINT_ICON_RESOURCE_PATH "${PROJECT_SOURCE_DIR}/src/app/project/Resources/OurPaint.ico")
+    configure_file("${PROJECT_SOURCE_DIR}/src/app/project/Resources/AppIcon.rc.in" AppIcon.rc @ONLY)
     target_sources(ourpaint_qt PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/AppIcon.rc")
     set_source_files_properties("${CMAKE_CURRENT_BINARY_DIR}/AppIcon.rc" PROPERTIES LANGUAGE RC)
 endif()
@@ -84,5 +86,10 @@ add_custom_command(TARGET ourpaint_qt
     COMMAND ${CMAKE_COMMAND} -E copy_directory
             ${CMAKE_SOURCE_DIR}/third_party/fonts
             $<TARGET_FILE_DIR:ourpaint_qt>/fonts
-    COMMENT "Copy shaders and fonts"
+    COMMAND ${CMAKE_COMMAND} -E make_directory
+            $<TARGET_FILE_DIR:ourpaint_qt>/Resources
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${CMAKE_SOURCE_DIR}/src/app/project/Resources/OurPaint.svg
+            $<TARGET_FILE_DIR:ourpaint_qt>/Resources/OurPaint.svg
+    COMMENT "Copy application resources"
 )

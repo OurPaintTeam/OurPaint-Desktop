@@ -24,9 +24,11 @@ void QtApp::QtUIController::updateDocumentPath(
     }
 
     const QString pathText = pathToQString(path);
+    const QString name = QString::fromStdString(controller_.documentName(appDocumentId));
     for (UI::DocumentInfo& document : documents_) {
         const app::ViewId documentView = static_cast<app::ViewId>(document.id);
         if (controller_.documentOf(documentView) == appDocumentId) {
+            document.name = name;
             document.path = pathText;
             uiManager_.updateDocumentTabInfo(document);
         }
