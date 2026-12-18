@@ -13,7 +13,9 @@ add_subdirectory(third_party)
 
 add_subdirectory(src/app/editor)
 add_subdirectory(src/app/ourpaint_qt)
-add_subdirectory(src/app/ourpaint_imgui)
+if (NOT EMSCRIPTEN)
+    add_subdirectory(src/app/ourpaint_imgui)
+endif ()
 add_subdirectory(src/app/project)
 
 add_subdirectory(src/core)

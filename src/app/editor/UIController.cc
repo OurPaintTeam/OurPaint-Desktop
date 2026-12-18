@@ -5,7 +5,9 @@
 #include <utility>
 
 #include "DocumentView.h"
+#ifndef OURPAINT_WASM
 #include "ProjectFileAssociation.h"
+#endif
 
 using namespace app;
 
@@ -221,6 +223,7 @@ bool UIController::updateSettings(const Settings::SettingsChangePayload& payload
     return settings_.save();
 }
 
+#ifndef OURPAINT_WASM
 bool UIController::isProjectFileAssociationSupported() const {
     return ProjectFileAssociation::isSupported();
 }
@@ -232,6 +235,7 @@ bool UIController::isProjectFileAssociationRegistered() const {
 bool UIController::registerProjectFileAssociation() const {
     return ProjectFileAssociation::registerApplication();
 }
+#endif
 
 void UIController::saveSetting() {
     settings_.save();

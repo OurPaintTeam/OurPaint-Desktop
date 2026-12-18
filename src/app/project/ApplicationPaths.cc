@@ -33,6 +33,8 @@ std::filesystem::path app::ApplicationPaths::configurationDirectory() {
     if (const char* const home = std::getenv("HOME"); home != nullptr && home[0] != '\0') {
         root = Path(home) / "Library" / "Application Support";
     }
+#elif defined(__EMSCRIPTEN__)
+    root = Path("/home/web_user/.config");
 #else
     if (const char* const configHome = std::getenv("XDG_CONFIG_HOME");
         configHome != nullptr && configHome[0] != '\0' && Path(configHome).is_absolute()) {
@@ -77,6 +79,8 @@ std::filesystem::path app::ApplicationPaths::documentsDirectory() {
         return {};
     }
     return home / L"Documents";
+#elif defined(__EMSCRIPTEN__)
+    return Path("/home/web_user/Documents");
 #else
     const char* const homeValue = std::getenv("HOME");
     if (homeValue == nullptr || homeValue[0] == '\0') {
@@ -115,6 +119,8 @@ std::filesystem::path app::ApplicationPaths::userDataDirectory() {
     if (const char* const home = std::getenv("HOME"); home != nullptr && home[0] != '\0') {
         root = Path(home) / "Library" / "Application Support";
     }
+#elif defined(__EMSCRIPTEN__)
+    root = Path("/home/web_user/.local/share");
 #else
     if (const char* const dataHome = std::getenv("XDG_DATA_HOME");
         dataHome != nullptr && dataHome[0] != '\0' && Path(dataHome).is_absolute()) {
@@ -137,6 +143,8 @@ std::filesystem::path app::ApplicationPaths::applicationExecutablePath() {
         return {};
     }
     return Path(std::wstring(buffer.data(), length));
+#elif defined(__EMSCRIPTEN__)
+    return {};  // WebAssembly has no executable file in the virtual filesystem.
 #elif defined(__linux__)
     std::error_code error;
     return std::filesystem::read_symlink("/proc/self/exe", error);
@@ -145,9 +153,13 @@ std::filesystem::path app::ApplicationPaths::applicationExecutablePath() {
 #endif
 }
 std::filesystem::path app::ApplicationPaths::projectIconPath() {
+#ifdef __EMSCRIPTEN__
+    return {};  // The web UI loads its icon through web resources.
+#else
     const Path executable = applicationExecutablePath();
     return executable.empty()
                ? Path{}
                : executable.parent_path() / PROJECT_ICON_DIRECTORY_NAME /
                      PROJECT_ICON_FILE_NAME;
+#endif
 }

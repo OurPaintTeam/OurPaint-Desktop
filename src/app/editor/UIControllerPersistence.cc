@@ -218,6 +218,17 @@ FileResult<Path> UIController::saveDocumentAs(DocumentId id, const Path& path) {
     return Result::success(std::move(absolute));
 }
 
+
+#ifndef OURPAINT_WASM
+FileResult<bool> UIController::downloadDocument(std::filesystem::path path) {}
+    
+FileResult<bool> UIController::downloadDocument(DocumentId document) {
+
+}
+
+FileResult<bool> UIController::downloadDocuments(std::vector<DocumentId> documents) {}
+#endif
+
 FileResult<bool> UIController::renameRecentDocumentFile(
     const Path& oldPath, const std::string& requestedName) {
     using Result = FileResult<bool>;

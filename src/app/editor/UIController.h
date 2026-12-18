@@ -65,6 +65,11 @@ public:
     bool documentModified(DocumentId document) const;
     FileResult<std::filesystem::path> saveDocument(DocumentId document);
     FileResult<std::filesystem::path> saveDocumentAs(DocumentId document, const std::filesystem::path& path);
+#ifndef OURPAINT_WASM
+    FileResult<bool> downloadDocument(std::filesystem::path path);
+    FileResult<bool> downloadDocument(DocumentId document);
+    FileResult<bool> downloadDocuments(std::vector<DocumentId> documents);
+#endif
 
     // Every call opens an independent view. Stable IDs are never recycled.
     ViewId createDocumentView(DocumentId document);
@@ -89,9 +94,11 @@ public:
     void saveSetting();
     Settings& getSettings() { return settings_; }
     bool updateSettings(const Settings::SettingsChangePayload& payload);
+#ifndef OURPAINT_WASM
     bool isProjectFileAssociationSupported() const;
     bool isProjectFileAssociationRegistered() const;
     bool registerProjectFileAssociation() const;
+#endif
 
     const std::vector<std::filesystem::path>& recentDocuments() const { return recentDocuments_; }
 

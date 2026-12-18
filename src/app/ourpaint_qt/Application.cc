@@ -1,6 +1,7 @@
 #include "Application.h"
 #include "ApplicationPaths.h"
 
+#ifndef OURPAINT_WASM
 #include <QAbstractSocket>
 #include <QCommandLineParser>
 #include <QCoreApplication>
@@ -16,6 +17,7 @@ constexpr auto SINGLE_INSTANCE_SERVER_NAME = "OurPaintSingleInstance";
 constexpr auto SOCKET_CONNECT_TIMEOUT_MS   = 500;
 constexpr auto SOCKET_WRITE_TIMEOUT_MS     = 500;
 }
+#endif
 
 QtApp::Application::Application(int& argc, char** argv)
     : QT_(argc, argv),
@@ -23,6 +25,9 @@ QtApp::Application::Application(int& argc, char** argv)
 
     QT_.setOrganizationName(QString::fromLatin1(app::ApplicationPaths::organizationName()));
     QT_.setApplicationName(QString::fromLatin1(app::ApplicationPaths::applicationName()));
+#ifdef OURPAINT_WASM
+    QT_.setQuitOnLastWindowClosed(false);
+#endif
 
     if (!LOGGER_.install()) {
         qWarning("Application log file could not be opened.");
@@ -32,6 +37,7 @@ QtApp::Application::Application(int& argc, char** argv)
                                  nullptr,
                                  QStringLiteral("Application startup"));
 
+#ifndef OURPAINT_WASM
     QCommandLineParser parser;
     parser.addHelpOption();
     parser.addPositionalArgument(QStringLiteral("files"),
@@ -48,24 +54,29 @@ QtApp::Application::Application(int& argc, char** argv)
         return;
     }
 
-    if (APP_CONTROLLER_.start()) {
-        UI::ApplicationLogger::write(
-            UI::LogLevel::Warning, UI::LogCategory::Startup, nullptr,
-            QStringLiteral("Recent-document metadata could not be loaded"));
-    }
     if (!QDir::setCurrent(QCoreApplication::applicationDirPath())) {
         qWarning("Could not select the application resource directory.");
     }
 
     QT_.setWindowIcon(QIcon(QStringLiteral(":/OurPaint/Icons/Logo/Logo.svg")));
+#endif
+
+    if (APP_CONTROLLER_.start()) {
+        UI::ApplicationLogger::write(
+            UI::LogLevel::Warning, UI::LogCategory::Startup, nullptr,
+            QStringLiteral("Recent-document metadata could not be loaded"));
+    }
+
     QT_UI_CONTROLLER_.start();
+
+#ifndef OURPAINT_WASM
     QT_UI_CONTROLLER_.openFilesFromCommandLine(paths);
+#endif
 }
 
-QtApp::Application::~Application() {
-    SERVER_.reset();
-}
+QtApp::Application::~Application() = default;
 
+#ifndef OURPAINT_WASM
 bool QtApp::Application::trySendToRunningInstance(const QStringList& paths) {
     QLocalSocket socket;
     socket.connectToServer(QString::fromLatin1(SINGLE_INSTANCE_SERVER_NAME));
@@ -122,7 +133,13 @@ bool QtApp::Application::setupSingleInstance(const QStringList& paths) {
     });
     return true;
 }
+#endif
 
 int QtApp::Application::exec() const {
-    return SECONDARY_ ? 0 : QT_.exec();
+#ifndef OURPAINT_WASM
+    if (SECONDARY_) {
+        return 0;
+    }
+#endif
+    return QT_.exec();
 }

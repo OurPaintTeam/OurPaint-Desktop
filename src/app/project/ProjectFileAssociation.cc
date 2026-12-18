@@ -1,3 +1,4 @@
+#ifndef OURPAINT_WASM
 #include "ProjectFileAssociation.h"
 
 #include "ApplicationPaths.h"
@@ -424,3 +425,4 @@ bool app::ProjectFileAssociation::registerApplication() {
     return false;
 #endif
 }
+#endif

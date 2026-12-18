@@ -35,7 +35,9 @@ namespace QtApp {
     public:
         explicit QtUIController(app::UIController& controller);
         void     start();
+#ifndef OURPAINT_WASM
         void     openFilesFromCommandLine(const QStringList& paths);
+#endif
         ~QtUIController() override;
 
     private:
@@ -89,10 +91,10 @@ namespace QtApp {
         void                                      renameFromStartPage(const QString& documentPath,
                                  const QString&                                      requestedName);
         void deleteDocument(const QString& path);
-        void                                                                                             deleteDocument(UI::DocumentID documentId);
-        void                                                                                             updateDocumentPath(UI::DocumentID documentId, const std::filesystem::path& path);
-        QString                                                                                          initialSavePath(const UI::DocumentInfo& document) const;
-        void                                                                                             createNewDocument(const QString& requestedName = {});
+        void   deleteDocument(UI::DocumentID documentId);
+        void  updateDocumentPath(UI::DocumentID documentId, const std::filesystem::path& path);
+        QString   initialSavePath(const UI::DocumentInfo& document) const;
+        void     createNewDocument(const QString& requestedName = {});
 
         // Saving and close decisions
         void handleApplicationCloseRequested();

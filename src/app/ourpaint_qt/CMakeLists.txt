@@ -2,30 +2,40 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
-find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets OpenGL Network)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets OpenGL)
 
-add_executable(ourpaint_qt
+if (EMSCRIPTEN)
+    qt_add_executable(ourpaint_qt)
+    target_compile_definitions(ourpaint_qt PRIVATE OURPAINT_WASM)
+    target_link_options(ourpaint_qt PRIVATE "SHELL:-s MIN_WEBGL_VERSION=2" "SHELL:-s MAX_WEBGL_VERSION=2")
+else ()
+    find_package(Qt6 6.4 REQUIRED COMPONENTS Network)
+    add_executable(ourpaint_qt)
+    target_link_libraries(ourpaint_qt PRIVATE Qt6::Network)
+    target_sources(ourpaint_qt PRIVATE
+        controller/QtUIControllerAssociation.cc
+        fileAssociation/ProjectFileAssociationManager.cc
+        fileAssociation/ProjectFileAssociationManager.h
+    )
+endif ()
+
+target_sources(ourpaint_qt PRIVATE
         main.cc
         Application.cc
-        Controller/QtUIController.cc
-        Controller/QtUIController.h
-        Controller/QtUIControllerAssociation.cc
-        Controller/QtUIControllerActions.cc
-        Controller/QtUIControllerDocuments.cc
-        Controller/QtUIControllerPrivate.cc
-        Controller/QtUIControllerSave.cc
-        Controller/QtUIControllerSettings.cc
-        Controller/QtUIControllerTools.cc
-        Controller/QtUIControllerUiState.cc
-        Controller/QtUIControllerViews.cc
-        Controller/QtObserverController.cc
-        Controller/UIObserver.h
-        Viewport/QtViewport.cc
-        FileAssociation/ProjectFileAssociationManager.cc
-        FileAssociation/ProjectFileAssociationManager.h
+        controller/QtUIController.cc
+        controller/QtUIController.h
+        controller/QtUIControllerActions.cc
+        controller/QtUIControllerDocuments.cc
+        controller/QtUIControllerPrivate.cc
+        controller/QtUIControllerSave.cc
+        controller/QtUIControllerSettings.cc
+        controller/QtUIControllerTools.cc
+        controller/QtUIControllerUiState.cc
+        controller/QtUIControllerViews.cc
+        controller/QtObserverController.cc
+        controller/UIObserver.h
+        viewport/QtViewport.cc
 )
-
-set(OURPAINT_BUILD_DEMO OFF)
 
 set_target_properties(ourpaint_qt PROPERTIES OUTPUT_NAME "OurPaint")
 
@@ -42,7 +52,6 @@ target_link_libraries(ourpaint_qt PRIVATE
         Eigen3::Eigen
         ourpaint_project
         OurPaint::UI
-        Qt6::Network
         Qt6::Widgets
         Qt6::OpenGL
 )
@@ -77,6 +86,22 @@ if (TYPE_OF_OPTIMIZATION)
     elseif (CMAKE_CXX_COMPILER_ID MATCHES "MSVC")
         #set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} /O2")
     endif ()
+endif ()
+
+if (EMSCRIPTEN)
+    # The renderer reads these assets from the working directory in the virtual filesystem.
+    file(GLOB wasm_shaders CONFIGURE_DEPENDS
+        "${CMAKE_SOURCE_DIR}/src/render/shaders/*.vert"
+        "${CMAKE_SOURCE_DIR}/src/render/shaders/*.frag"
+    )
+    set(wasm_font "${CMAKE_SOURCE_DIR}/third_party/fonts/B612/B612-Regular.ttf")
+    foreach (shader IN LISTS wasm_shaders)
+        get_filename_component(shader_name "${shader}" NAME)
+        target_link_options(ourpaint_qt PRIVATE "SHELL:--embed-file \"${shader}@/shaders/${shader_name}\"")
+    endforeach ()
+    target_link_options(ourpaint_qt PRIVATE "SHELL:--embed-file \"${wasm_font}@/fonts/B612/B612-Regular.ttf\"")
+    set_property(TARGET ourpaint_qt APPEND PROPERTY LINK_DEPENDS ${wasm_shaders} "${wasm_font}")
+    return()
 endif ()
 
 add_custom_command(TARGET ourpaint_qt

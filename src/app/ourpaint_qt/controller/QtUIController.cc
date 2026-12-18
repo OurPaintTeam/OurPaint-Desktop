@@ -39,14 +39,22 @@ QtApp::QtUIController::QtUIController(app::UIController& controller)
             this, &QtUIController::handleSavePathSelected);
     QObject::connect(&uiManager_, &UI::UIManager::unsavedChangesChoice,
             this, &QtUIController::handleUnsavedChangesChoice);
+#ifndef OURPAINT_WASM
     QObject::connect(&uiManager_, &UI::UIManager::applicationCloseRequested,
             this, &QtUIController::handleApplicationCloseRequested);
+#endif
+#ifndef OURPAINT_WASM
     QObject::connect(&uiManager_, &UI::UIManager::lightEditorCloseRequested,
             this, &QtUIController::handleLightEditorCloseRequested);
+#endif
+#ifndef OURPAINT_WASM
     QObject::connect(&uiManager_, &UI::UIManager::editorWindowClosed, this,
                      &QtUIController::handleMainEditorClosed);
+#endif
+#ifndef OURPAINT_WASM
     QObject::connect(&uiManager_, &UI::UIManager::lightEditorClosed, this,
                      &QtUIController::handleLightEditorClosed);
+#endif
 
     controller_.setObserver(&observer_);
     initObserverSignals();
