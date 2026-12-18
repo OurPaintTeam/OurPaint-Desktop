@@ -12,6 +12,62 @@
 #include "viewport/QtViewport.h"
 
 using namespace QtApp::Private;
+
+#ifdef OURPAINT_WASM
+namespace {
+bool isTemporaryDocumentPath(const std::filesystem::path& path) {
+    if (path.empty()) {
+        return false;
+    }
+    const QString temporaryDirectory = QDir::cleanPath(QDir::tempPath());
+    const QString absolutePath =
+        QDir::cleanPath(QFileInfo(pathToQString(path)).absoluteFilePath());
+    const QString relativePath = QDir(temporaryDirectory).relativeFilePath(absolutePath);
+    return relativePath != QStringLiteral(".") &&
+           relativePath != QStringLiteral("..") &&
+           !relativePath.startsWith(QStringLiteral("../"));
+}
+
+QString standardWebSavePath(const UI::DocumentInfo& document, const Settings& settings) {
+    QString directory = pathToQString(settings.defaultProjectsDirectory());
+    if (directory.isEmpty()) {
+        directory = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+    }
+    if (directory.isEmpty() || !QDir().mkpath(directory)) {
+        return {};
+    }
+
+    QString baseName = document.name.trimmed();
+    baseName.replace(QLatin1Char('\\'), QLatin1Char('/'));
+    baseName = QFileInfo(baseName).fileName();
+    if (baseName.endsWith(QStringLiteral(".ourp"), Qt::CaseInsensitive)) {
+        baseName.chop(5);
+    }
+    for (qsizetype index = 0; index < baseName.size(); ++index) {
+        const QChar character = baseName.at(index);
+        if (character.unicode() < 0x20 ||
+            QStringLiteral("<>:\"/\\|?*").contains(character)) {
+            baseName[index] = QLatin1Char('_');
+        }
+    }
+    if (baseName.isEmpty() || baseName == QStringLiteral(".") ||
+        baseName == QStringLiteral("..")) {
+        baseName = QStringLiteral("Untitled");
+    }
+
+    for (int index = 1; index <= 10000; ++index) {
+        const QString suffix = index == 1 ? QString{} : QStringLiteral(" (%1)").arg(index);
+        const QString candidate =
+            QDir(directory).filePath(baseName + suffix + QStringLiteral(".ourp"));
+        if (!QFileInfo::exists(candidate)) {
+            return candidate;
+        }
+    }
+    return {};
+}
+}  // namespace
+#endif
+
 void QtApp::QtUIController::handleApplicationCloseRequested() {
     if (applicationClosePending_) {
         return;
@@ -259,7 +315,26 @@ void QtApp::QtUIController::processSaveAllDocuments() {
             continue;
         }
 
-        if (controller_.documentPath(appDocumentId).empty()) {
+        auto currentPath = controller_.documentPath(appDocumentId);
+        bool saveToDefaultPath = false;
+#ifdef OURPAINT_WASM
+        if (currentPath.empty() || isTemporaryDocumentPath(currentPath)) {
+            const auto document = findDocument(documentId);
+            if (document == documents_.cend()) {
+                saveAllQueue_.dequeue();
+                continue;
+            }
+            const QString targetPath = standardWebSavePath(*document, controller_.getSettings());
+            if (targetPath.isEmpty()) {
+                notifyUser(UI::TextId::DocumentSaveFailed, {}, UI::NotificationSeverity::Error);
+                saveAllQueue_.dequeue();
+                continue;
+            }
+            currentPath = pathFromQString(targetPath);
+            saveToDefaultPath = true;
+        }
+#else
+        if (currentPath.empty()) {
             const auto document = findDocument(documentId);
             if (document == documents_.cend() ||
                 !uiManager_.showSavePathDialog(*document, initialSavePath(*document))) {
@@ -268,8 +343,11 @@ void QtApp::QtUIController::processSaveAllDocuments() {
             }
             return;
         }
+#endif
 
-        const auto result = controller_.saveDocument(appDocumentId);
+        const auto result = saveToDefaultPath
+                                ? controller_.saveDocumentAs(appDocumentId, currentPath)
+                                : controller_.saveDocument(appDocumentId);
         if (result) {
             updateDocumentPath(documentId, result.value());
             notifyDocumentSaved(documentId);
@@ -312,7 +390,22 @@ void QtApp::QtUIController::requestDocumentSave(
         return;
     }
 
-    if (controller_.documentPath(appDocumentId).empty()) {
+    auto currentPath = controller_.documentPath(appDocumentId);
+    bool saveToDefaultPath = false;
+#ifdef OURPAINT_WASM
+    if (currentPath.empty() || isTemporaryDocumentPath(currentPath)) {
+        const QString targetPath = standardWebSavePath(*document, controller_.getSettings());
+        if (targetPath.isEmpty()) {
+            pendingCloseIntents_.remove(documentId);
+            notifyUser(UI::TextId::DocumentSaveFailed, {}, UI::NotificationSeverity::Error);
+            cancelCloseIntent(closeIntent);
+            return;
+        }
+        currentPath = pathFromQString(targetPath);
+        saveToDefaultPath = true;
+    }
+#else
+    if (currentPath.empty()) {
         if (closeIntent != CloseIntent::None) {
             pendingCloseIntents_.insert(documentId, closeIntent);
         }
@@ -322,8 +415,11 @@ void QtApp::QtUIController::requestDocumentSave(
         }
         return;
     }
+#endif
 
-    const auto result = controller_.saveDocument(appDocumentId);
+    const auto result = saveToDefaultPath
+                            ? controller_.saveDocumentAs(appDocumentId, currentPath)
+                            : controller_.saveDocument(appDocumentId);
     if (!result) {
         pendingCloseIntents_.remove(documentId);
         notifyUser(UI::TextId::DocumentSaveFailed, {}, UI::NotificationSeverity::Error);

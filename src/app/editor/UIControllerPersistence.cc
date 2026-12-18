@@ -35,6 +35,26 @@ bool samePath(const Path& a, const Path& b) {
     return !less(a, b) && !less(b, a);
 }
 
+bool isTemporaryDocumentPath(const Path& path) {
+#ifdef __EMSCRIPTEN__
+    std::error_code error;
+    const Path temporaryDirectory = std::filesystem::temp_directory_path(error);
+    if (error) {
+        return false;
+    }
+    const Path relative = path.lexically_normal().lexically_relative(
+        temporaryDirectory.lexically_normal());
+    if (relative.empty() || relative.is_absolute()) {
+        return false;
+    }
+    const auto firstComponent = relative.begin();
+    return firstComponent != relative.end() && *firstComponent != Path("..");
+#else
+    static_cast<void>(path);
+    return false;
+#endif
+}
+
 bool documentExtension(const Path& path) {
     auto extension = path.extension().native();
     std::transform(extension.begin(), extension.end(), extension.begin(),
@@ -111,7 +131,9 @@ FileResult<DocumentId> UIController::openDocument(const Path& path) {
 
     for (const auto& [id, state] : documentStates_) {
         if (samePath(state.path, absolute)) {
-            rememberDocument(absolute);
+            if (!isTemporaryDocumentPath(absolute)) {
+                rememberDocument(absolute);
+            }
             return Result::success(id);
         }
     }
@@ -128,7 +150,9 @@ FileResult<DocumentId> UIController::openDocument(const Path& path) {
 
     decoded.value()->name() = utf8(absolute.stem());
     const auto id = addDocument(std::move(decoded.value()), absolute);
-    rememberDocument(absolute);
+    if (!isTemporaryDocumentPath(absolute)) {
+        rememberDocument(absolute);
+    }
     return Result::success(id);
 }
 
@@ -393,7 +417,8 @@ std::optional<FileError> UIController::loadApplicationMetadata(const Path& path)
         for (const auto& item : json.at("recentDocuments")) {
             const auto text = item.get<std::string>();
             auto value = Path(std::u8string(text.begin(), text.end()));
-            if (!value.is_absolute() || !documentExtension(value)) {
+            if (!value.is_absolute() || !documentExtension(value) ||
+                isTemporaryDocumentPath(value)) {
                 continue;
             }
             if (std::none_of(recent.begin(), recent.end(), [&](const Path& p) { return samePath(p, value); })) {
