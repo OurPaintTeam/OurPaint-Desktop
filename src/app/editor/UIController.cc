@@ -201,6 +201,10 @@ void UIController::requestRedraw(ViewId view) {
     }
 }
 
+void UIController::setSnapOption(const snap::SnapId, const bool) {
+    // Snap option behavior will be added to the application controller later.
+}
+
 void UIController::endInteractions() {
     for (auto& [id, view] : views_) {
         view->editorSession_.activeTool()->cancel();

@@ -2,20 +2,59 @@
 
 #include <QApplication>
 #include <QCoreApplication>
+#include <QMetaType>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numbers>
 #include <utility>
 #include <vector>
 
+#include "Actions/ActionCatalog.h"
 #include "Appearance/AppTheme.h"
 #include "Controls/WidgetName.h"
 #include "Diagnostics/ApplicationLogger.h"
 #include "Localization/TranslationManager.h"
 #include "viewport/QtViewport.h"
+#include "snap/SnapId.h"
 
 using namespace QtApp::Private;
+namespace {
+struct SnapOptionAssociation {
+    UI::ConstraintOption option;
+    snap::SnapId id;
+    std::size_t stateIndex;
+};
+
+constexpr std::array SNAP_OPTION_ASSOCIATIONS{
+    SnapOptionAssociation{UI::ConstraintOption::Coincident, snap::SnapId::Coincident, 0},
+    SnapOptionAssociation{UI::ConstraintOption::Rays, snap::SnapId::Rays, 1},
+    SnapOptionAssociation{UI::ConstraintOption::Concentric, snap::SnapId::Concentric, 2},
+    SnapOptionAssociation{UI::ConstraintOption::Collinear, snap::SnapId::Collinear, 3},
+    SnapOptionAssociation{UI::ConstraintOption::Midpoint, snap::SnapId::Midpoint, 4},
+    SnapOptionAssociation{UI::ConstraintOption::Quadrants, snap::SnapId::Quadrants, 5},
+    SnapOptionAssociation{UI::ConstraintOption::Parallel, snap::SnapId::Parallel, 6},
+    SnapOptionAssociation{UI::ConstraintOption::Perpendicular, snap::SnapId::Perpendicular, 7},
+    SnapOptionAssociation{UI::ConstraintOption::Tangent, snap::SnapId::Tangent, 8},
+    SnapOptionAssociation{UI::ConstraintOption::Horizontal, snap::SnapId::Horizontal, 9},
+    SnapOptionAssociation{UI::ConstraintOption::Vertical, snap::SnapId::Vertical, 10}
+};
+
+const SnapOptionAssociation* snapOptionAssociationFor(const UI::ActionId actionId) {
+    const auto option = UI::constraintOptionForAction(actionId);
+    if (!option) {
+        return nullptr;
+    }
+    const auto found = std::find_if(SNAP_OPTION_ASSOCIATIONS.cbegin(),
+                                    SNAP_OPTION_ASSOCIATIONS.cend(),
+                                    [option](const SnapOptionAssociation& association) {
+                                        return association.option == *option;
+                                    });
+    return found == SNAP_OPTION_ASSOCIATIONS.cend() ? nullptr : &*found;
+}
+} // namespace
+
 void QtApp::QtUIController::handleParameterAccepted(
     const UI::DocumentID documentId, const UI::ConstraintType constraint,
     const double value) {
@@ -38,6 +77,19 @@ void QtApp::QtUIController::handleParameterAccepted(
 }
 
 void QtApp::QtUIController::handleActionRequest(const UI::ActionRequest& request) {
+    if (const SnapOptionAssociation* association = snapOptionAssociationFor(request.id)) {
+        const auto* change = std::get_if<UI::SettingsChangePayload>(&request.payload);
+        if (change != nullptr && change->category == UI::SettingsCategory::Snap &&
+            change->field == UI::settingsFieldFor(association->option) &&
+            change->value.metaType().id() == QMetaType::Bool) {
+            const bool enabled = change->value.toBool();
+            constraintOptionsEnabled_[association->stateIndex] = enabled;
+            controller_.setSnapOption(association->id, enabled);
+            uiManager_.setSettings(
+                makeUiSettingsData(controller_.getSettings(), constraintOptionsEnabled_));
+        }
+        return;
+    }
     switch (request.id) {
         case UI::ActionId::CreateDocument:
             if (const auto* name = std::get_if<QString>(&request.payload)) {
@@ -249,7 +301,7 @@ void QtApp::QtUIController::handleDocumentDownloadConfirmed(
 void QtApp::QtUIController::handleSettingChanged(const UI::SettingsChangePayload& change) {
     const auto settingsChange = settingsChangeFromUi(change);
     if (!settingsChange.has_value()) {
-        uiManager_.setSettings(makeUiSettingsData(controller_.getSettings()));
+        uiManager_.setSettings(makeUiSettingsData(controller_.getSettings(), constraintOptionsEnabled_));
         return;
     }
 
@@ -266,7 +318,7 @@ void QtApp::QtUIController::handleSettingChanged(const UI::SettingsChangePayload
         notificationManager_.setEnabled(settings.notificationsEnabled());
     }
 
-    uiManager_.setSettings(makeUiSettingsData(settings));
+    uiManager_.setSettings(makeUiSettingsData(settings, constraintOptionsEnabled_));
     if (!saved) {
         UI::ApplicationLogger::write(
             UI::LogLevel::Warning, UI::LogCategory::Settings, this,

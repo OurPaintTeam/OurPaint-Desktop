@@ -10,6 +10,7 @@
 #include "FileResult.h"
 #include "IUIObserver.h"
 #include "Settings.h"
+#include "snap/SnapId.h"
 #include "render/ViewportStyle.h"
 
 namespace app {
@@ -81,6 +82,7 @@ public:
     DocumentId findOpenDocument(const std::filesystem::path& path) const;
     std::vector<ViewId> documentViews(DocumentId document) const;
     void selectTool(ViewId view, ToolId tool, std::optional<double> value = {});
+    void setSnapOption(snap::SnapId id, bool enabled);
     void selectActiveObjects(ViewId view);
     bool canToggleConstruction(ViewId view) const;
     std::optional<ToolId> activeToolId(ViewId view) const;

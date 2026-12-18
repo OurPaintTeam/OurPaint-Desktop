@@ -3,7 +3,8 @@
 #include <QMetaType>
 
 namespace QtApp::Private {
-UI::SettingsData makeUiSettingsData(const Settings& settings) {
+UI::SettingsData makeUiSettingsData(
+    const Settings& settings, const std::array<bool, 11>& constraintOptionsEnabled) {
     UI::SettingsData result;
     result.setDefaultScriptsDirectory(pathToQString(settings.defaultScriptsDirectory()));
     result.setDefaultProjectsDirectory(pathToQString(settings.defaultProjectsDirectory()));
@@ -17,17 +18,17 @@ UI::SettingsData makeUiSettingsData(const Settings& settings) {
     result.setSnapEnabled(settings.snapEnabled());
     result.setSnapStep(settings.snapStep());
     result.setAutomaticConstraintsEnabled(settings.automaticConstraintsEnabled());
-    result.setCoincidentEnabled(settings.coincidentEnabled());
-    result.setRaysEnabled(settings.raysEnabled());
-    result.setParallelEnabled(settings.parallelEnabled());
-    result.setPerpendicularEnabled(settings.perpendicularEnabled());
-    result.setTangentEnabled(settings.tangentEnabled());
-    result.setConcentricEnabled(settings.concentricEnabled());
-    result.setCollinearEnabled(settings.collinearEnabled());
-    result.setMidpointEnabled(settings.midpointEnabled());
-    result.setQuadrantsEnabled(settings.quadrantsEnabled());
-    result.setHorizontalEnabled(settings.horizontalEnabled());
-    result.setVerticalEnabled(settings.verticalEnabled());
+    result.setCoincidentEnabled(constraintOptionsEnabled[0]);
+    result.setRaysEnabled(constraintOptionsEnabled[1]);
+    result.setConcentricEnabled(constraintOptionsEnabled[2]);
+    result.setCollinearEnabled(constraintOptionsEnabled[3]);
+    result.setMidpointEnabled(constraintOptionsEnabled[4]);
+    result.setQuadrantsEnabled(constraintOptionsEnabled[5]);
+    result.setParallelEnabled(constraintOptionsEnabled[6]);
+    result.setPerpendicularEnabled(constraintOptionsEnabled[7]);
+    result.setTangentEnabled(constraintOptionsEnabled[8]);
+    result.setHorizontalEnabled(constraintOptionsEnabled[9]);
+    result.setVerticalEnabled(constraintOptionsEnabled[10]);
     return result;
 }
 
@@ -58,17 +59,6 @@ std::optional<Settings::SettingsChangePayload> settingsChangeFromUi(
     case UI::SettingsField::SnapEnabled:
     case UI::SettingsField::SnapStep:
     case UI::SettingsField::AutomaticConstraintsEnabled:
-    case UI::SettingsField::CoincidentEnabled:
-    case UI::SettingsField::RaysEnabled:
-    case UI::SettingsField::ParallelEnabled:
-    case UI::SettingsField::PerpendicularEnabled:
-    case UI::SettingsField::TangentEnabled:
-    case UI::SettingsField::ConcentricEnabled:
-    case UI::SettingsField::CollinearEnabled:
-    case UI::SettingsField::MidpointEnabled:
-    case UI::SettingsField::QuadrantsEnabled:
-    case UI::SettingsField::HorizontalEnabled:
-    case UI::SettingsField::VerticalEnabled:
         result.field = static_cast<Settings::SettingsField>(change.field);
         break;
     default:
@@ -88,17 +78,6 @@ std::optional<Settings::SettingsChangePayload> settingsChangeFromUi(
     case UI::SettingsField::GridEnabled:
     case UI::SettingsField::SnapEnabled:
     case UI::SettingsField::AutomaticConstraintsEnabled:
-    case UI::SettingsField::CoincidentEnabled:
-    case UI::SettingsField::RaysEnabled:
-    case UI::SettingsField::ParallelEnabled:
-    case UI::SettingsField::PerpendicularEnabled:
-    case UI::SettingsField::TangentEnabled:
-    case UI::SettingsField::ConcentricEnabled:
-    case UI::SettingsField::CollinearEnabled:
-    case UI::SettingsField::MidpointEnabled:
-    case UI::SettingsField::QuadrantsEnabled:
-    case UI::SettingsField::HorizontalEnabled:
-    case UI::SettingsField::VerticalEnabled:
         if (change.value.metaType().id() != QMetaType::Bool) {
             return std::nullopt;
         }

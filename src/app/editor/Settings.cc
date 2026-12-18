@@ -214,18 +214,7 @@ bool Settings::save() const {
               {"gridStep", snap_.gridStep},
               {"snapEnabled", snap_.snapEnabled},
               {"snapStep", snap_.snapStep},
-              {"automaticConstraintsEnabled", snap_.automaticConstraintsEnabled},
-              {"coincidentEnabled", snap_.coincidentEnabled},
-              {"raysEnabled", snap_.raysEnabled},
-              {"parallelEnabled", snap_.parallelEnabled},
-              {"perpendicularEnabled", snap_.perpendicularEnabled},
-              {"tangentEnabled", snap_.tangentEnabled},
-              {"concentricEnabled", snap_.concentricEnabled},
-              {"collinearEnabled", snap_.collinearEnabled},
-              {"midpointEnabled", snap_.midpointEnabled},
-              {"quadrantsEnabled", snap_.quadrantsEnabled},
-              {"horizontalEnabled", snap_.horizontalEnabled},
-              {"verticalEnabled", snap_.verticalEnabled}}},
+              {"automaticConstraintsEnabled", snap_.automaticConstraintsEnabled}}},
             {"application",
              {{"dontAskAgainForProjectAssociation",
                application_.dontAskAgainForProjectAssociation}}}};
@@ -321,17 +310,6 @@ bool Settings::load() {
         snap.snapStep = snapJson.at("snapStep").get<double>();
         snap.automaticConstraintsEnabled =
             snapJson.at("automaticConstraintsEnabled").get<bool>();
-        snap.coincidentEnabled = snapJson.at("coincidentEnabled").get<bool>();
-        snap.raysEnabled = snapJson.at("raysEnabled").get<bool>();
-        snap.parallelEnabled = snapJson.at("parallelEnabled").get<bool>();
-        snap.perpendicularEnabled = snapJson.at("perpendicularEnabled").get<bool>();
-        snap.tangentEnabled = snapJson.at("tangentEnabled").get<bool>();
-        snap.concentricEnabled = snapJson.at("concentricEnabled").get<bool>();
-        snap.collinearEnabled = snapJson.at("collinearEnabled").get<bool>();
-        snap.midpointEnabled = snapJson.at("midpointEnabled").get<bool>();
-        snap.quadrantsEnabled = snapJson.at("quadrantsEnabled").get<bool>();
-        snap.horizontalEnabled = snapJson.at("horizontalEnabled").get<bool>();
-        snap.verticalEnabled = snapJson.at("verticalEnabled").get<bool>();
         if (!validStep(snap.gridStep) || !validStep(snap.snapStep)) {
             return false;
         }
@@ -442,33 +420,6 @@ void Settings::setAutomaticConstraintsEnabled(const bool enabled) noexcept {
     snap_.automaticConstraintsEnabled = enabled;
 }
 
-bool Settings::coincidentEnabled() const noexcept { return snap_.coincidentEnabled; }
-void Settings::setCoincidentEnabled(const bool enabled) noexcept { snap_.coincidentEnabled = enabled; }
-bool Settings::raysEnabled() const noexcept { return snap_.raysEnabled; }
-void Settings::setRaysEnabled(const bool enabled) noexcept { snap_.raysEnabled = enabled; }
-bool Settings::parallelEnabled() const noexcept { return snap_.parallelEnabled; }
-void Settings::setParallelEnabled(const bool enabled) noexcept { snap_.parallelEnabled = enabled; }
-bool Settings::perpendicularEnabled() const noexcept { return snap_.perpendicularEnabled; }
-void Settings::setPerpendicularEnabled(const bool enabled) noexcept {
-    snap_.perpendicularEnabled = enabled;
-}
-bool Settings::tangentEnabled() const noexcept { return snap_.tangentEnabled; }
-void Settings::setTangentEnabled(const bool enabled) noexcept { snap_.tangentEnabled = enabled; }
-bool Settings::concentricEnabled() const noexcept { return snap_.concentricEnabled; }
-void Settings::setConcentricEnabled(const bool enabled) noexcept {
-    snap_.concentricEnabled = enabled;
-}
-bool Settings::collinearEnabled() const noexcept { return snap_.collinearEnabled; }
-void Settings::setCollinearEnabled(const bool enabled) noexcept { snap_.collinearEnabled = enabled; }
-bool Settings::midpointEnabled() const noexcept { return snap_.midpointEnabled; }
-void Settings::setMidpointEnabled(const bool enabled) noexcept { snap_.midpointEnabled = enabled; }
-bool Settings::quadrantsEnabled() const noexcept { return snap_.quadrantsEnabled; }
-void Settings::setQuadrantsEnabled(const bool enabled) noexcept { snap_.quadrantsEnabled = enabled; }
-bool Settings::horizontalEnabled() const noexcept { return snap_.horizontalEnabled; }
-void Settings::setHorizontalEnabled(const bool enabled) noexcept { snap_.horizontalEnabled = enabled; }
-bool Settings::verticalEnabled() const noexcept { return snap_.verticalEnabled; }
-void Settings::setVerticalEnabled(const bool enabled) noexcept { snap_.verticalEnabled = enabled; }
-
 bool Settings::dontAskAgainForProjectAssociation() const noexcept {
     return application_.dontAskAgainForProjectAssociation;
 }
@@ -527,18 +478,7 @@ bool Settings::updateSettings(const SettingsChangePayload& payload) {
         return false;
     case SettingsField::GridEnabled:
     case SettingsField::SnapEnabled:
-    case SettingsField::AutomaticConstraintsEnabled:
-    case SettingsField::CoincidentEnabled:
-    case SettingsField::RaysEnabled:
-    case SettingsField::ParallelEnabled:
-    case SettingsField::PerpendicularEnabled:
-    case SettingsField::TangentEnabled:
-    case SettingsField::ConcentricEnabled:
-    case SettingsField::CollinearEnabled:
-    case SettingsField::MidpointEnabled:
-    case SettingsField::QuadrantsEnabled:
-    case SettingsField::HorizontalEnabled:
-    case SettingsField::VerticalEnabled: {
+    case SettingsField::AutomaticConstraintsEnabled: {
         const auto* value = std::get_if<bool>(&payload.value);
         if (value == nullptr) {
             return false;
@@ -552,39 +492,6 @@ bool Settings::updateSettings(const SettingsChangePayload& payload) {
             break;
         case SettingsField::AutomaticConstraintsEnabled:
             setAutomaticConstraintsEnabled(*value);
-            break;
-        case SettingsField::CoincidentEnabled:
-            setCoincidentEnabled(*value);
-            break;
-        case SettingsField::RaysEnabled:
-            setRaysEnabled(*value);
-            break;
-        case SettingsField::ParallelEnabled:
-            setParallelEnabled(*value);
-            break;
-        case SettingsField::PerpendicularEnabled:
-            setPerpendicularEnabled(*value);
-            break;
-        case SettingsField::TangentEnabled:
-            setTangentEnabled(*value);
-            break;
-        case SettingsField::ConcentricEnabled:
-            setConcentricEnabled(*value);
-            break;
-        case SettingsField::CollinearEnabled:
-            setCollinearEnabled(*value);
-            break;
-        case SettingsField::MidpointEnabled:
-            setMidpointEnabled(*value);
-            break;
-        case SettingsField::QuadrantsEnabled:
-            setQuadrantsEnabled(*value);
-            break;
-        case SettingsField::HorizontalEnabled:
-            setHorizontalEnabled(*value);
-            break;
-        case SettingsField::VerticalEnabled:
-            setVerticalEnabled(*value);
             break;
         default:
             return false;

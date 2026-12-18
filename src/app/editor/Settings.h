@@ -27,18 +27,7 @@ public:
         GridStep,
         SnapEnabled,
         SnapStep,
-        AutomaticConstraintsEnabled,
-        CoincidentEnabled,
-        RaysEnabled,
-        ParallelEnabled,
-        PerpendicularEnabled,
-        TangentEnabled,
-        ConcentricEnabled,
-        CollinearEnabled,
-        MidpointEnabled,
-        QuadrantsEnabled,
-        HorizontalEnabled,
-        VerticalEnabled
+        AutomaticConstraintsEnabled
     };
 
     enum class SolverAlgorithm {
@@ -85,17 +74,6 @@ public:
         bool snapEnabled{true};
         double snapStep{1.0};
         bool automaticConstraintsEnabled{true};
-        bool coincidentEnabled{true};
-        bool raysEnabled{true};
-        bool parallelEnabled{true};
-        bool perpendicularEnabled{true};
-        bool tangentEnabled{true};
-        bool concentricEnabled{true};
-        bool collinearEnabled{true};
-        bool midpointEnabled{true};
-        bool quadrantsEnabled{true};
-        bool horizontalEnabled{true};
-        bool verticalEnabled{true};
 
         static constexpr double MINIMUM_STEP = 1.0;
         static constexpr double MAXIMUM_STEP = 20.0;
@@ -136,28 +114,6 @@ public:
     bool setSnapStep(double step) noexcept;
     bool automaticConstraintsEnabled() const noexcept;
     void setAutomaticConstraintsEnabled(bool enabled) noexcept;
-    bool coincidentEnabled() const noexcept;
-    void setCoincidentEnabled(bool enabled) noexcept;
-    bool raysEnabled() const noexcept;
-    void setRaysEnabled(bool enabled) noexcept;
-    bool parallelEnabled() const noexcept;
-    void setParallelEnabled(bool enabled) noexcept;
-    bool perpendicularEnabled() const noexcept;
-    void setPerpendicularEnabled(bool enabled) noexcept;
-    bool tangentEnabled() const noexcept;
-    void setTangentEnabled(bool enabled) noexcept;
-    bool concentricEnabled() const noexcept;
-    void setConcentricEnabled(bool enabled) noexcept;
-    bool collinearEnabled() const noexcept;
-    void setCollinearEnabled(bool enabled) noexcept;
-    bool midpointEnabled() const noexcept;
-    void setMidpointEnabled(bool enabled) noexcept;
-    bool quadrantsEnabled() const noexcept;
-    void setQuadrantsEnabled(bool enabled) noexcept;
-    bool horizontalEnabled() const noexcept;
-    void setHorizontalEnabled(bool enabled) noexcept;
-    bool verticalEnabled() const noexcept;
-    void setVerticalEnabled(bool enabled) noexcept;
     bool dontAskAgainForProjectAssociation() const noexcept;
     void setDontAskAgainForProjectAssociation(bool dontAskAgain) noexcept;
     bool updateSettings(const SettingsChangePayload& payload);

@@ -91,7 +91,7 @@ void QtApp::QtUIController::start() {
         settings.save();
     }
     UI::AppTheme::applyTo(*qApp, static_cast<UI::ThemeVariant>(settings.theme()));
-    uiManager_.setSettings(makeUiSettingsData(settings));
+    uiManager_.setSettings(makeUiSettingsData(settings, constraintOptionsEnabled_));
 
     ensureMainRenderer();
     uiManager_.showStartPage();
