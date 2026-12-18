@@ -1,9 +1,14 @@
 #ifndef OURPAINT_OURPAINT_QT_UI_QT_VIEWPORT_H_
 #define OURPAINT_OURPAINT_QT_UI_QT_VIEWPORT_H_
 
-#include <glad/gl.h>  // Must precede Qt OpenGL headers.
-
+#ifdef OURPAINT_WASM
 #include <QOpenGLWindow>
+#include <glad/gl.h>  // Let Qt include GLES declarations before GLAD defines function macros.
+#else
+#include <glad/gl.h>  // Must precede Qt OpenGL headers.
+#include <QOpenGLWindow>
+#endif
+
 #include <functional>
 #include <set>
 #include <QTimer>

@@ -56,6 +56,7 @@ QtApp::QtViewport* QtApp::QtUIController::createRenderer() {
     return renderer;
 }
 
+#ifndef OURPAINT_WASM
 void QtApp::QtUIController::handleLightEditorCloseRequested(
     const UI::DocumentID documentId) {
     const app::ViewId view = static_cast<app::ViewId>(documentId);
@@ -69,6 +70,7 @@ void QtApp::QtUIController::handleLightEditorCloseRequested(
     }
     returnDocumentToMain(documentId);
 }
+#endif
 
 void QtApp::QtUIController::closeDocument(const UI::DocumentID documentId) {
     const app::ViewId view = static_cast<app::ViewId>(documentId);
@@ -109,6 +111,7 @@ void QtApp::QtUIController::closeDocumentNow(const UI::DocumentID documentId) {
     }
 }
 
+#ifndef OURPAINT_WASM
 void QtApp::QtUIController::returnDocumentToMain(const UI::DocumentID documentId) {
     const app::ViewId view = static_cast<app::ViewId>(documentId);
     if (!lightWindowViews_.contains(view)) {
@@ -140,7 +143,9 @@ void QtApp::QtUIController::returnDocumentToMain(const UI::DocumentID documentId
     controller_.setActiveDocumentView(view);
     mainRenderer_->showViewport(viewport);
 }
+#endif
 
+#ifndef OURPAINT_WASM
 void QtApp::QtUIController::detachDocument(const UI::DocumentID documentId) {
     const app::ViewId view = static_cast<app::ViewId>(documentId);
     if (!mainWindowViews_.contains(view) || lightWindowViews_.contains(view)) {
@@ -182,6 +187,7 @@ void QtApp::QtUIController::detachDocument(const UI::DocumentID documentId) {
     uiManager_.createAndShowLightEditorWindowWithRenderWindow(*document, lightRenderer);
     controller_.setActiveDocumentView(view);
 }
+#endif
 
 void QtApp::QtUIController::closeOpenDocument(const app::DocumentId documentId) {
     const std::vector<app::ViewId> views = controller_.documentViews(documentId);
@@ -197,6 +203,7 @@ void QtApp::QtUIController::closeOpenDocument(const app::DocumentId documentId) 
             closeDocumentTab(uiDocumentId);
         }
 
+#ifndef OURPAINT_WASM
         const auto lightRenderer = lightWindowViews_.take(view);
         if (lightRenderer && viewport != nullptr) {
             lightRenderer->releaseViewport(viewport);
@@ -204,6 +211,7 @@ void QtApp::QtUIController::closeOpenDocument(const app::DocumentId documentId) 
         if (!lightRenderer.isNull()) {
             uiManager_.closeLightEditorWindow(uiDocumentId);
         }
+#endif
 
         pendingCloseIntents_.remove(uiDocumentId);
         for (auto document = documents_.begin(); document != documents_.end();) {
@@ -232,8 +240,12 @@ bool QtApp::QtUIController::isOpen(const UI::DocumentID documentId) const {
         return !mainRenderer_.isNull();
     }
 
+#ifndef OURPAINT_WASM
     const auto lightRenderer = lightWindowViews_.value(view);
     return !lightRenderer.isNull();
+#else
+    return false;
+#endif
 }
 
 void QtApp::QtUIController::attach(const app::ViewId view) {
@@ -297,6 +309,7 @@ void QtApp::QtUIController::handleMainEditorClosed() {
     saveAllPending_ = false;
 }
 
+#ifndef OURPAINT_WASM
 void QtApp::QtUIController::handleLightEditorClosed(const UI::DocumentID documentId) {
     const app::ViewId view = static_cast<app::ViewId>(documentId);
     if (!lightWindowViews_.contains(view)) {
@@ -331,3 +344,4 @@ void QtApp::QtUIController::handleLightEditorClosed(const UI::DocumentID documen
         }
     }
 }
+#endif

@@ -22,10 +22,12 @@ void QtApp::QtUIController::onViewClosing(const app::ViewId view) {
     if (!mainRenderer_.isNull()) {
         mainRenderer_->releaseViewport(viewport);
     }
+#ifndef OURPAINT_WASM
     const auto lightRenderer = lightWindowViews_.value(view);
     if (!lightRenderer.isNull()) {
         lightRenderer->releaseViewport(viewport);
     }
+#endif
 }
 
 void QtApp::QtUIController::onActiveViewChanged(const app::ViewId view) {
@@ -84,10 +86,12 @@ void QtApp::QtUIController::onRedrawRequested(const app::ViewId view) {
         mainRenderer_->update();
     }
 
+#ifndef OURPAINT_WASM
     const auto lightRenderer = lightWindowViews_.value(view);
     if (!lightRenderer.isNull()) {
         lightRenderer->update();
     }
+#endif
 }
 
 void QtApp::QtUIController::presentActiveTool(const QVector<ToolId>& tools) {

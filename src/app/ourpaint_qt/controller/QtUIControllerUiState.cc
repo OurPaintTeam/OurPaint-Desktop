@@ -36,9 +36,13 @@ void QtApp::QtUIController::setDocumentDof(const UI::DocumentID documentId,
             uiManager_.updateDocumentTabInfo(document);
         }
 
+#ifndef OURPAINT_WASM
         if (lightWindowViews_.contains(documentView)) {
             uiManager_.setLightEditorDofValue(document.id, value);
         } else if (mainWindowViews_.contains(documentView) && mainActiveView_ == documentView) {
+#else
+        if (mainWindowViews_.contains(documentView) && mainActiveView_ == documentView) {
+#endif
             uiManager_.setMainEditorDofValue(value);
         }
     }

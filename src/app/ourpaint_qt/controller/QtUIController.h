@@ -69,14 +69,18 @@ namespace QtApp {
             RenameDocumentTabAction,
             CloseDocumentTabAction,
             DeleteDocumentAction,
+#ifndef OURPAINT_WASM
             DetachDocumentAction,
             ReturnToMainButton
+#endif
         };
 
         enum class CloseIntent {
             None,
             MainDocument,
+#ifndef OURPAINT_WASM
             LightEditor,
+#endif
             Application
         };
 
@@ -114,7 +118,9 @@ namespace QtApp {
         void finishCloseIntent(UI::DocumentID documentId, CloseIntent closeIntent);
         void cancelCloseIntent(CloseIntent closeIntent);
         void cancelApplicationClose();
+#ifndef OURPAINT_WASM
         void handleLightEditorCloseRequested(UI::DocumentID documentId);
+#endif
 
         // Views and renderers
         void handleActiveDocumentChanged(UI::DocumentID documentId);
@@ -123,11 +129,15 @@ namespace QtApp {
         void closeOpenDocument(app::DocumentId documentId);
         void closeDocument(UI::DocumentID documentId);
         void closeDocumentNow(UI::DocumentID documentId);
+#ifndef OURPAINT_WASM
         void returnDocumentToMain(UI::DocumentID documentId);
         void detachDocument(UI::DocumentID documentId);
+#endif
         void attach(app::ViewId view);
         void handleMainEditorClosed();
+#ifndef OURPAINT_WASM
         void handleLightEditorClosed(UI::DocumentID documentId);
+#endif
 
         // Actions and settings
         void handleParameterAccepted(UI::DocumentID documentId,
@@ -179,7 +189,9 @@ namespace QtApp {
         QPointer<QtApp::QtViewport>                    mainRenderer_;
         QVector<app::ViewId>                           mainWindowViews_;
         app::ViewId                                    mainActiveView_ = app::InvalidViewId;
+#ifndef OURPAINT_WASM
         QMap<app::ViewId, QPointer<QtApp::QtViewport>> lightWindowViews_;
+#endif
         QVector<UI::DocumentInfo>                      documents_;
         QVector<UI::DocumentFileInfo>                recentDocumentInfos_;
         QMap<UI::DocumentID, CloseIntent>              pendingCloseIntents_;

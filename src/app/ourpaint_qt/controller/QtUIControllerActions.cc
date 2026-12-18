@@ -75,11 +75,13 @@ void QtApp::QtUIController::handleActionRequest(const UI::ActionRequest& request
                 closeDocument(*documentId);
             }
             return;
+#ifndef OURPAINT_WASM
         case UI::ActionId::ReturnDocumentToMain:
             if (const auto* documentId = std::get_if<UI::DocumentID>(&request.payload)) {
                 returnDocumentToMain(*documentId);
             }
             return;
+#endif
         case UI::ActionId::OpenDocumentFile:
             if (const auto *path = std::get_if<QString>(&request.payload)) {
                 openDocumentFile(*path);
@@ -151,11 +153,13 @@ void QtApp::QtUIController::handleActionRequest(const UI::ActionRequest& request
                 deleteDocument(*documentId);
             }
             return;
+#ifndef OURPAINT_WASM
         case UI::ActionId::DetachDocument:
             if (const auto* documentId = std::get_if<UI::DocumentID>(&request.payload)) {
                 detachDocument(*documentId);
             }
             return;
+#endif
         case UI::ActionId::UpdateSettings:
             if (const auto *settingsChange = std::get_if<UI::SettingsChangePayload>(&request.payload)) {
                 handleSettingChanged(*settingsChange);
@@ -311,9 +315,12 @@ void QtApp::QtUIController::selectTool(
     QtApp::QtViewport* renderer = nullptr;
     if (mainWindowViews_.contains(view)) {
         renderer = mainRenderer_.data();
-    } else {
+    }
+#ifndef OURPAINT_WASM
+    else {
         renderer = lightWindowViews_.value(view).data();
     }
+#endif
 
     if (viewport == nullptr || renderer == nullptr) {
         return;

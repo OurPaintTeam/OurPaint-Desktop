@@ -114,9 +114,11 @@ void QtApp::QtUIController::finishCloseIntent(const UI::DocumentID documentId,
         case CloseIntent::MainDocument:
             closeDocumentNow(documentId);
             return;
+#ifndef OURPAINT_WASM
         case CloseIntent::LightEditor:
             returnDocumentToMain(documentId);
             return;
+#endif
         case CloseIntent::Application:
             if (applicationClosePending_ && !applicationCloseQueue_.isEmpty() &&
                 applicationCloseQueue_.head() == documentId) {
@@ -155,10 +157,12 @@ void QtApp::QtUIController::processApplicationClose() {
             }
         } else {
             controller_.setActiveDocumentView(view);
+#ifndef OURPAINT_WASM
             const auto renderer = lightWindowViews_.value(view);
             if (!renderer.isNull()) {
                 renderer->requestActivate();
             }
+#endif
         }
 
         requestCloseConfirmation(documentId, CloseIntent::Application);

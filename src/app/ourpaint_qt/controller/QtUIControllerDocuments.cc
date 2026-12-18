@@ -117,10 +117,12 @@ void QtApp::QtUIController::openDocumentFile(const QString& path) {
             continue;
         }
 
+#ifndef OURPAINT_WASM
         if (lightWindowViews_.contains(view)) {
             returnDocumentToMain(document.id);
             return;
         }
+#endif
 
         uiManager_.showDocument(document);
         app::ViewportController* const viewport = controller_.findViewport(view);
