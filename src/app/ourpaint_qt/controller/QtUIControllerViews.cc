@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <vector>
 
-#include "Viewport/QtViewport.h"
+#include "viewport/QtViewport.h"
 
 using namespace QtApp::Private;
 void QtApp::QtUIController::handleActiveDocumentChanged(

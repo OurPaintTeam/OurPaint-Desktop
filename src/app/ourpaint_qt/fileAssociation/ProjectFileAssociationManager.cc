@@ -1,3 +1,4 @@
+#ifndef OURPAINT_WASM
 #include "ProjectFileAssociationManager.h"
 
 #include <Appearance/Metrics.h>
@@ -51,3 +52,4 @@ void QtApp::ProjectFileAssociationManager::presentPrompt() {
     prompt_->raise();
     prompt_->activateWindow();
 }
+#endif

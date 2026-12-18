@@ -9,7 +9,7 @@
 #include "Controls/WidgetName.h"
 #include "Diagnostics/ApplicationLogger.h"
 #include "Localization/TranslationManager.h"
-#include "Viewport/QtViewport.h"
+#include "viewport/QtViewport.h"
 
 using namespace QtApp::Private;
 void QtApp::QtUIController::handleParameterAccepted(

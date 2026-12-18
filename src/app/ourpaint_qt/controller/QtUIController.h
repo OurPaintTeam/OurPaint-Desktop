@@ -12,7 +12,9 @@
 #include <optional>
 
 #include "UIController.h"
-#include "FileAssociation/ProjectFileAssociationManager.h"
+#ifndef OURPAINT_WASM
+#include "fileAssociation/ProjectFileAssociationManager.h"
+#endif
 #include "UIObserver.h"
 #include "Application/UIManager.h"
 #include "Widgets/NotificationManager.h"
@@ -131,7 +133,9 @@ namespace QtApp {
                                      double value);
         void handleActionRequest(const UI::ActionRequest& request);
         void handleSettingChanged(const UI::SettingsChangePayload& change);
+#ifndef OURPAINT_WASM
         void handleProjectFileAssociationChoice(bool registerAssociation, bool dontAskAgain);
+#endif
         void setToolButtonsHighlighted(const QVector<UI::SketchAction>& actions,
                                        bool highlighted);
         void handleToolActivatedForDocument(UI::DocumentID documentId,
@@ -161,7 +165,9 @@ namespace QtApp {
         void onRedrawRequested(app::ViewId view);
         void presentActiveTool(const QVector<ToolId>& tools);
         app::UIController&      controller_;
+#ifndef OURPAINT_WASM
         ProjectFileAssociationManager associationManager_;
+#endif
         UI::UIManager           uiManager_;
         UI::NotificationManager notificationManager_;
 

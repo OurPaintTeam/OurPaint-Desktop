@@ -19,9 +19,11 @@ QtApp::QtUIController::QtUIController(app::UIController& controller)
 
     UI::assignObjectName(*this, QStringLiteral("app.controller.ui"));
 
+#ifndef OURPAINT_WASM
     QObject::connect(&associationManager_,
                      &ProjectFileAssociationManager::choiceMade,
                      this, &QtUIController::handleProjectFileAssociationChoice);
+#endif
 
     QObject::connect(&uiManager_, &UI::UIManager::actionRequested,
                      this, &QtUIController::handleActionRequest);
@@ -72,11 +74,13 @@ void QtApp::QtUIController::start() {
 
     ensureMainRenderer();
     uiManager_.showStartPage();
+#ifndef OURPAINT_WASM
     if (controller_.isProjectFileAssociationSupported() &&
         !settings.dontAskAgainForProjectAssociation() &&
         !controller_.isProjectFileAssociationRegistered()) {
         associationManager_.showPrompt();
     }
+#endif
 }
 
 void QtApp::QtUIController::openFilesFromCommandLine(const QStringList& paths) {

@@ -1,6 +1,6 @@
 #include "QtUIController.h"
 
-#include "Viewport/QtViewport.h"
+#include "viewport/QtViewport.h"
 void QtApp::QtUIController::initObserverSignals() {
     QObject::connect(&observer_, &UIObserver::viewClosing,
                      this, &QtUIController::onViewClosing,
