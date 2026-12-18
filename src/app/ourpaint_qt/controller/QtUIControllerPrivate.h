@@ -3,15 +3,13 @@
 
 #include "QtUIController.h"
 
-#include <array>
 #include <filesystem>
 #include <optional>
 
 namespace QtApp::Private {
 QString pathToQString(const std::filesystem::path& path);
 std::filesystem::path pathFromQString(const QString& path);
-UI::SettingsData makeUiSettingsData(
-    const Settings& settings, const std::array<bool, 11>& constraintOptionsEnabled);
+UI::SettingsData makeUiSettingsData(const Settings& settings);
 std::optional<Settings::SettingsChangePayload> settingsChangeFromUi(
     const UI::SettingsChangePayload& change);
 std::optional<ToolId> toolIdForConstraint(UI::ConstraintType constraint);

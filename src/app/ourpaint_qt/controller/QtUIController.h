@@ -8,8 +8,6 @@
 #include <QStringList>
 #include <QVector>
 
-#include <array>
-
 #include <filesystem>
 #include <optional>
 
@@ -187,8 +185,6 @@ namespace QtApp {
 #endif
         UI::UIManager           uiManager_;
         UI::NotificationManager notificationManager_;
-        std::array<bool, 11> constraintOptionsEnabled_{
-            true, true, true, true, true, true, true, true, true, true, true};
 
         QPointer<QtApp::QtViewport>                    mainRenderer_;
         QVector<app::ViewId>                           mainWindowViews_;
