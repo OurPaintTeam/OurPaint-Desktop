@@ -3,19 +3,17 @@
         return;
     }
 
-    // Let Qt receive application shortcuts while suppressing browser actions
-    // such as Save Page and Open File when the browser exposes cancellable events.
-    document.addEventListener('keydown', function(event) {
+    // Capture save shortcuts before the browser handles them while letting Qt process the key.
+    window.addEventListener('keydown', function(event) {
         if (!(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing) {
             return;
         }
 
         const key = event.key.toLowerCase();
-        if ((key === 'n' || key === 'o' || key === 's' || key === 'z' || key === 'y') &&
-            event.cancelable) {
+        if ((key === 'n' && !event.shiftKey) || key === 'o' || key === 's' || key === 'z' || key === 'y') {
             event.preventDefault();
         }
-    }, true);
+    }, {capture: true, passive: false});
 })();
 
 Module.preRun = Module.preRun || [];

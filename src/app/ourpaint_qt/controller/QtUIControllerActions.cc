@@ -334,13 +334,12 @@ void QtApp::QtUIController::handleToolActivatedForDocument(
         return;
     }
 
+    setToolButtonsHighlighted({action}, true);
     if (const auto* constraint = std::get_if<UI::ConstraintType>(&action);
         constraint != nullptr && constraintNeedsParameterInput(*constraint)) {
         uiManager_.showParameterInput(documentId, *constraint);
         return;
     }
-
-    setToolButtonsHighlighted({action}, true);
     const QString toolName = std::visit([](const auto type) {
         return UI::displayName(type);
     }, action);
