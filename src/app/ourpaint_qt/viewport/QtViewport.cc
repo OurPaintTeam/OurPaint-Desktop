@@ -110,8 +110,14 @@ input::KeyCode keyCode(int value) {
 namespace QtApp {
     QtViewport::QtViewport() : QOpenGLWindow(NoPartialUpdate) {
         QSurfaceFormat format;
+#ifdef OURPAINT_WASM
+        format.setRenderableType(QSurfaceFormat::OpenGLES);
+        format.setVersion(3, 0);
+        format.setProfile(QSurfaceFormat::NoProfile);
+#else
         format.setVersion(3, 3);
         format.setProfile(QSurfaceFormat::CoreProfile);
+#endif
         format.setDepthBufferSize(24);
         format.setStencilBufferSize(8);
         setFormat(format);
@@ -172,12 +178,33 @@ namespace QtApp {
     }
 
     void QtViewport::initializeGL() {
-        glReady_ = gladLoadGL([](const char* name) -> GLADapiproc {
-                       return reinterpret_cast<GLADapiproc>(QOpenGLContext::currentContext()->getProcAddress(name));
-                   }) != 0 &&
-                   GLAD_GL_VERSION_3_3;
+        auto* currentContext = QOpenGLContext::currentContext();
+        const int gladVersion = currentContext
+            ? gladLoadGL([](const char* name) -> GLADapiproc {
+                  auto* context = QOpenGLContext::currentContext();
+                  return context ? reinterpret_cast<GLADapiproc>(context->getProcAddress(name)) : nullptr;
+              })
+            : 0;
+#ifdef OURPAINT_WASM
+        // Qt WebAssembly exposes WebGL 2 as OpenGL ES 3.0. The desktop GLAD loader
+        // detects that as 3.0, so resolve the renderer's instancing entry points explicitly.
+        if (currentContext) {
+            glad_glDrawArraysInstanced = reinterpret_cast<PFNGLDRAWARRAYSINSTANCEDPROC>(
+                currentContext->getProcAddress("glDrawArraysInstanced"));
+            glad_glVertexAttribDivisor = reinterpret_cast<PFNGLVERTEXATTRIBDIVISORPROC>(
+                currentContext->getProcAddress("glVertexAttribDivisor"));
+        }
+        glReady_ = currentContext != nullptr && gladVersion != 0 && GLAD_GL_VERSION_3_0 &&
+                   glad_glDrawArraysInstanced != nullptr && glad_glVertexAttribDivisor != nullptr;
+#else
+        glReady_ = currentContext != nullptr && gladVersion != 0 && GLAD_GL_VERSION_3_3;
+#endif
         if (!glReady_) {
+#ifdef OURPAINT_WASM
+            qCritical("Could not load WebGL 2 / OpenGL ES 3.0 functions");
+#else
             qCritical("Could not load OpenGL 3.3 functions");
+#endif
         }
         connect(
             context(), &QOpenGLContext::aboutToBeDestroyed, this,
