@@ -65,11 +65,9 @@ public:
     bool documentModified(DocumentId document) const;
     FileResult<std::filesystem::path> saveDocument(DocumentId document);
     FileResult<std::filesystem::path> saveDocumentAs(DocumentId document, const std::filesystem::path& path);
-#ifndef OURPAINT_WASM
     FileResult<bool> downloadDocument(std::filesystem::path path);
     FileResult<bool> downloadDocument(DocumentId document);
     FileResult<bool> downloadDocuments(std::vector<DocumentId> documents);
-#endif
 
     // Every call opens an independent view. Stable IDs are never recycled.
     ViewId createDocumentView(DocumentId document);

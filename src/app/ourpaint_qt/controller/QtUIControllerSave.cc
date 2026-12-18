@@ -457,10 +457,12 @@ void QtApp::QtUIController::requestCloseConfirmation(
         cancelCloseIntent(closeIntent);
         return;
     }
+#ifndef OURPAINT_WASM
     if (controller_.documentPath(appDocumentId).empty()) {
         requestDocumentSave(documentId, closeIntent);
         return;
     }
+#endif
 
     pendingCloseIntents_.insert(documentId, closeIntent);
     if (!uiManager_.showUnsavedChanges(*document)) {

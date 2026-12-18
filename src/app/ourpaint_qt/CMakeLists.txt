@@ -100,7 +100,7 @@ if (EMSCRIPTEN)
         target_link_options(ourpaint_qt PRIVATE "SHELL:--embed-file \"${shader}@/shaders/${shader_name}\"")
     endforeach ()
     target_link_options(ourpaint_qt PRIVATE "SHELL:--embed-file \"${wasm_font}@/fonts/B612/B612-Regular.ttf\"")
-    set(wasm_persistent_fs_script "${CMAKE_CURRENT_SOURCE_DIR}/wasm_persistent_fs.js")
+    set(wasm_persistent_fs_script "${CMAKE_SOURCE_DIR}/src/app/wasm/wasm_persistent_fs.js")
     target_link_options(ourpaint_qt PRIVATE
         -lidbfs.js
         "SHELL:-sFORCE_FILESYSTEM"

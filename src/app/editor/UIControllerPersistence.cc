@@ -1,10 +1,33 @@
 #include <algorithm>
 #include <cstdint>
+#include <limits>
 #include <nlohmann/json.hpp>
+#include <set>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <vector>
+
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+
+EM_JS(void, downloadBrowserFile,
+      (const char* name, const unsigned char* data, unsigned int length), {
+    const contents = HEAPU8.slice(data, data + length);
+    const blob = new Blob([contents], {type: 'application/octet-stream'});
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = UTF8ToString(name);
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+#endif
 
 #include "ApplicationPaths.h"
 #include "NativeFile.h"
@@ -97,6 +120,56 @@ bool validDocumentFileName(const Path& fileName) {
                                     std::string_view::npos);
     });
 }
+
+
+#ifndef __EMSCRIPTEN__
+FileError unsupportedDownload(const Path& path) {
+    return {path, FileStage::Read,
+            std::make_error_code(std::errc::operation_not_supported), std::nullopt};
+}
+#endif
+
+#ifdef __EMSCRIPTEN__
+struct ZipEntry {
+    std::string fileName;
+    core::persistence::DocumentBytes contents;
+    std::uint32_t checksum = 0;
+    std::uint32_t localHeaderOffset = 0;
+};
+
+void appendZip16(std::vector<std::uint8_t>& output, const std::uint16_t value) {
+    output.push_back(static_cast<std::uint8_t>(value & 0xffu));
+    output.push_back(static_cast<std::uint8_t>((value >> 8u) & 0xffu));
+}
+
+void appendZip32(std::vector<std::uint8_t>& output, const std::uint32_t value) {
+    appendZip16(output, static_cast<std::uint16_t>(value & 0xffffu));
+    appendZip16(output, static_cast<std::uint16_t>((value >> 16u) & 0xffffu));
+}
+
+std::uint32_t zipChecksum(const std::span<const std::uint8_t> bytes) {
+    std::uint32_t checksum = 0xffffffffu;
+    for (const std::uint8_t byte : bytes) {
+        checksum ^= byte;
+        for (int bit = 0; bit < 8; ++bit) {
+            checksum = (checksum >> 1u) ^ (0xedb88320u & (0u - (checksum & 1u)));
+        }
+    }
+    return ~checksum;
+}
+
+std::string documentDownloadName(const core::Document& document, const DocumentId id) {
+    Path fileName = pathFromUtf8(document.name());
+    if (!validDocumentFileName(fileName)) {
+        fileName = pathFromUtf8("Document_" + std::to_string(id));
+    }
+    if (!documentExtension(fileName)) {
+        fileName += ".ourp";
+    }
+    return utf8(fileName);
+}
+
+#endif
 }  // namespace
 
 DocumentId UIController::addDocument(std::unique_ptr<core::Document> document, Path path) {
@@ -243,15 +316,189 @@ FileResult<Path> UIController::saveDocumentAs(DocumentId id, const Path& path) {
 }
 
 
-#ifndef OURPAINT_WASM
-FileResult<bool> UIController::downloadDocument(std::filesystem::path path) {}
-    
-FileResult<bool> UIController::downloadDocument(DocumentId document) {
-
+FileResult<bool> UIController::downloadDocument(Path path) {
+    using Result = FileResult<bool>;
+#ifdef __EMSCRIPTEN__
+    if (path.empty() || !documentExtension(path.filename())) {
+        return Result::failure(invalidPath(path));
+    }
+    auto bytes = detail::readFile(path);
+    if (!bytes) {
+        return Result::failure(bytes.error());
+    }
+    if (bytes.value().size() > std::numeric_limits<unsigned int>::max()) {
+        return Result::failure(
+            {path, FileStage::Read, std::make_error_code(std::errc::file_too_large), std::nullopt});
+    }
+    const std::string fileName = utf8(path.filename());
+    downloadBrowserFile(fileName.c_str(),
+                        reinterpret_cast<const unsigned char*>(bytes.value().data()),
+                        static_cast<unsigned int>(bytes.value().size()));
+    return Result::success(true);
+#else
+    return Result::failure(unsupportedDownload(path));
+#endif
 }
 
-FileResult<bool> UIController::downloadDocuments(std::vector<DocumentId> documents) {}
+FileResult<bool> UIController::downloadDocument(const DocumentId documentId) {
+    using Result = FileResult<bool>;
+#ifdef __EMSCRIPTEN__
+    const auto* document = manager_.at(documentId);
+    if (document == nullptr) {
+        return Result::failure(invalidPath(documentPath(documentId)));
+    }
+    auto encoded = core::persistence::encodeDocument(*document);
+    if (!encoded) {
+        return Result::failure(
+            {documentPath(documentId), FileStage::Encode, {}, encoded.error()});
+    }
+    if (encoded.value().size() > std::numeric_limits<unsigned int>::max()) {
+        return Result::failure({documentPath(documentId), FileStage::Encode,
+                                std::make_error_code(std::errc::file_too_large), std::nullopt});
+    }
+
+    const std::string fileName = documentDownloadName(*document, documentId);
+    downloadBrowserFile(fileName.c_str(),
+                        reinterpret_cast<const unsigned char*>(encoded.value().data()),
+                        static_cast<unsigned int>(encoded.value().size()));
+    return Result::success(true);
+#else
+    return Result::failure(unsupportedDownload(documentPath(documentId)));
 #endif
+}
+
+FileResult<bool> UIController::downloadDocuments(std::vector<DocumentId> documents) {
+    using Result = FileResult<bool>;
+#ifdef __EMSCRIPTEN__
+    constexpr std::uint64_t MAX_ZIP_SIZE = std::numeric_limits<std::uint32_t>::max();
+    constexpr std::size_t MAX_ZIP_ENTRIES = std::numeric_limits<std::uint16_t>::max();
+
+    std::set<DocumentId> seenDocuments;
+    std::set<std::string> seenNames;
+    std::vector<ZipEntry> entries;
+    entries.reserve((std::min)(documents.size(), MAX_ZIP_ENTRIES));
+    std::uint64_t estimatedSize = 22;
+
+    for (const DocumentId documentId : documents) {
+        if (!seenDocuments.insert(documentId).second) {
+            continue;
+        }
+        if (entries.size() == MAX_ZIP_ENTRIES) {
+            return Result::failure(
+                {{}, FileStage::Encode, std::make_error_code(std::errc::file_too_large), std::nullopt});
+        }
+
+        const auto* document = manager_.at(documentId);
+        if (document == nullptr) {
+            return Result::failure(invalidPath(documentPath(documentId)));
+        }
+        auto encoded = core::persistence::encodeDocument(*document);
+        if (!encoded) {
+            return Result::failure(
+                {documentPath(documentId), FileStage::Encode, {}, encoded.error()});
+        }
+
+        std::string fileName = documentDownloadName(*document, documentId);
+        if (!seenNames.insert(fileName).second) {
+            const Path path = pathFromUtf8(fileName);
+            const std::string stem = utf8(path.stem());
+            const std::string extension = utf8(path.extension());
+            std::string candidate;
+            unsigned int suffix = 1;
+            do {
+                candidate = stem + "_" + std::to_string(documentId);
+                if (suffix > 1) {
+                    candidate += "_" + std::to_string(suffix);
+                }
+                candidate += extension;
+                ++suffix;
+            } while (!seenNames.insert(candidate).second);
+            fileName = std::move(candidate);
+        }
+        if (fileName.size() > std::numeric_limits<std::uint16_t>::max() ||
+            encoded.value().size() > std::numeric_limits<std::uint32_t>::max()) {
+            return Result::failure(
+                {documentPath(documentId), FileStage::Encode,
+                 std::make_error_code(std::errc::file_too_large), std::nullopt});
+        }
+
+        estimatedSize += 30u + fileName.size() + encoded.value().size() + 46u + fileName.size();
+        if (estimatedSize > MAX_ZIP_SIZE) {
+            return Result::failure(
+                {{}, FileStage::Encode, std::make_error_code(std::errc::file_too_large), std::nullopt});
+        }
+
+        ZipEntry entry;
+        entry.fileName = std::move(fileName);
+        entry.checksum = zipChecksum(std::span<const std::uint8_t>(encoded.value()));
+        entry.contents = std::move(encoded.value());
+        entries.push_back(std::move(entry));
+    }
+
+    if (entries.empty()) {
+        return Result::success(false);
+    }
+
+    std::vector<std::uint8_t> archive;
+    archive.reserve(static_cast<std::size_t>(estimatedSize));
+    for (ZipEntry& entry : entries) {
+        entry.localHeaderOffset = static_cast<std::uint32_t>(archive.size());
+        appendZip32(archive, 0x04034b50u);
+        appendZip16(archive, 20);
+        appendZip16(archive, 0x0800u);
+        appendZip16(archive, 0);
+        appendZip16(archive, 0);
+        appendZip16(archive, 0);
+        appendZip32(archive, entry.checksum);
+        appendZip32(archive, static_cast<std::uint32_t>(entry.contents.size()));
+        appendZip32(archive, static_cast<std::uint32_t>(entry.contents.size()));
+        appendZip16(archive, static_cast<std::uint16_t>(entry.fileName.size()));
+        appendZip16(archive, 0);
+        archive.insert(archive.end(), entry.fileName.begin(), entry.fileName.end());
+        archive.insert(archive.end(), entry.contents.begin(), entry.contents.end());
+    }
+
+    const std::uint32_t centralDirectoryOffset = static_cast<std::uint32_t>(archive.size());
+    for (const ZipEntry& entry : entries) {
+        appendZip32(archive, 0x02014b50u);
+        appendZip16(archive, 20);
+        appendZip16(archive, 20);
+        appendZip16(archive, 0x0800u);
+        appendZip16(archive, 0);
+        appendZip16(archive, 0);
+        appendZip16(archive, 0);
+        appendZip32(archive, entry.checksum);
+        appendZip32(archive, static_cast<std::uint32_t>(entry.contents.size()));
+        appendZip32(archive, static_cast<std::uint32_t>(entry.contents.size()));
+        appendZip16(archive, static_cast<std::uint16_t>(entry.fileName.size()));
+        appendZip16(archive, 0);
+        appendZip16(archive, 0);
+        appendZip16(archive, 0);
+        appendZip16(archive, 0);
+        appendZip32(archive, 0);
+        appendZip32(archive, entry.localHeaderOffset);
+        archive.insert(archive.end(), entry.fileName.begin(), entry.fileName.end());
+    }
+
+    const std::uint32_t centralDirectorySize =
+        static_cast<std::uint32_t>(archive.size()) - centralDirectoryOffset;
+    appendZip32(archive, 0x06054b50u);
+    appendZip16(archive, 0);
+    appendZip16(archive, 0);
+    appendZip16(archive, static_cast<std::uint16_t>(entries.size()));
+    appendZip16(archive, static_cast<std::uint16_t>(entries.size()));
+    appendZip32(archive, centralDirectorySize);
+    appendZip32(archive, centralDirectoryOffset);
+    appendZip16(archive, 0);
+
+    constexpr char ARCHIVE_NAME[] = "OurPaintDocuments.zip";
+    downloadBrowserFile(ARCHIVE_NAME, archive.data(), static_cast<unsigned int>(archive.size()));
+    return Result::success(true);
+#else
+    static_cast<void>(documents);
+    return Result::failure(unsupportedDownload({}));
+#endif
+}
 
 FileResult<bool> UIController::renameRecentDocumentFile(
     const Path& oldPath, const std::string& requestedName) {

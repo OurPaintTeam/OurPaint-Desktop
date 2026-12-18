@@ -27,6 +27,10 @@ QtApp::QtUIController::QtUIController(app::UIController& controller)
 
     QObject::connect(&uiManager_, &UI::UIManager::actionRequested,
                      this, &QtUIController::handleActionRequest);
+#ifdef OURPAINT_WASM
+    QObject::connect(&uiManager_, &UI::UIManager::documentDownloadConfirmed,
+                     this, &QtUIController::handleDocumentDownloadConfirmed);
+#endif
 
     QObject::connect(&uiManager_, &UI::UIManager::activeDocumentChanged,
                      this, &QtUIController::handleActiveDocumentChanged);
@@ -35,6 +39,15 @@ QtApp::QtUIController::QtUIController(app::UIController& controller)
                      this, &QtUIController::handleParameterAccepted);
     QObject::connect(&uiManager_, &UI::UIManager::startPageShown,
                      this, &QtUIController::handleStartPageShown);
+    QObject::connect(&uiManager_, &UI::UIManager::recentFilesHovered, this, [this]() {
+        QStringList recentFiles;
+        const auto& paths = controller_.recentDocuments();
+        recentFiles.reserve(static_cast<qsizetype>(paths.size()));
+        for (const auto& path : paths) {
+            recentFiles.push_back(pathToQString(path));
+        }
+        uiManager_.setRecentFiles(recentFiles);
+    });
     QObject::connect(&uiManager_, &UI::UIManager::savePathSelected,
             this, &QtUIController::handleSavePathSelected);
     QObject::connect(&uiManager_, &UI::UIManager::unsavedChangesChoice,
@@ -83,14 +96,20 @@ void QtApp::QtUIController::start() {
     ensureMainRenderer();
     uiManager_.showStartPage();
 #ifndef OURPAINT_WASM
-    if (controller_.isProjectFileAssociationSupported() &&
-        !settings.dontAskAgainForProjectAssociation() &&
-        !controller_.isProjectFileAssociationRegistered()) {
-        associationManager_.showPrompt();
+    // This is done on purpose and will be realized when the time comes.
+    bool release = false;
+    if (release){
+        if (controller_.isProjectFileAssociationSupported() &&
+           !settings.dontAskAgainForProjectAssociation() &&
+           !controller_.isProjectFileAssociationRegistered()) {
+            associationManager_.showPrompt();
+           }
     }
+
 #endif
 }
 
+#ifndef OURPAINT_WASM
 void QtApp::QtUIController::openFilesFromCommandLine(const QStringList& paths) {
     for (const QString& path : paths) {
         if (!path.trimmed().isEmpty()) {
@@ -98,6 +117,7 @@ void QtApp::QtUIController::openFilesFromCommandLine(const QStringList& paths) {
         }
     }
 }
+#endif
 
 void QtApp::QtUIController::handleStartPageShown() {
     startPageVisible_ = true;

@@ -1,9 +1,13 @@
 #include "QtUIControllerPrivate.h"
 
 #include <QApplication>
+#include <QCoreApplication>
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <utility>
+#include <vector>
 
 #include "Appearance/AppTheme.h"
 #include "Controls/WidgetName.h"
@@ -81,6 +85,53 @@ void QtApp::QtUIController::handleActionRequest(const UI::ActionRequest& request
                 openDocumentFile(*path);
             }
             return;
+#ifdef OURPAINT_WASM
+        case UI::ActionId::DownloadDocument: {
+            if (const auto* path = std::get_if<QString>(&request.payload)) {
+                const auto result = controller_.downloadDocument(pathFromQString(*path));
+                if (!result) {
+                    notifyUser(QCoreApplication::translate(
+                                   "QtUIController", "The selected file could not be downloaded."),
+                               UI::NotificationSeverity::Error);
+                }
+                return;
+            }
+
+            UI::DocumentID documentId = 0;
+            if (const auto* requestedId = std::get_if<UI::DocumentID>(&request.payload)) {
+                documentId = *requestedId;
+            } else {
+                const app::ViewId activeView = controller_.activeDocumentView();
+                if (activeView != app::InvalidViewId) {
+                    documentId = static_cast<UI::DocumentID>(activeView);
+                }
+            }
+            const auto document = findDocument(documentId);
+            if (document != documents_.end()) {
+                uiManager_.showDownloadDialog(*document);
+            }
+            return;
+        }
+        case UI::ActionId::DownloadAllDocuments: {
+            std::vector<app::DocumentId> documentIds;
+            for (const UI::DocumentInfo& document : documents_) {
+                const app::DocumentId appDocumentId =
+                    controller_.documentOf(static_cast<app::ViewId>(document.id));
+                if (appDocumentId != app::InvalidDocumentId &&
+                    std::find(documentIds.cbegin(), documentIds.cend(), appDocumentId) ==
+                        documentIds.cend()) {
+                    documentIds.push_back(appDocumentId);
+                }
+            }
+            const auto result = controller_.downloadDocuments(std::move(documentIds));
+            if (!result) {
+                notifyUser(QCoreApplication::translate(
+                               "QtUIController", "The documents could not be downloaded."),
+                           UI::NotificationSeverity::Error);
+            }
+            return;
+        }
+#endif
         case UI::ActionId::SaveAllDocuments:
             beginSaveAllDocuments();
             return;
@@ -172,6 +223,24 @@ void QtApp::QtUIController::handleActionRequest(const UI::ActionRequest& request
             return;
     }
 }
+
+#ifdef OURPAINT_WASM
+void QtApp::QtUIController::handleDocumentDownloadConfirmed(
+    const UI::DocumentID documentId) {
+    const app::ViewId view = static_cast<app::ViewId>(documentId);
+    const app::DocumentId appDocumentId = controller_.documentOf(view);
+    if (appDocumentId == app::InvalidDocumentId) {
+        return;
+    }
+
+    const auto result = controller_.downloadDocument(appDocumentId);
+    if (!result) {
+        notifyUser(QCoreApplication::translate(
+                       "QtUIController", "The document could not be downloaded."),
+                   UI::NotificationSeverity::Error);
+    }
+}
+#endif
 
 void QtApp::QtUIController::handleSettingChanged(const UI::SettingsChangePayload& change) {
     const auto settingsChange = settingsChangeFromUi(change);

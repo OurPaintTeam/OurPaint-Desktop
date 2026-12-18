@@ -134,6 +134,9 @@ namespace QtApp {
                                      UI::ConstraintType constraint,
                                      double value);
         void handleActionRequest(const UI::ActionRequest& request);
+#ifdef OURPAINT_WASM
+        void handleDocumentDownloadConfirmed(UI::DocumentID documentId);
+#endif
         void handleSettingChanged(const UI::SettingsChangePayload& change);
 #ifndef OURPAINT_WASM
         void handleProjectFileAssociationChoice(bool registerAssociation, bool dontAskAgain);
