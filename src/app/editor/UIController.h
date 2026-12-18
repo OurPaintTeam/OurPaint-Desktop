@@ -107,6 +107,10 @@ public:
     const std::optional<FileError>& metadataError() const { return metadataError_; }
     int getDOFs(DocumentId id) const;
 
+    using SolverType = core::sketch::SolverType;
+    void setSolverType(DocumentId id, SolverType type);
+    SolverType getSolverType(DocumentId id) const;
+
 private:
     struct DocumentState {
         std::filesystem::path path;

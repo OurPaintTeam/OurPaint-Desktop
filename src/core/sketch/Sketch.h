@@ -115,6 +115,8 @@ public:
     // Classify the current geometry and equations on demand, without moving geometry.
     Result<SolveDiagnostics> diagnose() const;
 
+    void setSolverType(SolverType type);
+    SolverType getSolverType() const;
 
 
     Result<SketchSnapshot> snapshot() const;
@@ -141,6 +143,8 @@ private:
     std::deque<SketchSnapshot> undo_;
     std::deque<SketchSnapshot> redo_;
     int maxSteps_ = 128;
+
+    std::optional<SolverType> solverType_;
 };
 }  // namespace core::sketch
 #endif
