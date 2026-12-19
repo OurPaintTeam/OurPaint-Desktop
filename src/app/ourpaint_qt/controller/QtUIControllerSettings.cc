@@ -88,12 +88,20 @@ std::optional<Settings::SettingsChangePayload> settingsChangeFromUi(
             return std::nullopt;
         }
         switch (static_cast<UI::SolverAlgorithm>(value)) {
-        case UI::SolverAlgorithm::ML:
+            case UI::SolverAlgorithm::ML:
+                result.value = core::sketch::SolverType::ML;
+                break;
         case UI::SolverAlgorithm::LM:
+                result.value = core::sketch::SolverType::LevenbergMarquardt;
+                break;
         case UI::SolverAlgorithm::DogLeg:
+                result.value = core::sketch::SolverType::DogLeg;
+                break;
         case UI::SolverAlgorithm::Newton:
+                result.value = core::sketch::SolverType::Newton;
+                break;
         case UI::SolverAlgorithm::NewtonGauss:
-            result.value = static_cast<Settings::SolverAlgorithm>(value);
+                result.value = core::sketch::SolverType::GaussNewton;
             break;
         default:
             return std::nullopt;

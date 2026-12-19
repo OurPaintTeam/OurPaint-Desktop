@@ -48,13 +48,13 @@ Path pathFromUtf8(const std::string& value) {
     return Path(encoded);
 }
 
-bool validSolver(const Settings::SolverAlgorithm solver) {
+bool validSolver(const core::sketch::SolverType solver) {
     switch (solver) {
-        case Settings::SolverAlgorithm::ML:
-        case Settings::SolverAlgorithm::LM:
-        case Settings::SolverAlgorithm::DogLeg:
-        case Settings::SolverAlgorithm::Newton:
-        case Settings::SolverAlgorithm::NewtonGauss:
+        case core::sketch::SolverType::ML:
+        case core::sketch::SolverType::LevenbergMarquardt:
+        case core::sketch::SolverType::DogLeg:
+        case core::sketch::SolverType::Newton:
+        case core::sketch::SolverType::GaussNewton:
             return true;
     }
     return false;
@@ -80,33 +80,33 @@ bool validTheme(const Settings::ThemeVariant theme) {
     return false;
 }
 
-const char* solverId(const Settings::SolverAlgorithm solver) {
+const char* solverId(const core::sketch::SolverType solver) {
     switch (solver) {
-        case Settings::SolverAlgorithm::ML:
+        case core::sketch::SolverType::ML:
             return "ml";
-        case Settings::SolverAlgorithm::LM:
+        case core::sketch::SolverType::LevenbergMarquardt:
             return "lm";
-        case Settings::SolverAlgorithm::DogLeg:
+        case core::sketch::SolverType::DogLeg:
             return "dogleg";
-        case Settings::SolverAlgorithm::Newton:
+        case core::sketch::SolverType::Newton:
             return "newton";
-        case Settings::SolverAlgorithm::NewtonGauss:
+        case core::sketch::SolverType::GaussNewton:
             return "newton_gauss";
     }
     return "";
 }
 
-bool solverFromId(const std::string& id, Settings::SolverAlgorithm& solver) {
+bool solverFromId(const std::string& id, core::sketch::SolverType& solver) {
     if (id == "ml") {
-        solver = Settings::SolverAlgorithm::ML;
+        solver = core::sketch::SolverType::ML;
     } else if (id == "lm") {
-        solver = Settings::SolverAlgorithm::LM;
+        solver = core::sketch::SolverType::LevenbergMarquardt;
     } else if (id == "dogleg") {
-        solver = Settings::SolverAlgorithm::DogLeg;
+        solver = core::sketch::SolverType::DogLeg;
     } else if (id == "newton") {
-        solver = Settings::SolverAlgorithm::Newton;
+        solver = core::sketch::SolverType::Newton;
     } else if (id == "newton_gauss") {
-        solver = Settings::SolverAlgorithm::NewtonGauss;
+        solver = core::sketch::SolverType::GaussNewton;
     } else {
         return false;
     }
@@ -217,7 +217,7 @@ bool Settings::save() const {
               {"automaticConstraintsEnabled", snap_.automaticConstraintsEnabled}}},
             {"application",
              {{"dontAskAgainForProjectAssociation",
-               application_.dontAskAgainForProjectAssociation}}}};
+               general_.dontAskAgainForProjectAssociation}}}};
 
         std::ofstream output(temporary, std::ios::binary | std::ios::trunc);
         if (!output) {
@@ -286,7 +286,6 @@ bool Settings::load() {
 
         GeneralSettings general;
         SnapSettings snap;
-        ApplicationSettings application;
         const Json& generalJson = json.at("general");
         general.defaultScriptsDirectory =
             pathFromUtf8(generalJson.at("defaultScriptsDirectory").get<std::string>());
@@ -302,6 +301,8 @@ bool Settings::load() {
             !validDirectoryPath(general.defaultProjectsDirectory)) {
             return false;
         }
+     general.dontAskAgainForProjectAssociation =
+            json.at("application").at("dontAskAgainForProjectAssociation").get<bool>();
 
         const Json& snapJson = json.at("snap");
         snap.gridEnabled = snapJson.at("gridEnabled").get<bool>();
@@ -316,12 +317,10 @@ bool Settings::load() {
         snap.gridStep = std::round(snap.gridStep);
         snap.snapStep = std::round(snap.snapStep);
 
-        application.dontAskAgainForProjectAssociation =
-            json.at("application").at("dontAskAgainForProjectAssociation").get<bool>();
+
 
         general_ = std::move(general);
         snap_ = std::move(snap);
-        application_ = application;
         return true;
     } catch (...) {
         return false;
@@ -364,8 +363,8 @@ void Settings::setHideConstraintRendering(const bool hidden) noexcept {
     general_.hideConstraintRendering = hidden;
 }
 
-Settings::SolverAlgorithm Settings::solver() const noexcept { return general_.solver; }
-bool Settings::setSolver(const SolverAlgorithm solver) noexcept {
+core::sketch::SolverType Settings::solver() const noexcept { return general_.solver; }
+bool Settings::setSolver(const core::sketch::SolverType solver) noexcept {
     if (!validSolver(solver)) {
         return false;
     }
@@ -421,10 +420,10 @@ void Settings::setAutomaticConstraintsEnabled(const bool enabled) noexcept {
 }
 
 bool Settings::dontAskAgainForProjectAssociation() const noexcept {
-    return application_.dontAskAgainForProjectAssociation;
+    return general_.dontAskAgainForProjectAssociation;
 }
 void Settings::setDontAskAgainForProjectAssociation(const bool dontAskAgain) noexcept {
-    application_.dontAskAgainForProjectAssociation = dontAskAgain;
+    general_.dontAskAgainForProjectAssociation = dontAskAgain;
 }
 
 bool Settings::updateSettings(const SettingsChangePayload& payload) {
@@ -462,7 +461,7 @@ bool Settings::updateSettings(const SettingsChangePayload& payload) {
         }
         return false;
     case SettingsField::Solver:
-        if (const auto* value = std::get_if<SolverAlgorithm>(&payload.value)) {
+        if (const auto* value = std::get_if<core::sketch::SolverType>(&payload.value)) {
             return setSolver(*value);
         }
         return false;
