@@ -2,6 +2,41 @@
 
 #include <QMetaType>
 
+namespace {
+UI::SolverAlgorithm solverForUi(const core::sketch::SolverType solver) {
+    switch (solver) {
+    case core::sketch::SolverType::ML:
+        return UI::SolverAlgorithm::ML;
+    case core::sketch::SolverType::LevenbergMarquardt:
+        return UI::SolverAlgorithm::LM;
+    case core::sketch::SolverType::DogLeg:
+        return UI::SolverAlgorithm::DogLeg;
+    case core::sketch::SolverType::Newton:
+        return UI::SolverAlgorithm::Newton;
+    case core::sketch::SolverType::GaussNewton:
+        return UI::SolverAlgorithm::NewtonGauss;
+    default:
+        return UI::SolverAlgorithm::LM;
+    }
+}
+
+std::optional<core::sketch::SolverType> solverFromUi(const UI::SolverAlgorithm solver) {
+    switch (solver) {
+    case UI::SolverAlgorithm::ML:
+        return core::sketch::SolverType::ML;
+    case UI::SolverAlgorithm::LM:
+        return core::sketch::SolverType::LevenbergMarquardt;
+    case UI::SolverAlgorithm::DogLeg:
+        return core::sketch::SolverType::DogLeg;
+    case UI::SolverAlgorithm::Newton:
+        return core::sketch::SolverType::Newton;
+    case UI::SolverAlgorithm::NewtonGauss:
+        return core::sketch::SolverType::GaussNewton;
+    }
+    return std::nullopt;
+}
+}  // namespace
+
 namespace QtApp::Private {
 UI::SettingsData makeUiSettingsData(const Settings& settings) {
     UI::SettingsData result;
@@ -9,7 +44,7 @@ UI::SettingsData makeUiSettingsData(const Settings& settings) {
     result.setDefaultProjectsDirectory(pathToQString(settings.defaultProjectsDirectory()));
     result.setNotificationsEnabled(settings.notificationsEnabled());
     result.setHideConstraintRendering(settings.hideConstraintRendering());
-    result.setSolver(static_cast<UI::SolverAlgorithm>(settings.solver()));
+    result.setSolver(solverForUi(settings.solver()));
     result.setLanguage(static_cast<UI::UiLanguage>(settings.language()));
     result.setTheme(static_cast<UI::ThemeVariant>(settings.theme()));
     result.setGridEnabled(settings.gridEnabled());
@@ -87,17 +122,11 @@ std::optional<Settings::SettingsChangePayload> settingsChangeFromUi(
         if (!ok) {
             return std::nullopt;
         }
-        switch (static_cast<UI::SolverAlgorithm>(value)) {
-        case UI::SolverAlgorithm::ML:
-        case UI::SolverAlgorithm::LM:
-        case UI::SolverAlgorithm::DogLeg:
-        case UI::SolverAlgorithm::Newton:
-        case UI::SolverAlgorithm::NewtonGauss:
-            result.value = static_cast<Settings::SolverAlgorithm>(value);
-            break;
-        default:
+        const auto solver = solverFromUi(static_cast<UI::SolverAlgorithm>(value));
+        if (!solver.has_value()) {
             return std::nullopt;
         }
+        result.value = *solver;
         break;
     }
     case UI::SettingsField::Language: {

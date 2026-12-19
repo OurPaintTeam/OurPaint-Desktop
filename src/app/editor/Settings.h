@@ -5,6 +5,8 @@
 #include <variant>
 
 #include "ApplicationPaths.h"
+#include "SketchTypes.h"
+
 
 class Settings {
 public:
@@ -30,13 +32,7 @@ public:
         AutomaticConstraintsEnabled
     };
 
-    enum class SolverAlgorithm {
-        ML,
-        LM,
-        DogLeg,
-        Newton,
-        NewtonGauss
-    };
+    core::sketch::SolverType solverTypes;
 
     enum class UiLanguage {
         English,
@@ -53,7 +49,7 @@ public:
     struct SettingsChangePayload {
         SettingsCategory category{SettingsCategory::General};
         SettingsField field{SettingsField::DefaultProjectsDirectory};
-        std::variant<std::filesystem::path, bool, double, SolverAlgorithm, UiLanguage, ThemeVariant> value;
+        std::variant<std::filesystem::path, bool, double, core::sketch::SolverType, UiLanguage, ThemeVariant> value;
     };
 
     struct GeneralSettings {
@@ -63,9 +59,11 @@ public:
             app::ApplicationPaths::documentsDirectory()};
         bool notificationsEnabled{true};
         bool hideConstraintRendering{false};
-        SolverAlgorithm solver{SolverAlgorithm::LM};
+        core::sketch::SolverType solver{core::sketch::SolverType::LevenbergMarquardt};
         UiLanguage language{UiLanguage::English};
         ThemeVariant theme{ThemeVariant::Main};
+
+        bool dontAskAgainForProjectAssociation{false};
     };
 
     struct SnapSettings {
@@ -77,10 +75,6 @@ public:
 
         static constexpr double MINIMUM_STEP = 1.0;
         static constexpr double MAXIMUM_STEP = 20.0;
-    };
-
-    struct ApplicationSettings {
-        bool dontAskAgainForProjectAssociation{false};
     };
 
     Settings();
@@ -97,8 +91,8 @@ public:
     void setNotificationsEnabled(bool enabled) noexcept;
     bool hideConstraintRendering() const noexcept;
     void setHideConstraintRendering(bool hidden) noexcept;
-    SolverAlgorithm solver() const noexcept;
-    bool setSolver(SolverAlgorithm solver) noexcept;
+    core::sketch::SolverType solver() const noexcept;
+    bool setSolver(core::sketch::SolverType solver) noexcept;
     UiLanguage language() const noexcept;
     bool setLanguage(UiLanguage language) noexcept;
     ThemeVariant theme() const noexcept;
@@ -121,7 +115,6 @@ public:
 private:
     GeneralSettings general_;
     SnapSettings snap_;
-    ApplicationSettings application_;
 };
 
 #endif  // OURPAINT_SETTINGS_H_
