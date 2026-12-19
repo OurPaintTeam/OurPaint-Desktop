@@ -21,26 +21,26 @@
 using namespace QtApp::Private;
 namespace {
 struct SnapOptionAssociation {
-    UI::ConstraintOption option;
+    UI::SnapTool option;
     snap::SnapId id;
 };
 
 constexpr std::array SNAP_OPTION_ASSOCIATIONS{
-    SnapOptionAssociation{UI::ConstraintOption::Coincident, snap::SnapId::Coincident},
-    SnapOptionAssociation{UI::ConstraintOption::Rays, snap::SnapId::Rays},
-    SnapOptionAssociation{UI::ConstraintOption::Concentric, snap::SnapId::Concentric},
-    SnapOptionAssociation{UI::ConstraintOption::Collinear, snap::SnapId::Collinear},
-    SnapOptionAssociation{UI::ConstraintOption::Midpoint, snap::SnapId::Midpoint},
-    SnapOptionAssociation{UI::ConstraintOption::Quadrants, snap::SnapId::Quadrants},
-    SnapOptionAssociation{UI::ConstraintOption::Parallel, snap::SnapId::Parallel},
-    SnapOptionAssociation{UI::ConstraintOption::Perpendicular, snap::SnapId::Perpendicular},
-    SnapOptionAssociation{UI::ConstraintOption::Tangent, snap::SnapId::Tangent},
-    SnapOptionAssociation{UI::ConstraintOption::Horizontal, snap::SnapId::Horizontal},
-    SnapOptionAssociation{UI::ConstraintOption::Vertical, snap::SnapId::Vertical}
+    SnapOptionAssociation{UI::SnapTool::Coincident, snap::SnapId::Coincident},
+    SnapOptionAssociation{UI::SnapTool::Rays, snap::SnapId::Rays},
+    SnapOptionAssociation{UI::SnapTool::Concentric, snap::SnapId::Concentric},
+    SnapOptionAssociation{UI::SnapTool::Collinear, snap::SnapId::Collinear},
+    SnapOptionAssociation{UI::SnapTool::Midpoint, snap::SnapId::Midpoint},
+    SnapOptionAssociation{UI::SnapTool::Quadrants, snap::SnapId::Quadrants},
+    SnapOptionAssociation{UI::SnapTool::Parallel, snap::SnapId::Parallel},
+    SnapOptionAssociation{UI::SnapTool::Perpendicular, snap::SnapId::Perpendicular},
+    SnapOptionAssociation{UI::SnapTool::Tangent, snap::SnapId::Tangent},
+    SnapOptionAssociation{UI::SnapTool::Horizontal, snap::SnapId::Horizontal},
+    SnapOptionAssociation{UI::SnapTool::Vertical, snap::SnapId::Vertical}
 };
 
 const SnapOptionAssociation* snapOptionAssociationFor(const UI::ActionId actionId) {
-    const auto option = UI::constraintOptionForAction(actionId);
+    const auto option = UI::snapToolForAction(actionId);
     if (!option) {
         return nullptr;
     }
@@ -78,7 +78,7 @@ void QtApp::QtUIController::handleActionRequest(const UI::ActionRequest& request
     if (const SnapOptionAssociation* association = snapOptionAssociationFor(request.id)) {
         if (const auto* enabled = std::get_if<bool>(&request.payload)) {
             controller_.setSnapOption(association->id, *enabled);
-            uiManager_.setConstraintOptionActive(association->option, *enabled);
+            uiManager_.setSnapToolActive(association->option, *enabled);
         }
         return;
     }
