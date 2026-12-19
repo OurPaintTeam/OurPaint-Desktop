@@ -184,10 +184,9 @@ bool Settings::save() const {
               {"gridStep", snap_.gridStep},
               {"snapEnabled", snap_.snapEnabled},
               {"snapStep", snap_.snapStep},
-              {"automaticConstraintsEnabled", snap_.automaticConstraintsEnabled}}},
-            {"application",
-             {{"dontAskAgainForProjectAssociation",
-               general_.dontAskAgainForProjectAssociation}}}};
+              {"automaticConstraintsEnabled", snap_.automaticConstraintsEnabled}},
+             {"dontAskAgainForProjectAssociation",
+               general_.dontAskAgainForProjectAssociation}}};
 
         std::ofstream output(temporary, std::ios::binary | std::ios::trunc);
         if (!output) {
@@ -249,8 +248,7 @@ bool Settings::load() {
         }
         const Json json = Json::parse(input);
         if (!json.is_object() || json.at("version") != 1 ||
-            !json.at("general").is_object() || !json.at("snap").is_object() ||
-            !json.at("application").is_object()) {
+            !json.at("general").is_object() || !json.at("snap").is_object()) {
             return false;
         }
 
@@ -274,6 +272,8 @@ bool Settings::load() {
             !validDirectoryPath(general.defaultProjectsDirectory)) {
             return false;
         }
+        general.dontAskAgainForProjectAssociation =
+            generalJson.at("dontAskAgainForProjectAssociation").get<bool>();
 
         const Json& snapJson = json.at("snap");
         snap.gridEnabled = snapJson.at("gridEnabled").get<bool>();
@@ -288,8 +288,7 @@ bool Settings::load() {
         snap.gridStep = std::round(snap.gridStep);
         snap.snapStep = std::round(snap.snapStep);
 
-        general.dontAskAgainForProjectAssociation =
-            json.at("application").at("dontAskAgainForProjectAssociation").get<bool>();
+
 
         general_ = std::move(general);
         snap_ = std::move(snap);
