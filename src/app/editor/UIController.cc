@@ -5,6 +5,9 @@
 #include <utility>
 
 #include "DocumentView.h"
+#ifndef OURPAINT_WASM
+#include "ProjectFileAssociation.h"
+#endif
 
 using namespace app;
 
@@ -30,15 +33,36 @@ std::string UIController::documentName(DocumentId id) const {
     return document ? document->name() : std::string{};
 }
 
-bool UIController::renameDocument(DocumentId id, const std::string& name) {
+FileResult<bool> UIController::renameDocument(
+    const std::filesystem::path& path, const std::string& name) {
+    return renameRecentDocumentFile(path, name);
+}
+
+FileResult<bool> UIController::renameDocument(
+    DocumentId id, const std::string& name) {
+    using Result = FileResult<bool>;
+
     auto* document = manager_.at(id);
     if (!document || name.empty()) {
-        return false;
+        return Result::failure(FileError{
+            {},
+            FileStage::ValidatePath,
+            std::make_error_code(std::errc::invalid_argument),
+            {}
+        });
     }
-    if (std::as_const(*document).name() != name) {
-        document->name() = name;
+
+    const auto path = documentPath(id);
+    if (!path.empty()) {
+        return renameDocument(path, name);
     }
-    return true;
+
+    if (std::as_const(*document).name() == name) {
+        return Result::success(false);
+    }
+
+    document->name() = name;
+    return Result::success(true);
 }
 
 ViewId UIController::createDocumentView(DocumentId id) {
@@ -177,12 +201,50 @@ void UIController::requestRedraw(ViewId view) {
     }
 }
 
+void UIController::setSnapOption(const snap::SnapId, const bool) {
+    // Snap option behavior will be added to the application controller later.
+}
+
 void UIController::endInteractions() {
     for (auto& [id, view] : views_) {
         view->editorSession_.activeTool()->cancel();
         requestRedraw(id);
     }
 }
+
+void UIController::exportDocument(DocumentId document,
+        FileFormat& format) {
+
+}
+
+void UIController::cancelActionDocument(DocumentId document,
+        CancelType& type) {}
+
+bool UIController::updateSettings(const Settings::SettingsChangePayload& payload) {
+    if (!settings_.updateSettings(payload)) {
+        return false;
+    }
+    return settings_.save();
+}
+
+#ifndef OURPAINT_WASM
+bool UIController::isProjectFileAssociationSupported() const {
+    return ProjectFileAssociation::isSupported();
+}
+
+bool UIController::isProjectFileAssociationRegistered() const {
+    return ProjectFileAssociation::isRegistered();
+}
+
+bool UIController::registerProjectFileAssociation() const {
+    return ProjectFileAssociation::registerApplication();
+}
+#endif
+
+void UIController::saveSetting() {
+    settings_.save();
+}
+
 
 std::vector<ViewId> UIController::documentViews(DocumentId document) const {
     std::vector<ViewId> result;
