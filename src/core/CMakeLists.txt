@@ -26,8 +26,8 @@ add_library(ourpaint_core
         saveload/FileOurP.cc
         saveload/requirementInFile.cc
         saveload/requirementInJson.cc
-        saveload/SaveLoadJson.cc
-        saveload/objectInJson.cc
+#        saveload/SaveLoadJson.cc
+#        saveload/objectInJson.cc
 
         # /objects/
         objects/GeometricObjects.cc
@@ -48,7 +48,6 @@ add_library(ourpaint_core
 
 
         # /
-        ExceptionGuard.h
 #        Scene.h
 #        Scene.cc
 )

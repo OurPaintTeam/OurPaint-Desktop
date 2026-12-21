@@ -2,11 +2,13 @@
 #define OURPAINT_WRAPPERS_UTILS_H_
 
 #include <glad/gl.h>
+
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
-#include "Types.h"
 #include <string>
+
+#include "Base.h"
 
 namespace render {
 

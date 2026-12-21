@@ -16,7 +16,10 @@ struct ViewportStyle;
 // The controller owns the scene. Its layer IDs must outlive the builder.
 class RenderSceneBuilder {
 public:
-    RenderSceneBuilder(app::SketchPrimitives& primitives, const OverlayModel& overlay, const app::ViewportStyle& style, render::RenderScene& scene,
+    RenderSceneBuilder(app::SketchPrimitives& primitives,
+                       const OverlayModel& overlay,
+                       const app::ViewportStyle& style,
+                       render::RenderScene& scene,
                        const app::ConstraintLayout& constraints);
 
     void rebuild();
@@ -24,6 +27,7 @@ public:
 
 private:
     void buildGrid();
+    void buildAxes();
     void buildSketch();
     void buildPreview();
     void buildConstraints();

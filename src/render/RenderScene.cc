@@ -50,6 +50,7 @@ PointInstance makeInstance(const Point& point) {
 void RenderScene::invalidateContents(const LayerData& layer) {
     edgesDirty_ |= !layer.edges.empty();
     pointsDirty_ |= !layer.points.empty();
+    textsDirty_ |= !layer.texts.empty();
 }
 
 LayerId RenderScene::createLayer(const LayerStyle& style) {
@@ -80,8 +81,12 @@ bool RenderScene::clearLayer(LayerId id) {
     for (PointId pointId : it->second.points) {
         points_.erase(pointId);
     }
+    for (TextId textId : it->second.texts) {
+        texts_.erase(textId);
+    }
     it->second.edges.clear();
     it->second.points.clear();
+    it->second.texts.clear();
     return true;
 }
 
@@ -182,20 +187,57 @@ bool RenderScene::removePoint(PointId id) {
     return true;
 }
 
+TextId RenderScene::addText(LayerId layer, const Text& text) {
+    auto layerIt = layers_.find(layer);
+    if (layerIt == layers_.end()) {
+        return TextId{0};
+    }
+    const TextId id{++textIdGen_};
+    texts_.emplace(id, TextEntry{layer, text});
+    layerIt->second.texts.insert(id);
+    textsDirty_ |= layerIt->second.style.visible;
+    return id;
+}
+
+bool RenderScene::updateText(TextId id, const Text& text) {
+    auto it = texts_.find(id);
+    if (it == texts_.end()) {
+        return false;
+    }
+    it->second.text = text;
+    textsDirty_ |= layers_.at(it->second.layer).style.visible;
+    return true;
+}
+
+bool RenderScene::removeText(TextId id) {
+    auto it = texts_.find(id);
+    if (it == texts_.end()) {
+        return false;
+    }
+    auto& layer = layers_.at(it->second.layer);
+    layer.texts.erase(id);
+    texts_.erase(it);
+    textsDirty_ |= layer.style.visible;
+    return true;
+}
+
 void RenderScene::clear() {
     layers_.clear();
     edges_.clear();
     points_.clear();
+    texts_.clear();
     edgesDirty_ = !data_.edgeInstances.empty();
     pointsDirty_ = !data_.pointInstances.empty();
+    textsDirty_ = !data_.texts.empty();
 }
 
 const RenderData& RenderScene::renderData() {
-    if (layersDirty_ || edgesDirty_ || pointsDirty_) {
+    if (layersDirty_ || edgesDirty_ || pointsDirty_ || textsDirty_) {
         compileRenderData();
         layersDirty_ = false;
         edgesDirty_ = false;
         pointsDirty_ = false;
+        textsDirty_ = false;
     }
     return data_;
 }
@@ -204,7 +246,7 @@ void RenderScene::compileRenderData() {
     std::vector<LayerId> sortedLayers;
     sortedLayers.reserve(layers_.size());
     for (const auto& [id, layer] : layers_) {
-        if (layer.style.visible && (!layer.edges.empty() || !layer.points.empty())) {
+        if (layer.style.visible && (!layer.edges.empty() || !layer.points.empty() || !layer.texts.empty())) {
             sortedLayers.push_back(id);
         }
     }
@@ -218,6 +260,7 @@ void RenderScene::compileRenderData() {
     data_.layers.reserve(sortedLayers.size());
     std::size_t edgeCount = 0;
     std::size_t pointCount = 0;
+    std::size_t textCount = 0;
     for (LayerId id : sortedLayers) {
         const auto& layer = layers_.at(id);
         data_.layers.push_back({
@@ -225,9 +268,11 @@ void RenderScene::compileRenderData() {
             layer.style.space,
             {edgeCount, layer.edges.size()},
             {pointCount, layer.points.size()},
+            {textCount, layer.texts.size()}
         });
         edgeCount += layer.edges.size();
         pointCount += layer.points.size();
+        textCount += layer.texts.size();
     }
 
     if (edgesDirty_) {
@@ -250,6 +295,17 @@ void RenderScene::compileRenderData() {
             }
         }
         data_.pointRevision = nextRevision();
+    }
+
+    if (textsDirty_) {
+        data_.texts.clear();
+        data_.texts.reserve(textCount);
+        for (LayerId id : sortedLayers) {
+            for (TextId textId : layers_.at(id).texts) {
+                data_.texts.push_back(texts_.at(textId).text);
+            }
+        }
+        data_.textRevision = nextRevision();
     }
 }
 

@@ -18,7 +18,10 @@ struct GeometryPickResult {
 };
 
 struct DimensionPickResult {
-    enum class Part { Label, Body };
+    enum class Part {
+        Label,
+        Body
+    };
     core::sketch::ConstraintId constraint;
     Part part;
     glm::dvec2 labelCenter;

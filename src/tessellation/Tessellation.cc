@@ -19,7 +19,9 @@ using std::size_t;
 constexpr size_t kMaxSegments = 65536;
 constexpr double kFullTurn = 2.0 * std::numbers::pi;
 
-bool positiveFinite(double value) { return value > 0.0 && std::isfinite(value); }
+bool positiveFinite(double value) {
+    return value > 0.0 && std::isfinite(value);
+}
 
 Polyline circularSegments(Vec2 center, double radius, Vec2 start, Vec2 end, double sweep, double maxDeviation) {
     // Sagitta = 2r sin^2(step / 4). Avoid subtracting a small tolerance from a large radius.

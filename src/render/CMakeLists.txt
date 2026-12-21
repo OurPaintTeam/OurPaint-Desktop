@@ -24,6 +24,7 @@ add_library(ourpaint_render STATIC
         Camera3D.cc
         Wrappers.cc
         RenderScene.cc
+        TextSystem.cc
         "${shader_header}"
 )
 
@@ -35,5 +36,6 @@ target_include_directories(ourpaint_render PUBLIC
 target_link_libraries(ourpaint_render PUBLIC
         glad
         glm::glm
+        PRIVATE freetype
         ${OPENGL_LIB}
 )

@@ -37,7 +37,6 @@ target_include_directories(ourpaint_editor PUBLIC
 target_link_libraries(ourpaint_editor PUBLIC
         ourpaint_document
         ourpaint_render
+        ourpaint_tessellation
         ourpaint_core
-    PRIVATE
-        OurPaint::Tessellation
 )

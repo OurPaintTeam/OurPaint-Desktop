@@ -68,6 +68,7 @@ private:
     const ViewportStyle& viewportStyle_;
     render::RenderScene renderScene_;
     RenderSceneBuilder builder_;
+    render::text::TextSystem textSystem_;
     render::OpenGLRenderer renderer_;
 
     std::function<void()> redrawSiblings_;

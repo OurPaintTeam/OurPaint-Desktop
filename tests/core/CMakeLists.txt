@@ -11,7 +11,7 @@ add_ourpaint_test(SketchGTEST SketchGTEST.cc)
 target_link_libraries(SketchGTEST PRIVATE OurPaint::Sketch)
 
 add_ourpaint_test(TessellationGTEST TessellationGTEST.cc)
-target_link_libraries(TessellationGTEST PRIVATE OurPaint::Tessellation)
+target_link_libraries(TessellationGTEST PRIVATE ourpaint_tessellation)
 
 add_ourpaint_test(SymmetricGTEST SymmetricGTEST.cc)
 target_link_libraries(SymmetricGTEST PRIVATE OurPaint::Sketch)

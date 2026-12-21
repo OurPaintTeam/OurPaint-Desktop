@@ -5,17 +5,9 @@
 #include <cstdint>
 #include <vector>
 
+#include "Base.h"
+
 namespace render {
-
-enum class DepthMode {
-    Tested,
-    AlwaysOnTop  // Skip depth tests and writes. Later layers can still draw over this one.
-};
-
-enum class CoordinateSpace {
-    World,
-    Screen  // Logical pixels from the top left. Z is NDC depth in [-1, 1].
-};
 
 struct EdgeInstance {
     float a[3];
@@ -52,16 +44,19 @@ struct RenderLayer {
     CoordinateSpace space = CoordinateSpace::World;
     InstanceRange edges;
     InstanceRange points;
+    InstanceRange texts;
 };
 
 struct RenderData {
     std::vector<EdgeInstance> edgeInstances;
     std::vector<PointInstance> pointInstances;
+    std::vector<Text> texts;
     std::vector<RenderLayer> layers;
 
     // Opaque buffer versions shared across scenes. Zero disables upload caching.
     std::uint64_t edgeRevision = 0;
     std::uint64_t pointRevision = 0;
+    std::uint64_t textRevision = 0;
 };
 
 }

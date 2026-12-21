@@ -43,12 +43,12 @@ add_executable(ourpaint_imgui
 target_include_directories(ourpaint_imgui PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 
 if (MINGW)
-    target_link_options(ourpaint_imgui PRIVATE
-        -static
-        -static-libgcc
-        -static-libstdc++
-        -s
-    )
+#    target_link_options(ourpaint_imgui PRIVATE
+#        -static
+#        -static-libgcc
+#        -static-libstdc++
+#        -s
+#    )
 endif()
 
 target_link_libraries(ourpaint_imgui PUBLIC

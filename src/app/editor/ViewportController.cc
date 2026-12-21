@@ -11,8 +11,12 @@ namespace {
 constexpr float kInitialUnitsPerPixel = 0.01f;
 }
 
-ViewportController::ViewportController(render::Camera3D& camera, OverlayModel& overlay, SketchEditor& session, core::Document& document,
-                                       const ViewportStyle& style, ConstraintLayout& constraintLayout,
+ViewportController::ViewportController(render::Camera3D& camera,
+                                       OverlayModel& overlay,
+                                       SketchEditor& session,
+                                       core::Document& document,
+                                       const ViewportStyle& style,
+                                       ConstraintLayout& constraintLayout,
                                        const ConstraintPresentationState& constraintPresentation)
     : camera_(camera),
       editorSession_(session),
@@ -20,7 +24,9 @@ ViewportController::ViewportController(render::Camera3D& camera, OverlayModel& o
       constraintLayout_(constraintLayout),
       constraintPresentation_(constraintPresentation),
       viewportStyle_(style),
-      builder_(session.primitives(), overlay, style, renderScene_, constraintLayout) {
+      builder_(session.primitives(), overlay, style, renderScene_, constraintLayout),
+      textSystem_(),
+      renderer_(textSystem_) {
     camera_.setPerspective();
     camera_.setStandardView(render::StandardView::Top);
     camera_.setTarget({0, 0, 0});

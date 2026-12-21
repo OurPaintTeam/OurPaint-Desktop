@@ -7,44 +7,8 @@
 #include <unordered_map>
 
 #include "RenderData.h"
-#include "Types.h"
 
 namespace render {
-
-struct EdgeId {
-    uint32_t value = 0;
-    auto operator<=>(const EdgeId&) const = default;
-    explicit operator bool() const { return value != 0; }
-};
-
-struct PointId {
-    uint32_t value = 0;
-    auto operator<=>(const PointId&) const = default;
-    explicit operator bool() const { return value != 0; }
-};
-
-struct LayerId {
-    uint32_t value = 0;
-    bool operator==(const LayerId&) const = default;
-    explicit operator bool() const { return value != 0; }
-};
-
-struct LayerStyle {
-    int order = 0;  // Ascending, with ties resolved by creation order.
-    bool visible = true;
-
-    DepthMode depthMode = DepthMode::Tested;
-    CoordinateSpace space = CoordinateSpace::World;
-
-    bool operator==(const LayerStyle&) const = default;
-};
-
-struct IdHash {
-    template <typename T>
-    std::size_t operator()(const T& id) const noexcept {
-        return std::hash<uint32_t>{}(id.value);
-    }
-};
 
 class RenderScene {
 public:
@@ -66,6 +30,11 @@ public:
     bool updatePoint(PointId id, const Point& point);
     bool removePoint(PointId id);
 
+    // RenderScene
+    TextId addText(LayerId layer, const Text& text);
+    bool updateText(TextId id, const Text& text);
+    bool removeText(TextId id);
+
     // Remove all layers and their contents. Issued IDs are not reset.
     void clear();
     // The scene owns this data. Request it again after editing the scene.
@@ -77,6 +46,7 @@ private:
         // Keep overlapping translucent primitives in creation order.
         std::set<EdgeId> edges;
         std::set<PointId> points;
+        std::set<TextId> texts;
     };
 
     struct EdgeEntry {
@@ -89,21 +59,29 @@ private:
         Point point;
     };
 
+    struct TextEntry {
+        LayerId layer;
+        Text text;
+    };
+
     void invalidateContents(const LayerData& layer);
     void compileRenderData();
 
     RenderData data_;
-    std::unordered_map<LayerId, LayerData, IdHash> layers_;
-    std::unordered_map<EdgeId, EdgeEntry, IdHash> edges_;
+    std::unordered_map<LayerId, LayerData,  IdHash> layers_;
+    std::unordered_map<EdgeId,  EdgeEntry,  IdHash> edges_;
     std::unordered_map<PointId, PointEntry, IdHash> points_;
+    std::unordered_map<TextId,  TextEntry,  IdHash> texts_;
 
     uint32_t layerIdGen_ = 0;
-    uint32_t edgeIdGen_ = 0;
+    uint32_t edgeIdGen_  = 0;
     uint32_t pointIdGen_ = 0;
+    uint32_t textIdGen_  = 0;
 
     bool layersDirty_ = false;
-    bool edgesDirty_ = false;
+    bool edgesDirty_  = false;
     bool pointsDirty_ = false;
+    bool textsDirty_  = false;
 };
 
 }

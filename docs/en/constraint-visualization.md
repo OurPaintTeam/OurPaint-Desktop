@@ -12,10 +12,11 @@ which requests a redraw of every open view. Each `DocumentView` owns its
 `app::ConstraintPresentationState` and `app::ConstraintLayout`. Its viewport controller
 updates the layout from Sketch, `SketchProjection`, `ViewportStyle::constraintMarker`,
 a const reference to presentation state, and an optional `render::text::TextMeasurer`.
-The edge and point renderer currently omits text. The layout skips numeric
-dimensions and their hit targets when metrics are absent. `RenderSceneBuilder` receives a const
-reference to that same layout and converts its primitives into the constraints
-layer. It does not interpret constraint types or decide where symbols belong.
+The current controller omits the measurer, so the layout skips numeric dimensions
+and their hit targets. `RenderSceneBuilder` reads that same layout and emits
+the marker geometry. It currently skips `marker.labels`. The
+[viewport text proposal](../ru/render-text-architecture.md) describes how to
+enable drawing and picking together.
 `SketchEditor` passes a const layout reference and a mutable presentation-state
 reference to `CursorTool`. Both remain owned by the view and outlive its tools.
 
@@ -34,26 +35,20 @@ picking is connected to CursorTool; general constraint selection remains future 
 All layout coordinates, sizes, and hit radii are logical screen pixels with a
 top-left origin. Glyph lengths, point-ring radii and offsets stay constant under
 zoom and follow display DPI. Inset circle/arc radii follow the underlying geometry.
-The scene builder alone converts positions to framebuffer pixels with a
-bottom-left origin, scaling stroke width, dot radius, and edge softness by
-devicePixelRatio. Strokes become `render::LineBatch` values; dots become
-`render::MarkerBatch` values grouped by visible radius. Circle and arc outlines
-become `render::CircleBatch` and `render::ArcBatch` with the same stroke style.
-Labels become centered `render::TextBatch` entries with the same color. The
-adapter scales their anchors and font height by DPR and negates their screen
-rotation when flipping Y. Text is drawn after the other primitives in the layer.
+The builder passes these logical coordinates directly to the screen layer.
+Strokes become edges, dots become points with a diameter of twice their
+radius, and tessellated circles and arcs become edges. The renderer uses
+the logical viewport for projection and the framebuffer size for `glViewport`.
+Label centers, font heights and rotations follow the same top-left convention.
+Preserve the rotation sign and leave device-pixel scaling to the renderer.
 `OverlayModel::hoveredDimension` and `draggedDimension` provide transient feedback.
-The builder batches primitives by normal, hovered, selected or dragged color,
-matching ConstraintId membership. Selected dimensions use the geometry selection
-color. Highlighting does not change stroke width or hit regions.
-Zero stroke width is
-valid: the renderer can draw the stroke using edge softness.
+The builder chooses the dragged, selected, hovered or normal color in that
+order by constraint ID. Highlighting preserves stroke width and hit regions.
 
 Arc angles are counterclockwise radians from screen-right in a right/up basis:
 `center + radius * (cos(angle), -sin(angle))` gives a logical screen position.
-The adapter flips the center's Y, but keeps the angles unchanged for the renderer's
-bottom-left origin. The circle/arc shader uses scale 1 for Screen layers because
-their radii are already in framebuffer pixels; World layers use camera zoom.
+The builder keeps the center and reverses the angular sweep for tessellation
+in screen coordinates. Label rotation already uses screen coordinates.
 
 ## Placement and symbols
 
@@ -147,22 +142,21 @@ the label, reads optional placement, then emits ordinary primitives.
 
 `makeLabel()` displays the stored target value, not a fresh measurement of possibly
 unsolved geometry. Angles are converted from radians to degrees. Formatting uses
-six significant digits by default, with no length-unit suffix. The current font
-atlas is ASCII-only, so Radius, Diameter and Angle use `R`, `D` and `deg` instead
-of Unicode symbols. These are presentation choices, not solver semantics.
+six significant digits by default, with no length-unit suffix. Radius, Diameter
+and Angle retain the `R`, `D` and `deg` notation of the previous renderer.
 `DimensionMarkerStyle` groups text height, offset, gap, arrow size, extension
 settings and precision; all lengths are logical pixels.
 
-The dimension layout assumes an orthographic top view. Geometric markers use
-projected positions in tilted views as well. A future text pass must share
-glyph advances, bearings and scale with the layout's text measurer.
+The dimension layout requires an orthographic top view with +Y up.
+`ViewportController` starts in perspective. `resetView()` restores the
+orthographic top view. Geometric markers also work in tilted views.
 
-Layout support does not imply solver support. `Length` is actively created by
-`ConstraintActions` when the Dimension tool selects one whole line. Radius and
-Diameter are advertised and validated by Sketch but currently have no cases in
-its solver adapter. Whole-line/whole-line Distance is rejected by validation;
-some other accepted Distance reference combinations also lack matching adapter
-handling. Their visualization is prepared without changing those Core behaviors.
+Layout and solver support differ. The layout can format both radius and
+diameter labels. The current [solver adapter](../../src/core/sketch/Sketch.cc)
+adds a radius constraint for a circle and leaves the diameter case empty.
+The layout can also draw a distance between parallel lines, although Sketch
+validation rejects two whole lines for Distance. Label rendering leaves these
+Core behaviors unchanged.
 
 ## User placement state
 
@@ -273,7 +267,7 @@ Keep the steps as ordinary functions; no per-constraint class hierarchy is neede
    public IDs and attachment so future selection can map the visual back to Sketch.
 4. Reuse `strokes`, `dots`, `circles`, `arcs` and `labels` where possible. Adding a new primitive
    requires a value type in `ConstraintLayout.h` and conversion in
-   `RenderSceneBuilder::buildConstraintsMarkers()`. The builder must stay independent
+   `RenderSceneBuilder::buildConstraints()`. The builder must stay independent
    of constraint types. Backend changes are needed only for generic rendering support.
 5. Extend dimensions in `DimensionLayout.cc`: resolve references, use `makeLabel()`,
    and reuse `linearDimension()` when the geometry permits it. Keep optional user
@@ -284,19 +278,17 @@ Keep the steps as ordinary functions; no per-constraint class hierarchy is neede
 line slots, pixel offsets, measured text gaps, explicit placement, degenerate
 dimensions and zoom/DPI independence. A deterministic `TestTextMeasurer` keeps
 these tests independent of installed fonts and a graphics context.
-`DimensionInteractionGTEST.cc`, registered in the CursorToolGTEST target, covers
-rotated-label and arc picking, hit priorities, gesture offsets, commit/cancel,
-camera changes, deleted targets and preservation of Sketch geometry.
+Integration coverage for label drawing, rotated picking and dragging is
+part of the proposed text work.
 
 ## Decisions to revisit
 
 - Validate each complete dimension definition through Sketch::supportsConstraint
   before exposing the remaining dimension commands. Do not infer semantic support
   from this presentation module.
-- Text currently uses one fixed bitmap font and a minimal measurement interface.
-  Move font metrics into a shared CPU font service when multiple fonts, Unicode,
-  shaping or sharper HiDPI rasterization are needed. `TextStyle` also has unused
-  font/point-size fields and two competing color representations.
+- Keep the measurement and drawing paths consistent when adding fonts,
+  shaping or HiDPI rasterization. The measured rectangle controls both
+  the gap in the dimension line and the label's hit region.
 - Decide document units, numeric formatting and dimension notation explicitly.
   The current target-value labels and ASCII prefixes are intentionally basic.
 - Placement history, document persistence and cleanup of deleted constraint IDs

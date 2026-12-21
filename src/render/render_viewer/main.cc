@@ -93,7 +93,10 @@ int main() {
 
     glfwSwapInterval(1); // On V-Sync
 
-    OpenGLRenderer renderer;
+    text::TextSystem textSystem;
+    //textSystem.loadFont();
+
+    OpenGLRenderer renderer(textSystem);
     if (!renderer.init()) {
         std::cout << "Failed to init renderer\n";
         return -1;

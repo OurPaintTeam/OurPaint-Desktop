@@ -63,10 +63,7 @@ RenderSceneBuilder::RenderSceneBuilder(app::SketchPrimitives& primitives, const 
       markers_(scene.createLayer({.order = 50, .depthMode = DepthMode::AlwaysOnTop, .space = CoordinateSpace::Screen})),
       screen_(scene.createLayer({.order = 60, .depthMode = DepthMode::AlwaysOnTop, .space = CoordinateSpace::Screen})) {
     buildGrid();
-    const auto axes = scene_.createLayer({.order = 5});
-    scene_.addEdge(axes, {{0, 0, 0}, {1, 0, 0}, {{1, 0, 0, 1}, 2.0f}});
-    scene_.addEdge(axes, {{0, 0, 0}, {0, 1, 0}, {{0, 1, 0, 1}, 2.0f}});
-    scene_.addEdge(axes, {{0, 0, 0}, {0, 0, 1}, {{0, 0.4f, 1, 1}, 2.0f}});
+    buildAxes();
 }
 
 void RenderSceneBuilder::buildGrid() {
@@ -82,6 +79,13 @@ void RenderSceneBuilder::buildGrid() {
         scene_.addEdge(grid_, {{-extent, coordinate, 0}, {extent, coordinate, 0}, stroke});
         scene_.addEdge(grid_, {{coordinate, -extent, 0}, {coordinate, extent, 0}, stroke});
     }
+}
+
+void RenderSceneBuilder::buildAxes() {
+    const auto axes = scene_.createLayer({.order = 5});
+    scene_.addEdge(axes, {{0, 0, 0}, {1, 0, 0}, {{1, 0, 0, 1}, 2.0f}});
+    scene_.addEdge(axes, {{0, 0, 0}, {0, 1, 0}, {{0, 1, 0, 1}, 2.0f}});
+    scene_.addEdge(axes, {{0, 0, 0}, {0, 0, 1}, {{0, 0.4f, 1, 1}, 2.0f}});
 }
 
 void RenderSceneBuilder::rebuild() {
@@ -102,9 +106,13 @@ void RenderSceneBuilder::rebuild() {
 
 void RenderSceneBuilder::buildSketch() {
     const auto& marker = style_.baseMarker;
-    const bool rebuildBase = revision_ != primitives_.revision() || lineStyle_ != style_.baseLine || circleStyle_ != style_.baseCircle ||
-                             constructionColor_ != style_.constructionColor || pointStyle_.color != marker.color || pointStyle_.sizePx != marker.sizePx ||
-                             pointStyle_.featherPx != marker.featherPx;
+    const bool rebuildBase = revision_              != primitives_.revision()   ||
+                             lineStyle_             != style_.baseLine          ||
+                             circleStyle_           != style_.baseCircle        ||
+                             constructionColor_     != style_.constructionColor ||
+                             pointStyle_.color      != marker.color             ||
+                             pointStyle_.sizePx     != marker.sizePx            ||
+                             pointStyle_.featherPx  != marker.featherPx;
     if (rebuildBase) {
         scene_.clearLayer(geometry_);
         scene_.clearLayer(points_);
@@ -125,7 +133,7 @@ void RenderSceneBuilder::buildSketch() {
             auto stroke = circular ? circleStyle_ : lineStyle_;
             if (curve.construction) {
                 stroke.color = constructionColor_;
-                stroke.pattern = render::StipplePattern::DASH;
+                stroke.pattern = render::StipplePattern::DASH_DOT_DOT;
             }
             addCurve(scene_, geometry_, primitives_, curve, stroke);
         }

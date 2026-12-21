@@ -12,7 +12,7 @@
 #include "ConstraintMarkerStyle.h"
 #include "ConstraintPresentationState.h"
 #include "sketch/Sketch.h"
-#include "text/TextMeasurer.h"
+#include "TextSystem.h"
 
 namespace app {
 namespace {

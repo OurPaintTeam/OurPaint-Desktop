@@ -3,24 +3,23 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/type_ptr.hpp>
 #include <initializer_list>
 #include <limits>
 #include <numeric>
 #include <stdexcept>
 #include <type_traits>
 
-#include <glm/gtc/matrix_transform.hpp>
-#include <glm/gtc/type_ptr.hpp>
-
+#include "Base.h"
 #include "Shaders.h"
-#include "Types.h"
 
 namespace render {
 namespace {
 
-constexpr int patternResolution = 1024;
-constexpr int patternCount = static_cast<int>(StipplePattern::LAST) + 1;
-using Pattern = std::array<float, patternResolution>;
+constexpr int kPatternResolution = 1024;
+constexpr int kPatternCount = static_cast<int>(StipplePattern::LAST) + 1;
+using Pattern = std::array<float, kPatternResolution>;
 
 // Each pair is an ink length followed by a gap. A zero-length dash is a round dot.
 Pattern makePattern(std::initializer_list<float> lengths) {
@@ -31,8 +30,8 @@ Pattern makePattern(std::initializer_list<float> lengths) {
     for (float length : lengths) {
         const float end = start + length;
         if (gap) {
-            for (int i = 0; i < patternResolution; ++i) {
-                const float position = period * i / patternResolution;
+            for (int i = 0; i < kPatternResolution; ++i) {
+                const float position = period * i / kPatternResolution;
                 if (position > start && position < end) {
                     samples[i] = std::min(position - start, end - position) / period;
                 }
@@ -46,7 +45,7 @@ Pattern makePattern(std::initializer_list<float> lengths) {
 
 void uploadPatterns() {
     // Layer order follows StipplePattern. A zero distance everywhere gives a solid line.
-    const std::array<Pattern, patternCount> patterns = {
+    const std::array<Pattern, kPatternCount> patterns = {
         Pattern{},                                  // CONTINUOUS
         makePattern({1, 2}),                        // SHORT_DASH
         makePattern({1, 1}),                        // DASH
@@ -57,7 +56,7 @@ void uploadPatterns() {
         makePattern({1, 2}),                        // FREEHAND fallback
         makePattern({1, 2}),                        // ZIGZAG fallback
     };
-    glTexImage2D(GL_TEXTURE_1D_ARRAY, 0, GL_R32F, patternResolution, patternCount, 0, GL_RED, GL_FLOAT, patterns.data());
+    glTexImage2D(GL_TEXTURE_1D_ARRAY, 0, GL_R32F, kPatternResolution, kPatternCount, 0, GL_RED, GL_FLOAT, patterns.data());
     glTexParameteri(GL_TEXTURE_1D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_1D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_1D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT);
@@ -89,6 +88,8 @@ void setDepthMode(DepthMode mode) {
 }
 
 }  // namespace
+
+OpenGLRenderer::OpenGLRenderer(text::TextSystem& textSystem) : textSystem_(textSystem) {}
 
 OpenGLRenderer::~OpenGLRenderer() {
     shutdown();
@@ -300,6 +301,25 @@ void OpenGLRenderer::renderPoints(InstanceRange range, const glm::mat4& mvp, glm
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     glBindVertexArray(0);
     pointShader_.disable();
+}
+
+bool OpenGLRenderer::initTextPipeline() {
+
+}
+void OpenGLRenderer::renderTexts(const RenderData& data, const Camera3D& camera) {
+
+    for (const Text& text : data.texts) {
+        auto run = textSystem_.layout(text.utf8Text, text.style.heightPx);
+        if (!run) {
+            continue;
+        }
+
+        for (const auto& glyph : run->glyphs) {
+            // Find or upload the glyph in the GPU atlas.
+            // Calculate the local quad using bitmap bearings.
+            // Append a GlyphInstance.
+        }
+    }
 }
 
 }  // namespace render

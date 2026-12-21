@@ -5,13 +5,14 @@
 
 #include "Camera3D.h"
 #include "RenderData.h"
+#include "TextSystem.h"
 #include "Wrappers.h"
 
 namespace render {
 
 class OpenGLRenderer {
 public:
-    OpenGLRenderer() = default;
+    explicit OpenGLRenderer(text::TextSystem& textSystem);
     ~OpenGLRenderer();
     OpenGLRenderer(const OpenGLRenderer&) = delete;
     OpenGLRenderer& operator=(const OpenGLRenderer&) = delete;
@@ -48,6 +49,12 @@ private:
 
     bool initPointPipeline();
     void renderPoints(InstanceRange range, const glm::mat4& mvp, glm::vec2 viewportPx);
+
+    // Texts
+    text::TextSystem& textSystem_;
+
+    bool initTextPipeline();
+    void renderTexts(const RenderData& data, const Camera3D& camera);
 };
 
 }
