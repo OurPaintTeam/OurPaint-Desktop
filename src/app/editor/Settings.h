@@ -32,7 +32,8 @@ public:
         AutomaticConstraintsEnabled
     };
 
-    core::sketch::SolverType solverTypes;
+    using SolverType = core::sketch::SolverType;
+    SolverType solverType;
 
     enum class UiLanguage {
         English,
