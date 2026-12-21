@@ -84,6 +84,11 @@ bool QtApp::Application::trySendToRunningInstance(const QStringList& paths) {
         return false;
     }
 
+    // A launch without files only checks whether another process owns the listener.
+    if (paths.isEmpty()) {
+        return true;
+    }
+
     QDataStream stream(&socket);
     stream << paths;
     socket.flush();
@@ -92,14 +97,14 @@ bool QtApp::Application::trySendToRunningInstance(const QStringList& paths) {
 
 bool QtApp::Application::setupSingleInstance(const QStringList& paths) {
     if (trySendToRunningInstance(paths)) {
-        return false;
+        return paths.isEmpty();
     }
 
     SERVER_ = std::make_unique<QLocalServer>();
     SERVER_->setSocketOptions(QLocalServer::UserAccessOption);
     if (!SERVER_->listen(QString::fromLatin1(SINGLE_INSTANCE_SERVER_NAME))) {
         if (trySendToRunningInstance(paths)) {
-            return false;
+            return paths.isEmpty();
         }
         if (SERVER_->serverError() == QAbstractSocket::AddressInUseError) {
             QLocalServer::removeServer(QString::fromLatin1(SINGLE_INSTANCE_SERVER_NAME));
