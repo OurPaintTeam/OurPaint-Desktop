@@ -170,7 +170,7 @@ bool Settings::save() const {
     temporary += ".tmp";
     try {
         const Json json{
-            {"version", 1},
+            {"version", 2},
             {"general",
              {
              {"defaultScriptsDirectory", pathToUtf8(general_.defaultScriptsDirectory)},
@@ -252,7 +252,7 @@ bool Settings::load() {
         }
 
         const Json json = Json::parse(input);
-        if (!json.is_object() || json.at("version") != 1 ||
+        if (!json.is_object() || json.at("version") != 2 ||
             !json.at("general").is_object() || !json.at("snap").is_object()) {
             return false;
         }
