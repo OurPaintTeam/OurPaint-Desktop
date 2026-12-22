@@ -31,7 +31,7 @@ def inspect_binary(binary):
         external = [name for name in libraries if name.startswith(("libQt", "libstdc++", "libgcc_s"))]
     if external:
         raise RuntimeError(f"Unexpected shared libraries in {binary.name}: {external}")
-    if binary.stem == "OurPaint":
+    if binary.stem == "ourpaint":
         plugin = "QWindowsIntegrationPlugin" if os.name == "nt" else "QXcbIntegrationPlugin"
         symbols = run("nm", "--defined-only", "--demangle", str(binary))
         if f"qt_static_plugin_{plugin}()" not in symbols:
@@ -60,7 +60,7 @@ def main():
             name = f"OurPaint-{commit[:8]}-{platform}-x64-{client}-static"
             root = Path(temporary) / name
             root.mkdir()
-            binary_name = "OurPaint" if client == "qt" else "ourpaint_imgui"
+            binary_name = "ourpaint" if client == "qt" else "ourpaint_imgui"
             binary = root / f"{binary_name}{extension}"
             shutil.copy2(build / f"src/app/ourpaint_{client}" / binary.name, binary)
             imports = inspect_binary(binary)
