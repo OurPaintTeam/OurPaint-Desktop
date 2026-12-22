@@ -651,12 +651,6 @@ Json writeGeometry(const sketch::SketchGeometry& geometry) {
 }  // namespace
 
 Encoded encodeDocument(const core::Document& document) {
-    if (document.name().size() >= MaxDocumentBytes) {
-        return Encoded::failure({CodecErrorCode::LimitExceeded, "name", "Encoded document exceeds the 64 MiB limit"});
-    }
-    if (!validUtf8(document.name())) {
-        return Encoded::failure({CodecErrorCode::InvalidSchema, "name", "Document name must be valid UTF-8"});
-    }
     const auto snapshot = document.sketch().snapshot();
     if (!snapshot) {
         return Encoded::failure({CodecErrorCode::InvalidModel, "$", snapshot.error().message});
@@ -681,7 +675,6 @@ Encoded encodeDocument(const core::Document& document) {
     }
     const Json envelope{{"format", "ourpaint-document"},
                         {"version", DocumentFormatVersion},
-                        {"name", document.name()},
                         {"entities", std::move(entities)},
                         {"constraints", std::move(constraints)},
                         {"last-entity-id", snapshot.value().lastEntityId},
@@ -698,49 +691,94 @@ Encoded encodeDocument(const core::Document& document) {
 
 Decoded decodeDocument(std::span<const uint8_t> bytes) {
     if (bytes.size() > MaxDocumentBytes) {
-        return Decoded::failure({CodecErrorCode::LimitExceeded, "$", "Input exceeds the 64 MiB limit"});
+        return Decoded::failure({
+            CodecErrorCode::LimitExceeded, "$", "Input exceeds the 64 MiB limit"
+        });
     }
     if (auto error = checkEnvelope(bytes)) {
         return Decoded::failure(std::move(*error));
     }
+
     Json envelope;
     try {
         envelope = Json::from_cbor(bytes.begin(), bytes.end(), true);
     } catch (const Json::exception& error) {
         return Decoded::failure({CodecErrorCode::InvalidCbor, "$", error.what()});
     }
-    if (auto error = checkFields(envelope, {"format", "version", "name", "entities", "constraints", "last-entity-id", "last-constraint-id"}, "$")) {
-        return Decoded::failure(std::move(*error));
+
+    if (!envelope.is_object()) {
+        return Decoded::failure({
+            CodecErrorCode::InvalidSchema, "$", "Expected an object"
+        });
     }
-    if (envelope.at("format") != "ourpaint-document") {
-        return Decoded::failure({CodecErrorCode::InvalidSchema, "format", "Expected the ourpaint-document format"});
+    if (!envelope.contains("version")) {
+        return Decoded::failure({
+            CodecErrorCode::InvalidSchema, "version", "Missing required field"
+        });
     }
+
     const auto version = nonnegativeInteger(envelope.at("version"));
     if (!version) {
-        return Decoded::failure({CodecErrorCode::InvalidSchema, "version", "Version must be a nonnegative signed-64-bit-compatible integer"});
+        return Decoded::failure({
+            CodecErrorCode::InvalidSchema, "version",
+            "Version must be a nonnegative signed-64-bit-compatible integer"
+        });
     }
-    if (*version != DocumentFormatVersion) {
-        return Decoded::failure({CodecErrorCode::UnsupportedVersion, "version", "Unsupported document version: " + std::to_string(*version)});
+
+    const bool legacy = *version == 1;
+    if (!legacy && *version != DocumentFormatVersion) {
+        return Decoded::failure({
+            CodecErrorCode::UnsupportedVersion, "version",
+            "Unsupported document version: " + std::to_string(*version)
+        });
     }
-    if (!envelope.at("name").is_string()) {
-        return Decoded::failure({CodecErrorCode::InvalidSchema, "name", "Document name must be text"});
+
+    using Fields = std::initializer_list<std::string_view>;
+    if (auto error = checkFields(
+            envelope,
+            {"format", "version", "entities", "constraints",
+             "last-entity-id", "last-constraint-id"},
+            "$", legacy ? Fields{"name"} : Fields{})) {
+        return Decoded::failure(std::move(*error));
     }
+
+    if (envelope.at("format") != "ourpaint-document") {
+        return Decoded::failure({
+            CodecErrorCode::InvalidSchema, "format", "Expected the ourpaint-document format"
+        });
+    }
+    if (legacy && (!envelope.contains("name") || !envelope.at("name").is_string())) {
+        return Decoded::failure({
+            CodecErrorCode::InvalidSchema, "name", "Document name must be text"
+        });
+    }
+
     for (const auto field : {"entities", "constraints"}) {
         if (!envelope.at(field).is_array()) {
-            return Decoded::failure({CodecErrorCode::InvalidSchema, field, "Expected an array"});
+            return Decoded::failure({
+                CodecErrorCode::InvalidSchema, field, "Expected an array"
+            });
         }
     }
+
     sketch::SketchSnapshot snapshot;
     const auto lastEntityId = nonnegativeInteger(envelope.at("last-entity-id"));
     const auto lastConstraintId = nonnegativeInteger(envelope.at("last-constraint-id"));
     if (!lastEntityId) {
-        return Decoded::failure({CodecErrorCode::InvalidSchema, "last-entity-id", "ID watermark must be a nonnegative signed-64-bit integer"});
+        return Decoded::failure({
+            CodecErrorCode::InvalidSchema, "last-entity-id",
+            "ID watermark must be a nonnegative signed-64-bit integer"
+        });
     }
     if (!lastConstraintId) {
-        return Decoded::failure({CodecErrorCode::InvalidSchema, "last-constraint-id", "ID watermark must be a nonnegative signed-64-bit integer"});
+        return Decoded::failure({
+            CodecErrorCode::InvalidSchema, "last-constraint-id",
+            "ID watermark must be a nonnegative signed-64-bit integer"
+        });
     }
     snapshot.lastEntityId = *lastEntityId;
     snapshot.lastConstraintId = *lastConstraintId;
+
     const auto& records = envelope.at("entities");
     snapshot.entities.reserve(records.size());
     for (size_t i = 0; i < records.size(); ++i) {
@@ -750,6 +788,7 @@ Decoded decodeDocument(std::span<const uint8_t> bytes) {
         }
         snapshot.entities.push_back(std::move(entity.value()));
     }
+
     const auto& constraints = envelope.at("constraints");
     snapshot.constraints.reserve(constraints.size());
     for (size_t i = 0; i < constraints.size(); ++i) {
@@ -759,12 +798,15 @@ Decoded decodeDocument(std::span<const uint8_t> bytes) {
         }
         snapshot.constraints.push_back(std::move(constraint.value()));
     }
-    auto document = std::make_unique<Document>(envelope.at("name").get<std::string>());
+
+    auto document = std::make_unique<Document>();
     const auto restored = document->sketch().replaceState(snapshot);
-    document->sketch().pushState(); // FOR UNDO/REDO
     if (!restored) {
-        return Decoded::failure({CodecErrorCode::InvalidModel, "$", restored.error().message});
+        return Decoded::failure({
+            CodecErrorCode::InvalidModel, "$", restored.error().message
+        });
     }
+    document->sketch().pushState(); // Initial undo/redo state.
     return Decoded::success(std::move(document));
 }
 

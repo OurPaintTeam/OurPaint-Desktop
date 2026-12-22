@@ -41,6 +41,14 @@ enum class ErrorCode {
     SolveFailure,
     BackendFailure
 };
+enum class SolverType {
+    LevenbergMarquardt,
+    DogLeg,
+    GaussNewton,
+    Newton,
+    ML,
+    Unknown
+};
 struct SketchError {
     ErrorCode code;
     std::string message;

@@ -14,7 +14,7 @@
 
 namespace core::persistence {
 
-inline constexpr uint32_t DocumentFormatVersion = 1;
+inline constexpr uint32_t DocumentFormatVersion = 2;
 inline constexpr size_t MaxDocumentBytes = 64U * 1024U * 1024U;
 
 enum class CodecErrorCode { InvalidCbor, InvalidSchema, UnsupportedVersion, UnsupportedData, InvalidModel, LimitExceeded };

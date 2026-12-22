@@ -567,12 +567,23 @@ void CursorTool::pasteSelection()
                     translate(value.start);
                     translate(value.end);
                 }
+                else if constexpr (std::is_same_v<Geometry, sketch::NurbsCurve2>)
+                {
+                    for (auto& controlPoint : value.controlPoints)
+                    {
+                        translate(controlPoint.position);
+                    }
+                }
             },
             geometry);
         creations.push_back({std::move(geometry), entity.construction});
     }
 
     const auto added = sketch_.addEntities(creations);
+    if (!added)
+    {
+        return;
+    }
     // if (!added) {
     //     report.mutationFailed(added.error());
     //     return report;

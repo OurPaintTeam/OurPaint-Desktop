@@ -1,113 +1,145 @@
 #include "Application.h"
+#include "ApplicationPaths.h"
 
+#ifndef OURPAINT_WASM
+#include <QAbstractSocket>
 #include <QCommandLineParser>
+#include <QCoreApplication>
 #include <QDataStream>
 #include <QDir>
 #include <QFileInfo>
+#include <QIcon>
 #include <QLocalSocket>
-#include <QStandardPaths>
 #include <QTimer>
 
-#include "QtUIController.h"
-
 namespace {
-constexpr auto serverName = "OurPaintSingleInstance";
+constexpr auto SINGLE_INSTANCE_SERVER_NAME = "OurPaintSingleInstance";
+constexpr auto SOCKET_CONNECT_TIMEOUT_MS   = 500;
+constexpr auto SOCKET_WRITE_TIMEOUT_MS     = 500;
 }
+#endif
 
-Application::Application(int& argc, char** argv) : qt_(argc, argv) {
-    Q_INIT_RESOURCE(resources);
-    Q_INIT_RESOURCE(translations);
-    QCoreApplication::setOrganizationName(QStringLiteral("OurPaint"));
-    QCoreApplication::setApplicationName(QStringLiteral("OurPaint"));
+QtApp::Application::Application(int& argc, char** argv)
+    : QT_(argc, argv),
+      QT_UI_CONTROLLER_(APP_CONTROLLER_) {
+
+    QT_.setOrganizationName(QString::fromLatin1(app::ApplicationPaths::organizationName()));
+    QT_.setApplicationName(QString::fromLatin1(app::ApplicationPaths::applicationName()));
+#ifdef OURPAINT_WASM
+    QT_.setQuitOnLastWindowClosed(false);
+#endif
+
+    if (!LOGGER_.install()) {
+        qWarning("Application log file could not be opened.");
+    }
+    UI::ApplicationLogger::write(UI::LogLevel::Info,
+                                 UI::LogCategory::Startup,
+                                 nullptr,
+                                 QStringLiteral("Application startup"));
+
+#ifndef OURPAINT_WASM
     QCommandLineParser parser;
     parser.addHelpOption();
-    parser.addPositionalArgument(QStringLiteral("files"), QStringLiteral("Paths to .ourp documents."), QStringLiteral("[files...]"));
-    parser.process(qt_);
+    parser.addPositionalArgument(QStringLiteral("files"),
+                                 QStringLiteral("Paths to .ourp documents."),
+                                 QStringLiteral("[files...]"));
+    parser.process(QT_);
+
     QStringList paths;
-    for (const auto& path : parser.positionalArguments()) {
+    for (const QString& path : parser.positionalArguments()) {
         paths.push_back(QFileInfo(path).absoluteFilePath());
     }
     if (!setupSingleInstance(paths)) {
-        secondary_ = true;
+        SECONDARY_ = true;
         return;
     }
 
-    // The current renderer resolves shaders/fonts relative to the process directory.
-    // Resolve incoming filenames first so command-line paths keep their original meaning.
     if (!QDir::setCurrent(QCoreApplication::applicationDirPath())) {
-        qWarning("Could not select the application resource directory");
+        qWarning("Could not select the application resource directory.");
     }
-    const auto config = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
-    const auto metadata = QDir(config).filePath(QStringLiteral(".ourpaint"));
-#ifdef Q_OS_WIN
-    controller_.loadApplicationMetadata(metadata.toStdWString());
-#else
-    controller_.loadApplicationMetadata(std::filesystem::u8path(metadata.toUtf8().constData()));
+
+    QT_.setWindowIcon(QIcon(QStringLiteral(":/OurPaint/Icons/Logo/Logo.svg")));
 #endif
-    ui_ = std::make_unique<QtUIController>(controller_, config);
-    ui_->openFilesFromCommandLine(paths);
+
+    if (APP_CONTROLLER_.start()) {
+        UI::ApplicationLogger::write(
+            UI::LogLevel::Warning, UI::LogCategory::Startup, nullptr,
+            QStringLiteral("Recent-document metadata could not be loaded"));
+    }
+
+    QT_UI_CONTROLLER_.start();
+
+#ifndef OURPAINT_WASM
+    QT_UI_CONTROLLER_.openFilesFromCommandLine(paths);
+#endif
 }
 
-Application::~Application() {
-    server_.reset();
-    ui_.reset();
-}
+QtApp::Application::~Application() = default;
 
-bool Application::trySendToRunningInstance(const QStringList& paths) {
+#ifndef OURPAINT_WASM
+bool QtApp::Application::trySendToRunningInstance(const QStringList& paths) {
     QLocalSocket socket;
-    socket.connectToServer(QString::fromLatin1(serverName));
-    if (!socket.waitForConnected(500)) {
+    socket.connectToServer(QString::fromLatin1(SINGLE_INSTANCE_SERVER_NAME));
+    if (!socket.waitForConnected(SOCKET_CONNECT_TIMEOUT_MS)) {
         return false;
     }
+
     QDataStream stream(&socket);
     stream << paths;
     socket.flush();
-    return socket.bytesToWrite() == 0 || socket.waitForBytesWritten(500);
+    return socket.bytesToWrite() == 0 || socket.waitForBytesWritten(SOCKET_WRITE_TIMEOUT_MS);
 }
 
-bool Application::setupSingleInstance(const QStringList& paths) {
+bool QtApp::Application::setupSingleInstance(const QStringList& paths) {
     if (trySendToRunningInstance(paths)) {
         return false;
     }
-    server_ = std::make_unique<QLocalServer>();
-    server_->setSocketOptions(QLocalServer::UserAccessOption);
-    if (!server_->listen(QString::fromLatin1(serverName))) {
+
+    SERVER_ = std::make_unique<QLocalServer>();
+    SERVER_->setSocketOptions(QLocalServer::UserAccessOption);
+    if (!SERVER_->listen(QString::fromLatin1(SINGLE_INSTANCE_SERVER_NAME))) {
         if (trySendToRunningInstance(paths)) {
             return false;
         }
-        // A previous process may have left a stale local socket on Unix.
-        if (server_->serverError() == QAbstractSocket::AddressInUseError) {
-            QLocalServer::removeServer(QString::fromLatin1(serverName));
-            server_->listen(QString::fromLatin1(serverName));
+        if (SERVER_->serverError() == QAbstractSocket::AddressInUseError) {
+            QLocalServer::removeServer(QString::fromLatin1(SINGLE_INSTANCE_SERVER_NAME));
+            SERVER_->listen(QString::fromLatin1(SINGLE_INSTANCE_SERVER_NAME));
         }
-        if (!server_->isListening()) {
-            qWarning() << "Single-instance listener unavailable:" << server_->errorString();
+        if (!SERVER_->isListening()) {
+            qWarning() << "Single-instance listener unavailable:" << SERVER_->errorString();
         }
     }
-    QObject::connect(server_.get(), &QLocalServer::newConnection, server_.get(), [this] {
-        while (auto* socket = server_->nextPendingConnection()) {
+
+    QObject::connect(SERVER_.get(), &QLocalServer::newConnection, SERVER_.get(), [this] {
+        while (QLocalSocket* const socket = SERVER_->nextPendingConnection()) {
             const auto read = [this, socket] {
                 QDataStream stream(socket);
                 stream.startTransaction();
                 QStringList received;
                 stream >> received;
                 if (!stream.commitTransaction()) {
-                    return;  // Wait for the rest of a fragmented message.
+                    return;
                 }
-                if (ui_) {
-                    ui_->openFilesFromCommandLine(received);
-                }
+                QT_UI_CONTROLLER_.openFilesFromCommandLine(received);
                 socket->disconnectFromServer();
                 socket->deleteLater();
             };
             QObject::connect(socket, &QLocalSocket::readyRead, socket, read);
             QObject::connect(socket, &QLocalSocket::disconnected, socket, &QObject::deleteLater);
-            if (socket->bytesAvailable()) {
+            if (socket->bytesAvailable() > 0) {
                 QTimer::singleShot(0, socket, read);
             }
         }
     });
     return true;
 }
+#endif
 
-int Application::exec() { return secondary_ ? 0 : qt_.exec(); }
+int QtApp::Application::exec() const {
+#ifndef OURPAINT_WASM
+    if (SECONDARY_) {
+        return 0;
+    }
+#endif
+    return QT_.exec();
+}
