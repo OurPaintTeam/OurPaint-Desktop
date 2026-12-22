@@ -37,7 +37,7 @@ target_sources(ourpaint_qt PRIVATE
         viewport/QtViewport.cc
 )
 
-set_target_properties(ourpaint_qt PROPERTIES OUTPUT_NAME "OurPaint")
+set_target_properties(ourpaint_qt PROPERTIES OUTPUT_NAME "ourpaint")
 
 get_target_property(qt_core_type Qt6::Core TYPE)
 if (MINGW AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND qt_core_type STREQUAL "STATIC_LIBRARY")

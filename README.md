@@ -78,7 +78,7 @@ cmake --build build --target ourpaint_qt --parallel
 ```
 Run:
 ```bash
-./build/src/app/ourpaint_qt
+./build/src/app/ourpaint_qt/ourpaint
 ```
 
 ## Building on Windows
@@ -140,7 +140,7 @@ cmake --build build --target ourpaint_qt --parallel
 Run the application from the MSYS2 UCRT64 terminal:
 
 ```bash
-./build/src/app/ourpaint.exe
+./build/src/app/ourpaint_qt/ourpaint.exe
 ```
 
 The exact executable path may differ if the output directory is changed in
@@ -196,13 +196,13 @@ cmake --build build-release-static --target ourpaint --parallel 4
 ```
 
 Configuration should print `Qt6::Core type: STATIC_LIBRARY`. The executable
-is `build-release-static/src/app/ourpaint.exe`. Keep the generated `shaders`
+is `build-release-static/src/app/ourpaint_qt/ourpaint.exe`. Keep the generated `shaders`
 and `fonts` folders beside it; these resources are not embedded in the EXE.
 
 Inspect DLL dependencies without launching the application:
 
 ```powershell
-objdump -p .\build-release-static\src\app\ourpaint.exe |
+objdump -p .\build-release-static\src\app\ourpaint_qt\ourpaint.exe |
     Select-String "DLL Name"
 ```
 
