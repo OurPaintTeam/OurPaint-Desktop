@@ -33,6 +33,7 @@ target_sources(ourpaint_qt PRIVATE
         controller/QtUIControllerUiState.cc
         controller/QtUIControllerViews.cc
         controller/QtObserverController.cc
+        controller/UIObserver.cc
         controller/UIObserver.h
         viewport/QtViewport.cc
 )

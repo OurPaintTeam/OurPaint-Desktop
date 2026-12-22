@@ -1,17 +1,6 @@
 #include "QtUIController.h"
 
 #include "viewport/QtViewport.h"
-void QtApp::QtUIController::initObserverSignals() {
-    QObject::connect(&observer_, &UIObserver::viewClosing,
-                     this, &QtUIController::onViewClosing,
-                     Qt::DirectConnection);
-    QObject::connect(&observer_, &UIObserver::activeChanged,
-                     this, &QtUIController::onActiveViewChanged);
-    QObject::connect(&observer_, &UIObserver::selectedToolChanged,
-                     this, &QtUIController::onSelectedToolChanged);
-    QObject::connect(&observer_, &UIObserver::redraw,
-                     this, &QtUIController::onRedrawRequested);
-}
 
 void QtApp::QtUIController::onViewClosing(const app::ViewId view) {
     app::ViewportController* const viewport = controller_.findViewport(view);
@@ -52,7 +41,7 @@ void QtApp::QtUIController::onActiveViewChanged(const app::ViewId view) {
 
     const auto document = findDocument(documentId);
     if (document != documents_.cend() && document->dof.has_value()) {
-        setDocumentDof(documentId, *document->dof);
+        setDocumentDof(documentId, static_cast<int>(*document->dof));
     }
 
     if (const auto tool = controller_.activeToolId(view)) {
@@ -78,8 +67,7 @@ void QtApp::QtUIController::onRedrawRequested(const app::ViewId view) {
     const app::DocumentId appDocumentId = controller_.documentOf(view);
     const int degreesOfFreedom = controller_.getDOFs(appDocumentId);
     if (degreesOfFreedom >= 0) {
-        setDocumentDof(static_cast<UI::DocumentID>(view),
-                       static_cast<quint64>(degreesOfFreedom));
+        setDocumentDof(static_cast<UI::DocumentID>(view), degreesOfFreedom);
     }
 
     if (mainActiveView_ == view && !mainRenderer_.isNull()) {

@@ -1,56 +1,44 @@
 #ifndef OURPAINT_OURPAINTQT_UI_OBSERVER_H_
 #define OURPAINT_OURPAINTQT_UI_OBSERVER_H_
 
-#include <QDataStream>
+#include <QString>
+#include <QVector>
 
 #include "../../editor/IUIObserver.h"
-#include "Application/UIManager.h"
+#include "Localization/LocalizationTypes.h"
+#include "Widgets/NotificationSeverity.h"
 
-namespace app {
-    // Keep these overloads: Qt's generated meta-object code instantiates
-    // QDataStream operators for ViewId, even if we never serialize it ourselves.
-    // On Linux x86-64, std::uint64_t is unsigned long, but Qt's quint64 is
-    // unsigned long long. Streaming through quint64 avoids a compile error.
-    // Keep both overloads in namespace app so Qt can find them via ADL.
-
-    inline QDataStream& operator<<(QDataStream& out,
-                                   app::ViewId  v) {
-        return out << static_cast<quint64>(v);
-    }
-
-    inline QDataStream& operator>>(QDataStream& in,
-                                   app::ViewId& v) {
-        quint64 tmp = 0;
-        in >> tmp;
-        v = static_cast<app::ViewId>(tmp);
-        return in;
-    }
+namespace UI {
+    enum class ActionId;
+    enum class ConstraintType;
 }
 
 namespace QtApp {
-    // Translates synchronous App notifications to Qt signals on the GUI thread.
-    // viewClosing must be delivered directly while findViewport(view) is still valid.
-    class UIObserver final : public QObject, public app::IUIObserver {
-        Q_OBJECT
-    public:
-        void viewAboutToClose(const app::ViewId view) override {
-            emit viewClosing(view);
-        }
-        void activeViewChanged(const app::ViewId view) override {
-            emit activeChanged(view);
-        }
-        void toolChanged(const app::ViewId view, const ToolId tool) override {
-            emit selectedToolChanged(view, tool);
-        }
-        void redrawRequested(const app::ViewId view) override {
-            emit redraw(view);
-        }
+    class QtUIController;
 
-        signals:
-            void viewClosing(app::ViewId view);
-            void activeChanged(app::ViewId view);
-            void selectedToolChanged(app::ViewId view, ToolId tool);
-            void redraw(app::ViewId view);
+    // Forwards synchronous App notifications to the corresponding UI controller handlers.
+    class UIObserver final : public app::IUIObserver {
+    public:
+        explicit UIObserver(QtUIController& controller) : controller_(controller) {}
+
+        void updateDof(int dof);
+        void setButtonsActive(const QVector<UI::ActionId>& buttons, bool active);
+        void setButtonsVisible(const QVector<UI::ActionId>& buttons, bool visible);
+        void setConstraintsVisible(const QVector<UI::ConstraintType>& constraints,
+                                   bool visible);
+        void setOnlyConstraintsVisible(const QVector<UI::ConstraintType>& constraints);
+
+        void notifyUser(const QString& message, UI::NotificationSeverity severity);
+        void notifyUser(UI::TextId textId, const QString& value,
+                        UI::NotificationSeverity severity);
+
+        void viewAboutToClose(app::ViewId view) override;
+        void activeViewChanged(app::ViewId view) override;
+        void toolChanged(app::ViewId view, ToolId tool) override;
+        void redrawRequested(app::ViewId view) override;
+
+    private:
+        QtUIController& controller_;
     };
 }
 #endif // ! OURPAINT_OURPAINTQT_UI_OBSERVER_H_
