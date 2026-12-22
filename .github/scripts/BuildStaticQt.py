@@ -13,6 +13,7 @@ VERSION = "6.10.0"
 SOURCES = {
     "qtbase": "ead4623bcb54a32257c5b3e3a5aec6d16ec96f4cda58d2e003f5a0c16f72046d",
     "qtsvg": "5ed2c0e04d5e73ff75c2a2ed92db5dc1788ba70f704fc2b71bc21644beda2533",
+    "qttools": "d86d5098cf3e3e599f37e18df477e65908fc8f036e10ea731b3469ec4fdbd02a",
 }
 
 
@@ -60,7 +61,17 @@ def main():
     sources = {module: download_source(module, work) for module in SOURCES}
     for module, source in sources.items():
         build = work / f"{module}-build"
-        module_options = options if module == "qtbase" else [f"-DCMAKE_PREFIX_PATH={prefix.as_posix()}"]
+        module_options = (
+            options if module == "qtbase"
+            else [f"-DCMAKE_PREFIX_PATH={prefix.as_posix()}"]
+        )
+        if module == "qttools":
+            module_options += [
+                "-DFEATURE_linguist=ON",
+                "-DFEATURE_designer=OFF",
+                "-DFEATURE_assistant=OFF",
+                "-DFEATURE_qdoc=OFF",
+            ]
         subprocess.run(["cmake", "-S", str(source), "-B", str(build), *common, *module_options], check=True)
         subprocess.run(["cmake", "--build", str(build), "--parallel",
                         os.environ.get("CMAKE_BUILD_PARALLEL_LEVEL", "2")], check=True)
