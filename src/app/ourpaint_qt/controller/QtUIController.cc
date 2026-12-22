@@ -15,7 +15,8 @@ using namespace QtApp::Private;
 QtApp::QtUIController::QtUIController(app::UIController& controller)
     : controller_(controller),
       uiManager_(),
-      notificationManager_(uiManager_) {
+      notificationManager_(uiManager_),
+      observer_(*this) {
 
     UI::assignObjectName(*this, QStringLiteral("app.controller.ui"));
 
@@ -70,7 +71,6 @@ QtApp::QtUIController::QtUIController(app::UIController& controller)
 #endif
 
     controller_.setObserver(&observer_);
-    initObserverSignals();
 }
 
 QtApp::QtUIController::~QtUIController() {
