@@ -4,6 +4,9 @@
 #include <cstring>
 #include <span>
 #include <string>
+#include <stdexcept>
+
+#include "DefaultFont.h"
 
 #include <ft2build.h>
 #include FT_FREETYPE_H
@@ -212,7 +215,11 @@ private:
     std::unordered_map<GlyphKey, BitmapGlyphData, GlyphKeyHash> glyphCache_;
 };
 
-TextSystem::TextSystem() : impl_(std::make_unique<Impl>()) {}
+TextSystem::TextSystem() : impl_(std::make_unique<Impl>()) {
+    if (!loadFont(defaultFontData())) {
+        throw std::runtime_error("Failed to load embedded default font");
+    }
+}
 
 TextSystem::~TextSystem() = default;
 

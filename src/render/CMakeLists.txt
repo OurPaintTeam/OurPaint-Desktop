@@ -18,6 +18,21 @@ add_custom_command(
     VERBATIM
 )
 
+set(font_file "${PROJECT_SOURCE_DIR}/third_party/fonts/osifont/osifont.ttf")
+set(font_source "${CMAKE_CURRENT_BINARY_DIR}/DefaultFont.cc")
+set(font_embed_script "${CMAKE_CURRENT_SOURCE_DIR}/EmbedFont.cmake")
+
+add_custom_command(
+    OUTPUT "${font_source}"
+    COMMAND "${CMAKE_COMMAND}"
+        "-DINPUT=${font_file}"
+        "-DOUTPUT=${font_source}"
+        -P "${font_embed_script}"
+    DEPENDS "${font_file}" "${font_embed_script}"
+    COMMENT "Embedding default font"
+    VERBATIM
+)
+
 add_library(ourpaint_render STATIC
         OpenGLRenderer.cc
         OpenGLRenderTarget.cc
@@ -25,7 +40,8 @@ add_library(ourpaint_render STATIC
         Wrappers.cc
         RenderScene.cc
         TextSystem.cc
-        "${shader_header}"
+        ${shader_header}
+        ${font_source}
 )
 
 target_include_directories(ourpaint_render PUBLIC
