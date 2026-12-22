@@ -167,7 +167,8 @@ Set-Location C:\Qt\build-6.10.0-static
 & C:\Qt\6.10.0\Src\configure.bat `
     -prefix C:\Qt\6.10.0\mingw_64_static `
     -release -static -static-runtime `
-    -submodules qtbase,qtsvg `
+    -submodules qtbase,qtsvg,qttools `
+    -feature-linguist `
     -nomake examples -nomake tests
 
 cmake --build . --parallel 4
