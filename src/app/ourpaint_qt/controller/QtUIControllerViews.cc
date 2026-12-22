@@ -186,6 +186,7 @@ void QtApp::QtUIController::detachDocument(const UI::DocumentID documentId) {
     lightRenderer->showViewport(viewport);
     uiManager_.createAndShowLightEditorWindowWithRenderWindow(*document, lightRenderer);
     controller_.setActiveDocumentView(view);
+    uiManager_.closeDocumentTab(documentId);
 }
 #endif
 

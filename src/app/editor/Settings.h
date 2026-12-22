@@ -32,7 +32,8 @@ public:
         AutomaticConstraintsEnabled
     };
 
-    core::sketch::SolverType solverType;
+    using SolverType = core::sketch::SolverType;
+    SolverType solverType;
 
     enum class UiLanguage {
         English,
@@ -62,8 +63,8 @@ public:
         core::sketch::SolverType solver{core::sketch::SolverType::LevenbergMarquardt};
         UiLanguage language{UiLanguage::English};
         ThemeVariant theme{ThemeVariant::Main};
-        bool dontAskAgainForProjectAssociation{false};
 
+        bool dontAskAgainForProjectAssociation{false};
     };
 
     struct SnapSettings {
@@ -76,7 +77,6 @@ public:
         static constexpr double MINIMUM_STEP = 1.0;
         static constexpr double MAXIMUM_STEP = 20.0;
     };
-
 
     Settings();
 

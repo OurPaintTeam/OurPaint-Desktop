@@ -4,9 +4,11 @@
 
 #include <nlohmann/json.hpp>
 
+#include <array>
 #include <cmath>
 #include <fstream>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <utility>
 
@@ -51,11 +53,12 @@ Path pathFromUtf8(const std::string& value) {
 bool validSolver(const core::sketch::SolverType solver) {
     switch (solver) {
         case core::sketch::SolverType::ML:
-        case core::sketch::SolverType::LevenbergMarquardt:
+        case core::sketch::SolverType::GaussNewton:
         case core::sketch::SolverType::DogLeg:
         case core::sketch::SolverType::Newton:
-        case core::sketch::SolverType::GaussNewton:
+        case core::sketch::SolverType::LevenbergMarquardt:
             return true;
+        default: break;
     }
     return false;
 }
@@ -80,87 +83,54 @@ bool validTheme(const Settings::ThemeVariant theme) {
     return false;
 }
 
-const char* solverId(const core::sketch::SolverType solver) {
-    switch (solver) {
-        case core::sketch::SolverType::ML:
-            return "ml";
-        case core::sketch::SolverType::LevenbergMarquardt:
-            return "lm";
-        case core::sketch::SolverType::DogLeg:
-            return "dogleg";
-        case core::sketch::SolverType::Newton:
-            return "newton";
-        case core::sketch::SolverType::GaussNewton:
-            return "newton_gauss";
+template <typename Enum>
+struct SettingIdEntry {
+    Enum value;
+    std::string_view id;
+};
+
+constexpr std::array<SettingIdEntry<core::sketch::SolverType>, 5> SOLVER_IDS{{
+    {core::sketch::SolverType::ML, "ml"},
+    {core::sketch::SolverType::LevenbergMarquardt, "lm"},
+    {core::sketch::SolverType::DogLeg, "dogleg"},
+    {core::sketch::SolverType::Newton, "newton"},
+    {core::sketch::SolverType::GaussNewton, "newton_gauss"},
+}};
+
+constexpr std::array<SettingIdEntry<Settings::UiLanguage>, 3> LANGUAGE_IDS{{
+    {Settings::UiLanguage::English, "english"},
+    {Settings::UiLanguage::Russian, "russian"},
+    {Settings::UiLanguage::Belarusian, "belarusian"},
+}};
+
+constexpr std::array<SettingIdEntry<Settings::ThemeVariant>, 3> THEME_IDS{{
+    {Settings::ThemeVariant::Main, "main"},
+    {Settings::ThemeVariant::Dark, "dark"},
+    {Settings::ThemeVariant::Light, "light"},
+}};
+
+template <typename Enum, std::size_t Size>
+const char* settingId(const Enum value,
+                      const std::array<SettingIdEntry<Enum>, Size>& entries) {
+    for (const auto& entry : entries) {
+        if (entry.value == value) {
+            return entry.id.data();
+        }
     }
     return "";
 }
 
-bool solverFromId(const std::string& id, core::sketch::SolverType& solver) {
-    if (id == "ml") {
-        solver = core::sketch::SolverType::ML;
-    } else if (id == "lm") {
-        solver = core::sketch::SolverType::LevenbergMarquardt;
-    } else if (id == "dogleg") {
-        solver = core::sketch::SolverType::DogLeg;
-    } else if (id == "newton") {
-        solver = core::sketch::SolverType::Newton;
-    } else if (id == "newton_gauss") {
-        solver = core::sketch::SolverType::GaussNewton;
-    } else {
-        return false;
+template <typename Enum, std::size_t Size>
+bool settingFromId(const std::string_view id,
+                   const std::array<SettingIdEntry<Enum>, Size>& entries,
+                   Enum& value) {
+    for (const auto& entry : entries) {
+        if (entry.id == id) {
+            value = entry.value;
+            return true;
+        }
     }
-    return true;
-}
-
-const char* languageId(const Settings::UiLanguage language) {
-    switch (language) {
-        case Settings::UiLanguage::English:
-            return "english";
-        case Settings::UiLanguage::Russian:
-            return "russian";
-        case Settings::UiLanguage::Belarusian:
-            return "belarusian";
-    }
-    return "";
-}
-
-bool languageFromId(const std::string& id, Settings::UiLanguage& language) {
-    if (id == "english") {
-        language = Settings::UiLanguage::English;
-    } else if (id == "russian") {
-        language = Settings::UiLanguage::Russian;
-    } else if (id == "belarusian") {
-        language = Settings::UiLanguage::Belarusian;
-    } else {
-        return false;
-    }
-    return true;
-}
-
-const char* themeId(const Settings::ThemeVariant theme) {
-    switch (theme) {
-        case Settings::ThemeVariant::Main:
-            return "main";
-        case Settings::ThemeVariant::Dark:
-            return "dark";
-        case Settings::ThemeVariant::Light:
-            return "light";
-    }
-    return "";
-}
-
-bool themeFromId(const std::string& id, Settings::ThemeVariant& theme) {
-    if (id == "main") {
-        theme = Settings::ThemeVariant::Main;
-    } else if (id == "dark") {
-        theme = Settings::ThemeVariant::Dark;
-    } else if (id == "light") {
-        theme = Settings::ThemeVariant::Light;
-    } else {
-        return false;
-    }
-    return true;
+    return false;
 }
 
 }  // namespace
@@ -200,24 +170,27 @@ bool Settings::save() const {
     temporary += ".tmp";
     try {
         const Json json{
-            {"version", 1},
+            {"version", 2},
             {"general",
-             {{"defaultScriptsDirectory", pathToUtf8(general_.defaultScriptsDirectory)},
-              {"defaultProjectsDirectory", pathToUtf8(general_.defaultProjectsDirectory)},
-              {"notificationsEnabled", general_.notificationsEnabled},
-              {"hideConstraintRendering", general_.hideConstraintRendering},
-              {"solver", solverId(general_.solver)},
-              {"language", languageId(general_.language)},
-              {"theme", themeId(general_.theme)}}},
-            {"snap",
-             {{"gridEnabled", snap_.gridEnabled},
-              {"gridStep", snap_.gridStep},
-              {"snapEnabled", snap_.snapEnabled},
-              {"snapStep", snap_.snapStep},
-              {"automaticConstraintsEnabled", snap_.automaticConstraintsEnabled}}},
-            {"application",
-             {{"dontAskAgainForProjectAssociation",
-               general_.dontAskAgainForProjectAssociation}}}};
+             {
+             {"defaultScriptsDirectory", pathToUtf8(general_.defaultScriptsDirectory)},
+             {"defaultProjectsDirectory", pathToUtf8(general_.defaultProjectsDirectory)},
+             {"notificationsEnabled", general_.notificationsEnabled},
+             {"hideConstraintRendering", general_.hideConstraintRendering},
+             {"solver", settingId(general_.solver, SOLVER_IDS)},
+             {"language", settingId(general_.language, LANGUAGE_IDS)},
+             {"theme", settingId(general_.theme, THEME_IDS)},
+             {"dontAskAgainForProjectAssociation", general_.dontAskAgainForProjectAssociation},
+         }},
+        {"snap",
+         {
+             {"gridEnabled", snap_.gridEnabled},
+             {"gridStep", snap_.gridStep},
+             {"snapEnabled", snap_.snapEnabled},
+             {"snapStep", snap_.snapStep},
+             {"automaticConstraintsEnabled", snap_.automaticConstraintsEnabled},
+         }},
+    };
 
         std::ofstream output(temporary, std::ios::binary | std::ios::trunc);
         if (!output) {
@@ -277,32 +250,37 @@ bool Settings::load() {
         if (!input) {
             return false;
         }
+
         const Json json = Json::parse(input);
-        if (!json.is_object() || json.at("version") != 1 ||
-            !json.at("general").is_object() || !json.at("snap").is_object() ||
-            !json.at("application").is_object()) {
+        if (!json.is_object() || json.at("version") != 2 ||
+            !json.at("general").is_object() || !json.at("snap").is_object()) {
             return false;
         }
 
         GeneralSettings general;
         SnapSettings snap;
+
         const Json& generalJson = json.at("general");
         general.defaultScriptsDirectory =
             pathFromUtf8(generalJson.at("defaultScriptsDirectory").get<std::string>());
         general.defaultProjectsDirectory =
             pathFromUtf8(generalJson.at("defaultProjectsDirectory").get<std::string>());
         general.notificationsEnabled = generalJson.at("notificationsEnabled").get<bool>();
-        general.hideConstraintRendering =
-            generalJson.at("hideConstraintRendering").get<bool>();
-        if (!solverFromId(generalJson.at("solver").get<std::string>(), general.solver) ||
-            !languageFromId(generalJson.at("language").get<std::string>(), general.language) ||
-            !themeFromId(generalJson.at("theme").get<std::string>(), general.theme) ||
+        general.hideConstraintRendering = generalJson.at("hideConstraintRendering").get<bool>();
+
+        if (!settingFromId(generalJson.at("solver").get<std::string>(), SOLVER_IDS,
+                           general.solver) ||
+            !settingFromId(generalJson.at("language").get<std::string>(), LANGUAGE_IDS,
+                           general.language) ||
+            !settingFromId(generalJson.at("theme").get<std::string>(), THEME_IDS,
+                           general.theme) ||
             !validDirectoryPath(general.defaultScriptsDirectory) ||
             !validDirectoryPath(general.defaultProjectsDirectory)) {
             return false;
         }
-     general.dontAskAgainForProjectAssociation =
-            json.at("application").at("dontAskAgainForProjectAssociation").get<bool>();
+
+        general.dontAskAgainForProjectAssociation =
+            generalJson.value("dontAskAgainForProjectAssociation", false);
 
         const Json& snapJson = json.at("snap");
         snap.gridEnabled = snapJson.at("gridEnabled").get<bool>();
@@ -314,10 +292,9 @@ bool Settings::load() {
         if (!validStep(snap.gridStep) || !validStep(snap.snapStep)) {
             return false;
         }
+
         snap.gridStep = std::round(snap.gridStep);
         snap.snapStep = std::round(snap.snapStep);
-
-
 
         general_ = std::move(general);
         snap_ = std::move(snap);
@@ -364,6 +341,7 @@ void Settings::setHideConstraintRendering(const bool hidden) noexcept {
 }
 
 core::sketch::SolverType Settings::solver() const noexcept { return general_.solver; }
+
 bool Settings::setSolver(const core::sketch::SolverType solver) noexcept {
     if (!validSolver(solver)) {
         return false;

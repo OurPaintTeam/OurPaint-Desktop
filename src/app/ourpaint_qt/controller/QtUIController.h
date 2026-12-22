@@ -41,6 +41,7 @@ namespace QtApp {
         ~QtUIController() override;
 
     private:
+        friend class UIObserver;
         enum class UiElement {
             FileMenuButton,
             ApplicationMenuButton,
@@ -159,6 +160,12 @@ namespace QtApp {
                         std::optional<double> value = {});
 
         // UIManager operations and notifications
+        void updateDof(int dof);
+        void setButtonsActive(const QVector<UI::ActionId>& buttons, bool active);
+        void setButtonsVisible(const QVector<UI::ActionId>& buttons, bool visible);
+        void setConstraintsVisible(const QVector<UI::ConstraintType>& constraints,
+                                   bool visible);
+        void setOnlyConstraintsVisible(const QVector<UI::ConstraintType>& constraints);
         void setUiElementsEnabled(const QVector<UiElement>& elements, bool enabled);
         void setUiElementsActive(const QVector<UiElement>& elements, bool active);
         void setUiElementsVisible(const QVector<UiElement>& elements, bool visible);
@@ -166,14 +173,13 @@ namespace QtApp {
         void closeDocumentTab(UI::DocumentID documentId);
         void setToolNavigationPage(UI::ToolStackPage page);
         void setDocumentTabsVisible(bool visible);
-        void setDocumentDof(UI::DocumentID documentId, quint64 value);
+        void setDocumentDof(UI::DocumentID documentId, int value);
         void notifyUser(UI::TextId textId, const QString& value,
                         UI::NotificationSeverity severity);
         void notifyUser(const QString& message, UI::NotificationSeverity severity);
         void notifyDocumentSaved(UI::DocumentID documentId);
 
         // Observer bridge
-        void initObserverSignals();
         void onViewClosing(app::ViewId view);
         void onActiveViewChanged(app::ViewId view);
         void onSelectedToolChanged(app::ViewId view, ToolId tool);
