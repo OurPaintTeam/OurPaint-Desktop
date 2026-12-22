@@ -1,4 +1,4 @@
-﻿#include "OpenGL2dRenderer.h"
+#include "OpenGL2dRenderer.h"
 
 #include <ft2build.h>
 
@@ -1184,8 +1184,30 @@ bool OpenGL2dRenderer::checkProgramLink(GLuint prog)
 }
 
 bool OpenGL2dRenderer::createProgramFromFiles(const char* vertPath, const char* fragPath, GLuint& outProgram) {
-    std::string vertexSource = ShaderUtils::readFile(vertPath);
-    std::string fragmentSource = ShaderUtils::readFile(fragPath);
+#ifdef __EMSCRIPTEN__
+    const auto readShader = [](const char* path) {
+        return ShaderUtils::readFile(std::string("/") + path);
+    };
+#else
+    const auto readShader = [](const char* path) {
+        return ShaderUtils::readFile(path);
+    };
+#endif
+    std::string vertexSource = readShader(vertPath);
+    std::string fragmentSource = readShader(fragPath);
+
+#ifdef __EMSCRIPTEN__
+    const auto adaptShader = [](std::string& source) {
+        constexpr char desktopVersion[] = "#version 330 core";
+        constexpr char glesVersion[] =
+            "#version 300 es\nprecision highp float;\nprecision highp int;";
+        if (source.compare(0, sizeof(desktopVersion) - 1, desktopVersion) == 0) {
+            source.replace(0, sizeof(desktopVersion) - 1, glesVersion);
+        }
+    };
+    adaptShader(vertexSource);
+    adaptShader(fragmentSource);
+#endif
 
     if (vertexSource.empty() || fragmentSource.empty()) {
         return false;

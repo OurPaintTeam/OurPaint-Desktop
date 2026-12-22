@@ -250,6 +250,14 @@ public:
         });
     }
 
+    void setSolverType(SolverType type) {
+        manager_.setSolver(static_cast<du::SolverType>(type));
+    }
+
+    SolverType getSolverType() const {
+        return static_cast<SolverType>(manager_.getSolver());
+    }
+
     Status removeEntity(EntityId id) {
         const auto it = entities_.find(id);
         if (it == entities_.end()) {
@@ -786,11 +794,27 @@ private:
                     break;
                 }
                 case ConstraintType::Horizontal:
-                    add(du::RequirementDescriptor::horizontal(whole(0)));
+                case ConstraintType::Vertical: {
+                    auto kind1 = entities_.at(definition.refs[0].entity).kind;
+                    auto type_subEt1 = definition.refs[0].sub;
+
+                    if (kind1 == EntityKind::Line && type_subEt1 == SubElement::Whole) {
+                        add(definition.type == ConstraintType::Horizontal
+                            ? du::RequirementDescriptor::horizontal(whole(0))
+                            : du::RequirementDescriptor::vertical(whole(0)));
+                    } else {
+                        auto kind2 = entities_.at(definition.refs[1].entity).kind;
+                        auto type_subEt2 = definition.refs[1].sub;
+
+                        if ((kind1 == EntityKind::Point || type_subEt1 != SubElement::Whole) &&
+                            (kind2 == EntityKind::Point || type_subEt2 != SubElement::Whole)) {
+                            add(definition.type == ConstraintType::Horizontal
+                                ? du::RequirementDescriptor::pointPointHorizontal(pointAt(0), pointAt(1))
+                                : du::RequirementDescriptor::pointPointVertical(pointAt(0), pointAt(1)));
+                        }
+                    }
                     break;
-                case ConstraintType::Vertical:
-                    add(du::RequirementDescriptor::vertical(whole(0)));
-                    break;
+                }
                 case ConstraintType::Parallel:
                     add(du::RequirementDescriptor::lineLineParallel(whole(0), whole(1)));
                     break;
@@ -884,9 +908,25 @@ private:
                     auto type_subEt1 = definition.refs[0].sub;
                     break;
                 }
-                case ConstraintType::Angle:
-                    add(du::RequirementDescriptor::lineLineAngle(whole(0), whole(1), dcmParameter(definition)));
+                case ConstraintType::Angle: {
+                    auto kind1 = entities_.at(definition.refs[0].entity).kind;
+                    auto id1 = entities_.at(definition.refs[0].entity).handle;
+                    auto type_subEt1 = definition.refs[0].sub;
+
+                    if (kind1 == EntityKind::Arc && type_subEt1 == SubElement::Whole) {
+                        add(du::RequirementDescriptor::arcAngle(whole(0), dcmParameter(definition)));
+                    } else {
+                        auto kind2 = entities_.at(definition.refs[1].entity).kind;
+                        auto id2 = entities_.at(definition.refs[1].entity).handle;
+                        auto type_subEt2 = definition.refs[1].sub;
+
+                        if ((kind1 == EntityKind::Line && type_subEt1 == SubElement::Whole) &&
+                            (kind2 == EntityKind::Line && type_subEt2 == SubElement::Whole)) {
+                            add(du::RequirementDescriptor::lineLineAngle(whole(0), whole(1), dcmParameter(definition)));
+                        }
+                    }
                     break;
+                }
                 case ConstraintType::Equal: {
                     const auto handle1 = entities_.at(definition.refs[0].entity).handle;
                     const auto descriptor1 = figure(handle1);
@@ -972,10 +1012,15 @@ private:
                     // point arc
                     // point line
                     // line line
+                    // arc arc
+                    // arc line
 
                     if ((kind1 == EntityKind::Line && type_subEt1 == SubElement::Whole) &&
                         (kind2 == EntityKind::Line && type_subEt2 == SubElement::Whole)) {
                         add(du::RequirementDescriptor::lineLineMidpoint(whole(0), whole(1)));
+                    } else if ((kind1 == EntityKind::Arc && type_subEt1 == SubElement::Whole) &&
+                        (kind2 == EntityKind::Arc && type_subEt2 == SubElement::Whole)) {
+                        add(du::RequirementDescriptor::arcArcMidpoint(whole(0), whole(1)));
                     } else if (kind1 == EntityKind::Point || type_subEt1 != SubElement::Whole) {
                         if (kind2 == EntityKind::Line) {
                             add(du::RequirementDescriptor::pointAtMidpoint(pointAt(0), whole(1)));
@@ -986,9 +1031,15 @@ private:
                         if (kind2 == EntityKind::Point || type_subEt2 != SubElement::Whole) {
                             add(du::RequirementDescriptor::pointAtMidpoint(pointAt(1), whole(0)));
                         }
+                        if (kind2 == EntityKind::Arc && type_subEt2 == SubElement::Whole){
+                            add(du::RequirementDescriptor::lineArcMidpoint(whole(0), whole(1)));
+                        }
                     } else if (kind1 == EntityKind::Arc) {
                         if (kind2 == EntityKind::Point || type_subEt2 != SubElement::Whole) {
                             add(du::RequirementDescriptor::pointAtArcMidpoint(pointAt(1), whole(0)));
+                        }
+                        if (kind2 == EntityKind::Line && type_subEt2 == SubElement::Whole){
+                            add(du::RequirementDescriptor::lineArcMidpoint(whole(1), whole(0)));
                         }
                     }
                     break;
@@ -1398,6 +1449,8 @@ Status Sketch::validateConstraint(const ConstraintDefinition& definition) const 
             break;
         case ConstraintType::Horizontal:
         case ConstraintType::Vertical:
+            count = definition.refs.size() == 2 ? 2 : 1;
+            break;
         case ConstraintType::Fix:
             count = 1;
             break;
@@ -1407,8 +1460,11 @@ Status Sketch::validateConstraint(const ConstraintDefinition& definition) const 
         case ConstraintType::Distance:
         case ConstraintType::HorizontalDistance:
         case ConstraintType::VerticalDistance:
-        case ConstraintType::Angle:
             count = 2;
+            dimensional = true;
+            break;
+        case ConstraintType::Angle:
+            count = definition.refs.size() == 2 ? 2 : 1;
             dimensional = true;
             break;
         case ConstraintType::Length:
@@ -1513,15 +1569,22 @@ Status Sketch::validateConstraint(const ConstraintDefinition& definition) const 
             break;
         case ConstraintType::Horizontal:
         case ConstraintType::Vertical:
+            valid = (lines[0]) || // need to add && count == 1(its true for line+anything else)
+                    (points[0] && points[1]);
+            break;
         case ConstraintType::Length:
             valid = lines[0];
             break;
         case ConstraintType::Parallel:
         case ConstraintType::Perpendicular:
-        case ConstraintType::Angle:
         case ConstraintType::Collinear:
             valid = lines[0] && lines[1];
             break;
+        case ConstraintType::Angle:
+            valid = (lines[0] && lines[1]) ||
+                    (circles[0]);
+            break;
+
         case ConstraintType::Tangent:
             valid = (lines  [0] && circles[1]) ||
                     (circles[0] && lines  [1]) ||
@@ -1539,10 +1602,14 @@ Status Sketch::validateConstraint(const ConstraintDefinition& definition) const 
             valid = circles[0] && circles[1];
             break;
         case ConstraintType::Midpoint:
-            valid = (points[0] && lines  [1]) ||
-                    (lines [0] && lines  [1]) ||
+            valid = (points[0] && lines[1]) ||
+                    (lines[0] && points[1]) ||
+                    (circles[0] && points[1]) ||
                     (points[0] && circles[1]) ||
-                    (lines [0] || circles[1]);
+                    (lines[0] && lines[1]) ||
+                    (circles[0] && circles[1]) ||
+                    (circles[0] && lines[1]) ||
+                    (lines[0] && circles[1]); //think to simplify
             break;
         case ConstraintType::Fix:
             valid = points[0] || lines[0] || circles[0];
@@ -1888,6 +1955,15 @@ Result<SolveDiagnostics> Sketch::diagnose() const {
     return impl_->diagnose();
 }
 
+void Sketch::setSolverType(SolverType type) {
+    solverType_ = type;
+    impl_->setSolverType(type);
+}
+
+SolverType Sketch::getSolverType() const {
+    return impl_->getSolverType();
+}
+
 Result<SketchSnapshot> Sketch::snapshot() const {
     auto geometry = impl_->entities();
     if (!geometry) {
@@ -1898,7 +1974,11 @@ Result<SketchSnapshot> Sketch::snapshot() const {
         return Result<SketchSnapshot>::failure(definitions.error().code, definitions.error().message);
     }
     return Result<SketchSnapshot>::success(
-        {std::move(geometry.value()), std::move(definitions.value()), entityIds_.getLast().get(), constraintIds_.getLast().get()});
+        {std::move(geometry.value()),
+            std::move(definitions.value()),
+            entityIds_.getLast().get(),
+            constraintIds_.getLast().get()
+        });
 }
 
 Status Sketch::installState(const SketchSnapshot& state) {
@@ -1945,7 +2025,9 @@ Status Sketch::installState(const SketchSnapshot& state) {
     return Status::success();
 }
 
-Status Sketch::replaceState(const SketchSnapshot& state) { return installState(state); }
+Status Sketch::replaceState(const SketchSnapshot& state) {
+    return installState(state);
+}
 
 void Sketch::undo() {
     if (undo_.empty()) {
@@ -1958,6 +2040,7 @@ void Sketch::undo() {
     if (undo_.empty()) {
         auto sketch = Sketch();
         impl_.swap(sketch.impl_);
+        sketch.solverType_ = solverType_;
         return;
     }
 

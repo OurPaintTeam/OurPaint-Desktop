@@ -7,38 +7,74 @@
 
 #include "Document.h"
 #include "UIController.h"
+#include <cstdlib>
+#include <optional>
 
 namespace app {
 namespace {
 namespace fs = std::filesystem;
 
 class UIControllerDocuments : public testing::Test {
-protected:
-    void SetUp() override {
-        std::random_device random;
-        for (int i = 0; i < 16; ++i) {
-            auto candidate = fs::temp_directory_path() / ("ourpaint-documents-" + std::to_string(random()));
-            std::error_code error;
-            if (fs::create_directory(candidate, error)) {
-                root = std::move(candidate);
-                return;
+    protected:
+        void SetUp() override {
+            std::random_device random;
+            for (int i = 0; i < 16; ++i) {
+                const auto candidate = fs::temp_directory_path() /
+                    ("ourpaint-documents-" + std::to_string(random()));
+                std::error_code error;
+                if (fs::create_directory(candidate, error)) {
+                    root = candidate;
+                    break;
+                }
+                ASSERT_FALSE(error) << error.message();
             }
-            ASSERT_FALSE(error) << error.message();
+            ASSERT_FALSE(root.empty());
+
+            if (const char* value = std::getenv(configVariable)) {
+                previousConfig_ = value;
+            }
+
+            const auto temporaryConfig = root.string();
+            ASSERT_EQ(setConfig(temporaryConfig.c_str()), 0);
+            configChanged_ = true;
         }
-        FAIL() << "Could not create an exclusive temporary directory";
-    }
-    void TearDown() override {
-        if (!root.empty()) {
-            std::error_code error;
-            fs::remove_all(root, error);
+
+        void TearDown() override {
+            if (configChanged_) {
+                EXPECT_EQ(setConfig(previousConfig_ ? previousConfig_->c_str() : nullptr), 0);
+            }
+            if (!root.empty()) {
+                std::error_code error;
+                fs::remove_all(root, error);
+            }
         }
-    }
-    fs::path root;
+
+        fs::path root;
+
+    private:
+#ifdef _WIN32
+        static constexpr const char* configVariable = "APPDATA";
+#else
+        static constexpr const char* configVariable = "XDG_CONFIG_HOME";
+#endif
+
+        static int setConfig(const char* value) {
+#ifdef _WIN32
+            return _putenv_s(configVariable, value ? value : "");
+#else
+            return value ? setenv(configVariable, value, 1) : unsetenv(configVariable);
+#endif
+        }
+
+        std::optional<std::string> previousConfig_;
+        bool configChanged_ = false;
 };
 
 TEST_F(UIControllerDocuments, DraftIsOnlyInMemoryAndLastViewDoesNotOwnTheDocument) {
     UIController ui;
-    EXPECT_FALSE(ui.loadApplicationMetadata(root / ".ourpaint"));
+
+    const auto metadata = app::ApplicationPaths::recentDocumentsFilePath();
+    EXPECT_FALSE(fs::exists(metadata));
     const auto document = ui.createDocument("Untitled");
     const auto first = ui.createDocumentView(document);
     const auto second = ui.createDocumentView(document);
@@ -58,25 +94,47 @@ TEST_F(UIControllerDocuments, DraftIsOnlyInMemoryAndLastViewDoesNotOwnTheDocumen
 TEST_F(UIControllerDocuments, SaveAndReopenPreserveIdentityAndFailedSavePreservesDestination) {
     UIController ui;
     const auto document = ui.createDocument("Untitled");
-    ASSERT_TRUE(ui.renameDocument(document, "Plate"));
-    EXPECT_TRUE(ui.documentModified(document));
+
+    const auto draftRename = ui.renameDocument(document, "Plate");
+    ASSERT_TRUE(draftRename);
+    ASSERT_TRUE(draftRename.value());
+    EXPECT_FALSE(ui.documentModified(document));
+
     const auto first = root / "first.ourp";
     ASSERT_TRUE(ui.saveDocumentAs(document, first));
-    EXPECT_FALSE(ui.documentModified(document));
-    const auto opened = ui.openDocument(root / "." / "first.ourp");
-    ASSERT_TRUE(opened);
-    EXPECT_EQ(opened.value(), document);
+
+    const auto reopened = ui.openDocument(root / "." / "first.ourp");
+    ASSERT_TRUE(reopened);
+    EXPECT_EQ(reopened.value(), document);
     EXPECT_EQ(ui.documents().size(), 1U);
-    EXPECT_TRUE(ui.renameDocument(document, "Changed"));
-    EXPECT_FALSE(ui.saveDocumentAs(document, root / "missing" / "fail.ourp"));
-    EXPECT_EQ(ui.documentPath(document), fs::weakly_canonical(first));
-    EXPECT_TRUE(ui.documentModified(document));
+
+    const auto rename = ui.renameDocument(document, "Changed");
+    ASSERT_TRUE(rename);
+    ASSERT_TRUE(rename.value());
+
+    const auto current = root / "Changed.ourp";
+    EXPECT_FALSE(fs::exists(first));
+    ASSERT_TRUE(fs::is_regular_file(current));
+    EXPECT_FALSE(ui.documentModified(document));
+
+    const auto occupied = root / "occupied.ourp";
+    ASSERT_TRUE(static_cast<bool>(std::ofstream(occupied) << "keep me"));
+    EXPECT_FALSE(ui.saveDocumentAs(document, occupied));
+    EXPECT_EQ(ui.documentPath(document), fs::weakly_canonical(current));
+
+    std::ifstream stream(occupied);
+    ASSERT_TRUE(stream);
+    const std::string contents((std::istreambuf_iterator<char>(stream)), {});
+    EXPECT_EQ(contents, "keep me");
+
     UIController reader;
-    const auto loaded = reader.openDocument(first);
+    const auto loaded = reader.openDocument(current);
     ASSERT_TRUE(loaded);
-    EXPECT_EQ(reader.documentName(loaded.value()), "Plate");
+    EXPECT_EQ(reader.documentName(loaded.value()), "Changed");
     EXPECT_FALSE(reader.documentModified(loaded.value()));
+
     EXPECT_TRUE(ui.saveDocument(document));
+    EXPECT_FALSE(fs::exists(first));
     EXPECT_FALSE(ui.documentModified(document));
 }
 
@@ -131,51 +189,85 @@ TEST_F(UIControllerDocuments, InvalidInputAndDestinationCollisionLeaveOpenViewsI
 }
 
 TEST_F(UIControllerDocuments, MetadataContainsRecentPathsAndNoUnsavedDraft) {
-    const auto metadata = root / "settings" / ".ourpaint";
+    const auto metadata = ApplicationPaths::recentDocumentsFilePath();
     const auto file = root / "drawing.ourp";
     {
         UIController ui;
-        ASSERT_FALSE(ui.loadApplicationMetadata(metadata));
+        ASSERT_FALSE(ui.start());
         ui.createDocument("Private unsaved draft");
+
         const auto document = ui.createDocument("Drawing");
         ASSERT_TRUE(ui.saveDocumentAs(document, file));
-        ASSERT_FALSE(ui.metadataError());
         ASSERT_TRUE(ui.saveDocument(document));
+        ASSERT_FALSE(ui.metadataError());
         ASSERT_EQ(ui.recentDocuments().size(), 1U);
     }
+
     UIController restored;
-    ASSERT_FALSE(restored.loadApplicationMetadata(metadata));
+    ASSERT_FALSE(restored.start());
     ASSERT_EQ(restored.recentDocuments().size(), 1U);
     EXPECT_EQ(restored.recentDocuments().front(), fs::weakly_canonical(file));
     EXPECT_TRUE(restored.documents().empty());
+
     std::ifstream stream(metadata);
+    ASSERT_TRUE(stream);
     const std::string text((std::istreambuf_iterator<char>(stream)), {});
     EXPECT_EQ(text.find("Private unsaved draft"), std::string::npos);
 }
 
 TEST_F(UIControllerDocuments, BrokenMetadataIsNotOverwrittenAndDoesNotFailDocumentSave) {
-    const auto metadata = root / ".ourpaint";
-    std::ofstream(metadata) << "future or corrupt metadata";
+    const auto metadata = ApplicationPaths::recentDocumentsFilePath();
+    ASSERT_FALSE(metadata.empty());
+
+    const auto relative = metadata.lexically_relative(root);
+    ASSERT_FALSE(relative.empty());
+    ASSERT_NE(relative, fs::path("."));
+    ASSERT_NE(*relative.begin(), fs::path(".."));
+
+    fs::create_directories(metadata.parent_path());
+
+    const std::string original = "future or corrupt metadata";
+    ASSERT_TRUE(static_cast<bool>(std::ofstream(metadata) << original));
+
     UIController ui;
-    EXPECT_TRUE(ui.loadApplicationMetadata(metadata));
+    ASSERT_TRUE(ui.start());
+
     const auto document = ui.createDocument("Drawing");
-    EXPECT_TRUE(ui.saveDocumentAs(document, root / "drawing.ourp"));
+    const auto drawing = root / "drawing.ourp";
+    ASSERT_TRUE(ui.saveDocumentAs(document, drawing));
+    EXPECT_TRUE(fs::is_regular_file(drawing));
     EXPECT_FALSE(ui.documentModified(document));
     EXPECT_TRUE(ui.metadataError());
+
     std::ifstream stream(metadata);
+    ASSERT_TRUE(stream);
     const std::string contents((std::istreambuf_iterator<char>(stream)), {});
-    EXPECT_EQ(contents, "future or corrupt metadata");
+    EXPECT_EQ(contents, original);
 }
 
 TEST_F(UIControllerDocuments, MetadataWriteFailureDoesNotFailDocumentSave) {
-    const auto metadata = root / "blocked" / ".ourpaint";
+    const auto metadata = ApplicationPaths::recentDocumentsFilePath();
+    const auto blocked = metadata.parent_path();
+
+    const auto relative = blocked.lexically_relative(root);
+    ASSERT_FALSE(relative.empty());
+    ASSERT_NE(*relative.begin(), fs::path(".."));
+    ASSERT_NE(relative, fs::path("."));
+
     UIController ui;
-    ASSERT_FALSE(ui.loadApplicationMetadata(metadata));
-    std::ofstream(root / "blocked") << "This is a file, not a directory";
+    ASSERT_FALSE(ui.start());
+
+    fs::create_directories(blocked.parent_path());
+    ASSERT_TRUE(static_cast<bool>(
+        std::ofstream(blocked) << "This is a file, not a directory"));
+
     const auto document = ui.createDocument("Drawing");
-    EXPECT_TRUE(ui.saveDocumentAs(document, root / "drawing.ourp"));
+    const auto drawing = root / "drawing.ourp";
+    ASSERT_TRUE(ui.saveDocumentAs(document, drawing));
+    EXPECT_TRUE(fs::is_regular_file(drawing));
     EXPECT_FALSE(ui.documentModified(document));
-    EXPECT_TRUE(ui.metadataError());
+    ASSERT_TRUE(ui.metadataError());
+    EXPECT_EQ(ui.metadataError()->stage, FileStage::CreateDirectory);
 }
 }  // namespace
 }  // namespace app

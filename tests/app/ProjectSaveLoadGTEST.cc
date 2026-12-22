@@ -119,21 +119,22 @@ TEST_F(ProjectPersistence, RejectsACorruptLaterDocumentWithoutChangingOpenModels
     EXPECT_EQ(contents, "Broken CBOR");
 }
 
-TEST_F(ProjectPersistence, EncodingFailureLeavesTheSaveAsDirectoryAbsent) {
-    core::Document valid("Valid");
-    core::Document invalid(std::string("\xc3\x28", 2));
-    Project source{{}, {{}, "Example"}, {{"a.ourp", std::cref(valid)}, {"z.ourp", std::cref(invalid)}}};
+TEST_F(ProjectPersistence, SaveAsIgnoresInvalidUtf8InDocumentName) {
+    core::Document document(std::string("\xc3\x28", 2));
+    ASSERT_TRUE(document.sketch().addPoint({2, 3}));
+
+    Project source{{}, {{}, "Example"}, {{"a.ourp", std::cref(document)}}};
     const auto copy = root_ / "copy";
+
     const auto saved = saveProjectAs(source, copy);
-    ASSERT_FALSE(saved);
-    ASSERT_TRUE(saved.error);
-    EXPECT_EQ(saved.error->path, copy / "z.ourp");
-    EXPECT_EQ(saved.error->stage, FileStage::Encode);
-    EXPECT_TRUE(saved.saved.empty());
-    EXPECT_EQ(saved.unprocessed.size(), 3U);
-    EXPECT_FALSE(saved.failedFileReplaced);
-    EXPECT_FALSE(fs::exists(copy));
+    ASSERT_TRUE(saved);
+    EXPECT_TRUE(fs::is_regular_file(copy / "a.ourp"));
     EXPECT_TRUE(source.metadata.id.empty());
+
+    const auto loaded = loadProject(copy);
+    ASSERT_TRUE(loaded);
+    ASSERT_EQ(loaded.value().documents.size(), 1U);
+    EXPECT_EQ(loaded.value().documents.front().document->sketch().entityCount(), 1U);
 }
 
 }  // namespace

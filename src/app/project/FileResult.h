@@ -24,6 +24,7 @@ enum class FileStage {
     Write,
     Flush,
     Close,
+    Remove,
     Replace,
     SyncDirectory
 };

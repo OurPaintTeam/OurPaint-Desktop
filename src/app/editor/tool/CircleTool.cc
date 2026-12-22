@@ -274,6 +274,11 @@ void CircleTool::onMouseButton(const input::MouseButtonEvent& e)
             double r = glm::distance(cursor, points_[0]);
 
             auto circleResult = pushCircleToModel({cx, cy, r});
+            if (!circleResult)
+            {
+                reset();
+                break;
+            }
             applyCircleSnaps(circleResult.value(), /*centerFromFirstSnap=*/true);
 
             reset();
@@ -300,6 +305,11 @@ void CircleTool::onMouseButton(const input::MouseButtonEvent& e)
             double r = glm::distance(a, b) * 0.5;
 
             auto circleResult = pushCircleToModel({center.x, center.y, r});
+            if (!circleResult)
+            {
+                reset();
+                break;
+            }
             applyCircleSnaps(circleResult.value(), /*centerFromFirstSnap=*/false);
 
             reset();
@@ -335,6 +345,11 @@ void CircleTool::onMouseButton(const input::MouseButtonEvent& e)
             }
 
             auto circleResult = pushCircleToModel(*circle);
+            if (!circleResult)
+            {
+                reset();
+                break;
+            }
             applyCircleSnaps(circleResult.value(), /*centerFromFirstSnap=*/false);
 
             reset();

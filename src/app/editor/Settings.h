@@ -1,28 +1,121 @@
 #ifndef OURPAINT_SETTINGS_H_
 #define OURPAINT_SETTINGS_H_
 
-#include "DocumentManager.h"
+#include <filesystem>
+#include <variant>
+
+#include "ApplicationPaths.h"
+#include "SketchTypes.h"
+
 
 class Settings {
 public:
-    Settings(DocumentManager& document);
+    enum class SettingsCategory {
+        General,
+        Snap
+    };
 
-    void   set_osnap    (bool   value);
-    void   set_grid     (bool   value);
-    void   set_step_grid(double value);
-    void   set_snap_snap(double value);
+    enum class SettingsField {
+        DefaultScriptsDirectory,
+        DefaultProjectsDirectory,
+        NotificationsEnabled,
+        HideConstraintRendering,
+        Solver,
+        Language,
+        Theme,
 
-    bool   get_osnap    () const;
-    bool   get_grid     () const;
-    double get_step_grid() const;
-    double get_snap_snap() const;
+        // SNAP
+        GridEnabled,
+        GridStep,
+        SnapEnabled,
+        SnapStep,
+        AutomaticConstraintsEnabled
+    };
+
+    using SolverType = core::sketch::SolverType;
+    SolverType solverType;
+
+    enum class UiLanguage {
+        English,
+        Russian,
+        Belarusian
+    };
+
+    enum class ThemeVariant {
+        Main,
+        Dark,
+        Light
+    };
+
+    struct SettingsChangePayload {
+        SettingsCategory category{SettingsCategory::General};
+        SettingsField field{SettingsField::DefaultProjectsDirectory};
+        std::variant<std::filesystem::path, bool, double, core::sketch::SolverType, UiLanguage, ThemeVariant> value;
+    };
+
+    struct GeneralSettings {
+        std::filesystem::path defaultScriptsDirectory{
+            app::ApplicationPaths::documentsDirectory()};
+        std::filesystem::path defaultProjectsDirectory{
+            app::ApplicationPaths::documentsDirectory()};
+        bool notificationsEnabled{true};
+        bool hideConstraintRendering{false};
+        core::sketch::SolverType solver{core::sketch::SolverType::LevenbergMarquardt};
+        UiLanguage language{UiLanguage::English};
+        ThemeVariant theme{ThemeVariant::Main};
+
+        bool dontAskAgainForProjectAssociation{false};
+    };
+
+    struct SnapSettings {
+        bool gridEnabled{true};
+        double gridStep{1.0};
+        bool snapEnabled{true};
+        double snapStep{1.0};
+        bool automaticConstraintsEnabled{true};
+
+        static constexpr double MINIMUM_STEP = 1.0;
+        static constexpr double MAXIMUM_STEP = 20.0;
+    };
+
+    Settings();
+
+    static std::filesystem::path settingsFilePath();
+    bool save() const;
+    bool load();
+
+    const std::filesystem::path& defaultScriptsDirectory() const noexcept;
+    bool setDefaultScriptsDirectory(std::filesystem::path path);
+    const std::filesystem::path& defaultProjectsDirectory() const noexcept;
+    bool setDefaultProjectsDirectory(std::filesystem::path path);
+    bool notificationsEnabled() const noexcept;
+    void setNotificationsEnabled(bool enabled) noexcept;
+    bool hideConstraintRendering() const noexcept;
+    void setHideConstraintRendering(bool hidden) noexcept;
+    core::sketch::SolverType solver() const noexcept;
+    bool setSolver(core::sketch::SolverType solver) noexcept;
+    UiLanguage language() const noexcept;
+    bool setLanguage(UiLanguage language) noexcept;
+    ThemeVariant theme() const noexcept;
+    bool setTheme(ThemeVariant theme) noexcept;
+
+    bool gridEnabled() const noexcept;
+    void setGridEnabled(bool enabled) noexcept;
+    double gridStep() const noexcept;
+    bool setGridStep(double step) noexcept;
+    bool snapEnabled() const noexcept;
+    void setSnapEnabled(bool enabled) noexcept;
+    double snapStep() const noexcept;
+    bool setSnapStep(double step) noexcept;
+    bool automaticConstraintsEnabled() const noexcept;
+    void setAutomaticConstraintsEnabled(bool enabled) noexcept;
+    bool dontAskAgainForProjectAssociation() const noexcept;
+    void setDontAskAgainForProjectAssociation(bool dontAskAgain) noexcept;
+    bool updateSettings(const SettingsChangePayload& payload);
 
 private:
-    DocumentManager& document_;
-    bool   osnap     = true;
-    bool   grid      = true;
-    double step_grid = 0.0;
-    double step_snap = 0.0;
+    GeneralSettings general_;
+    SnapSettings snap_;
 };
 
 #endif  // OURPAINT_SETTINGS_H_

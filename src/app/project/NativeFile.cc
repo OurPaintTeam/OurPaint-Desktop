@@ -9,7 +9,7 @@
 
 #ifdef _WIN32
 #include <windows.h>
-#elif defined(__linux__)
+#else
 #include <cerrno>
 #include <cstdio>
 #include <fcntl.h>
@@ -214,7 +214,7 @@ FileReplacementResult replaceFile(const fs::path& target, std::span<const uint8_
         return {std::move(error), false};
     }
     const auto parent = parentDirectory(target);
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
     NativeHandle descriptor;
     do {
         descriptor = ::open(parent.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
@@ -262,7 +262,7 @@ FileReplacementResult replaceFile(const fs::path& target, std::span<const uint8_
         return failure(target, FileStage::Replace, lastError());
     }
     output.published();
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
     if (const auto error = flush(directory.get())) {
         return failure(target, FileStage::SyncDirectory, error, true);
     }
