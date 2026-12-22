@@ -172,21 +172,25 @@ bool Settings::save() const {
         const Json json{
             {"version", 1},
             {"general",
-             {{"defaultScriptsDirectory", pathToUtf8(general_.defaultScriptsDirectory)},
-              {"defaultProjectsDirectory", pathToUtf8(general_.defaultProjectsDirectory)},
-              {"notificationsEnabled", general_.notificationsEnabled},
-              {"hideConstraintRendering", general_.hideConstraintRendering},
-              {"solver", settingId(general_.solver, SOLVER_IDS)},
-              {"language", settingId(general_.language, LANGUAGE_IDS)},
-              {"theme", settingId(general_.theme, THEME_IDS)}}},
-            {"snap",
-             {{"gridEnabled", snap_.gridEnabled},
-              {"gridStep", snap_.gridStep},
-              {"snapEnabled", snap_.snapEnabled},
-              {"snapStep", snap_.snapStep},
-              {"automaticConstraintsEnabled", snap_.automaticConstraintsEnabled}},
-             {"dontAskAgainForProjectAssociation",
-               general_.dontAskAgainForProjectAssociation}}};
+             {
+             {"defaultScriptsDirectory", pathToUtf8(general_.defaultScriptsDirectory)},
+             {"defaultProjectsDirectory", pathToUtf8(general_.defaultProjectsDirectory)},
+             {"notificationsEnabled", general_.notificationsEnabled},
+             {"hideConstraintRendering", general_.hideConstraintRendering},
+             {"solver", settingId(general_.solver, SOLVER_IDS)},
+             {"language", settingId(general_.language, LANGUAGE_IDS)},
+             {"theme", settingId(general_.theme, THEME_IDS)},
+             {"dontAskAgainForProjectAssociation", general_.dontAskAgainForProjectAssociation},
+         }},
+        {"snap",
+         {
+             {"gridEnabled", snap_.gridEnabled},
+             {"gridStep", snap_.gridStep},
+             {"snapEnabled", snap_.snapEnabled},
+             {"snapStep", snap_.snapStep},
+             {"automaticConstraintsEnabled", snap_.automaticConstraintsEnabled},
+         }},
+    };
 
         std::ofstream output(temporary, std::ios::binary | std::ios::trunc);
         if (!output) {
@@ -246,6 +250,7 @@ bool Settings::load() {
         if (!input) {
             return false;
         }
+
         const Json json = Json::parse(input);
         if (!json.is_object() || json.at("version") != 1 ||
             !json.at("general").is_object() || !json.at("snap").is_object()) {
@@ -254,14 +259,15 @@ bool Settings::load() {
 
         GeneralSettings general;
         SnapSettings snap;
+
         const Json& generalJson = json.at("general");
         general.defaultScriptsDirectory =
             pathFromUtf8(generalJson.at("defaultScriptsDirectory").get<std::string>());
         general.defaultProjectsDirectory =
             pathFromUtf8(generalJson.at("defaultProjectsDirectory").get<std::string>());
         general.notificationsEnabled = generalJson.at("notificationsEnabled").get<bool>();
-        general.hideConstraintRendering =
-            generalJson.at("hideConstraintRendering").get<bool>();
+        general.hideConstraintRendering = generalJson.at("hideConstraintRendering").get<bool>();
+
         if (!settingFromId(generalJson.at("solver").get<std::string>(), SOLVER_IDS,
                            general.solver) ||
             !settingFromId(generalJson.at("language").get<std::string>(), LANGUAGE_IDS,
@@ -272,8 +278,9 @@ bool Settings::load() {
             !validDirectoryPath(general.defaultProjectsDirectory)) {
             return false;
         }
+
         general.dontAskAgainForProjectAssociation =
-            generalJson.at("dontAskAgainForProjectAssociation").get<bool>();
+            generalJson.value("dontAskAgainForProjectAssociation", false);
 
         const Json& snapJson = json.at("snap");
         snap.gridEnabled = snapJson.at("gridEnabled").get<bool>();
@@ -285,10 +292,9 @@ bool Settings::load() {
         if (!validStep(snap.gridStep) || !validStep(snap.snapStep)) {
             return false;
         }
+
         snap.gridStep = std::round(snap.gridStep);
         snap.snapStep = std::round(snap.snapStep);
-
-
 
         general_ = std::move(general);
         snap_ = std::move(snap);
