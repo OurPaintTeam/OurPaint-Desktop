@@ -58,6 +58,7 @@ sudo apt install -y \
     qt6-base-dev \
     qt6-base-dev-tools \
     qt6-svg-dev \
+    qt6-tools-dev \
     libqt6opengl6-dev \
     libgl1-mesa-dev \
     libxkbcommon-dev \
