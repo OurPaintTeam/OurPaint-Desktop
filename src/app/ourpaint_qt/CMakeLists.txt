@@ -52,6 +52,9 @@ if (MINGW AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND qt_core_type STREQUAL "ST
 endif ()
 
 if (qt_core_type STREQUAL "STATIC_LIBRARY")
+    if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND TARGET Qt6::QXdgDesktopPortalThemePlugin)
+        qt_import_plugins(ourpaint_qt INCLUDE Qt6::QXdgDesktopPortalThemePlugin)
+    endif ()
     cmake_language(DEFER CALL qt_finalize_executable ourpaint_qt)
 endif ()
 

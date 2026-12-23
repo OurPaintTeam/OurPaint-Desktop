@@ -50,11 +50,11 @@ jobs:
             libxcb-shape0-dev libxcb-xinerama0-dev libxcb-util-dev \
             libxcb1-dev libxcb-randr0-dev libxcb-render0-dev libxcb-shm0-dev \
             libxcb-sync-dev libxcb-xfixes0-dev libxcb-glx0-dev libx11-xcb-dev \
-            libxkbcommon-dev libxkbcommon-x11-dev libfontconfig1-dev libssl-dev
+            libxkbcommon-dev libxkbcommon-x11-dev libfontconfig1-dev libssl-dev libdbus-1-dev
           pkg-config --print-errors --exists \
             xcb xcb-cursor xcb-icccm xcb-util xcb-image xcb-keysyms \
             xcb-randr xcb-render xcb-renderutil xcb-shape xcb-shm xcb-sync \
-            xcb-xfixes xcb-xkb xcb-glx x11-xcb xkbcommon xkbcommon-x11
+            xcb-xfixes xcb-xkb xcb-glx x11-xcb xkbcommon xkbcommon-x11 dbus-1
 
       - name: Install Windows UCRT64 toolchain
         if: runner.os == 'Windows'

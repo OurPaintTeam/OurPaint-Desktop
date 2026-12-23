@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tarfile
 
 VERSION = "6.10.0"
@@ -46,13 +47,14 @@ def main():
         "-DBUILD_SHARED_LIBS=OFF", "-DINSTALL_LIBDIR=lib",
         "-DQT_BUILD_TESTS=OFF", "-DQT_BUILD_EXAMPLES=OFF",
     ]
-    options = ["-DINPUT_opengl=desktop", "-DFEATURE_zstd=OFF", "-DFEATURE_dbus=OFF",
+    options = ["-DINPUT_opengl=desktop", "-DFEATURE_zstd=OFF",
                "-DFEATURE_sql_sqlite=ON"]
     for driver in ("db2", "ibase", "mysql", "oci", "odbc", "psql", "mimer"):
         options.append(f"-DFEATURE_sql_{driver}=OFF")
     for feature in ("system_zlib", "system_pcre2", "system_freetype", "system_harfbuzz",
                     "system_png", "system_jpeg", "system_sqlite"):
         options.append(f"-DFEATURE_{feature}=OFF")
+    options.append("-DFEATURE_dbus=ON" if sys.platform == "linux" else "-DFEATURE_dbus=OFF")
     if os.name == "nt":
         options += ["-DFEATURE_static_runtime=ON", "-DINPUT_openssl=no", "-DFEATURE_schannel=ON"]
     else:
