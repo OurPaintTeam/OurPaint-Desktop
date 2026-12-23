@@ -10,22 +10,22 @@
 
 using namespace app;
 
-SketchEditor::SketchEditor(Document& document, render::Camera2D& camera, OverlayModel& overlay, const app::ConstraintLayout& constraintLayout,
-                           app::ConstraintPresentationState& constraintPresentation)
-    : document_(document)
-    , camera_(camera)
-    , overlay_(overlay)
-    , picker_(document_.sketch(), camera_)
-    , snap_(document_.sketch(), camera_,picker_)
-    , snapTool_(document,camera,snap_,overlay_,picker_,constraintLayout)
-    , cursorTool_(document_, camera_, snapTool_, picker_, overlay_, constraintPresentation, constraintLayout)
-    , pointTool_(document_, camera_, snapTool_)
-    , lineTool_(document_, camera_, snapTool_, overlay_)
-    , circleTool_(document_, camera_, snapTool_, picker_, overlay_)
-    , arcTool_(document_, camera_, snapTool_, overlay_)
-    , bezierTool_(document_, camera_, snapTool_, overlay_)
-    , constraintTool_(document_, overlay_, picker_)
-    , constructionTool_(document_, overlay_, picker_, constraintLayout) {
+SketchEditor::SketchEditor(core::Document& document, const render::Camera3D& view, OverlayModel& overlay,
+                           const app::ConstraintLayout& constraintLayout, app::ConstraintPresentationState& constraintPresentation)
+    : document_(document),
+      projection_(view),
+      overlay_(overlay),
+      primitives_(document_.sketch(), view),
+      picker_(primitives_),
+      snapTool_(document, overlay_, picker_, constraintLayout),
+      cursorTool_(document_, projection_, snapTool_, picker_, overlay_, constraintPresentation, constraintLayout),
+      pointTool_(document_, projection_, snapTool_),
+      lineTool_(document_, projection_, snapTool_, overlay_),
+      circleTool_(document_, projection_, snapTool_, picker_, overlay_),
+      arcTool_(document_, projection_, snapTool_, overlay_),
+      bezierTool_(document_, projection_, snapTool_, overlay_),
+      constraintTool_(document_, overlay_, picker_),
+      constructionTool_(document_, overlay_, picker_, constraintLayout) {
     activeTool_ = &cursorTool_;
 }
 

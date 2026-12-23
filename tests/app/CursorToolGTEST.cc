@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <vector>
 
+#include "Cpu3dPicker.h"
 #include "CursorTool.h"
+#include "SketchPrimitives.h"
 #include "RectSelectionMode.h"
 #include "SnapTool.h"
 #include "render/constraints/ConstraintLayout.h"
@@ -20,21 +22,35 @@ class MarqueeSelection : public testing::Test {
 protected:
     core::Document document_;
     Sketch& sketch_ = document_.sketch();
-    render::Camera2D camera_;
-    Cpu2dPicker picker_{sketch_, camera_};
+    render::Camera3D camera_;
+    app::SketchPrimitives primitives_{sketch_, camera_};
+    Cpu3dPicker picker_{primitives_};
+    app::SketchProjection projection_{camera_};
+
+    void SetUp() override {
+        camera_.setViewport(800, 600, 2.0);
+        camera_.setStandardView(render::StandardView::Top);
+        camera_.zoom(0.01f / camera_.worldUnitsPerPixel());
+    }
+
+    std::vector<GeometryRef> pickInSketchRect(double x1, double y1, double x2, double y2, RectSelectionMode mode) const {
+        const auto a = projection_.sketchToScreen({x1, y1}).value();
+        const auto b = projection_.sketchToScreen({x2, y2}).value();
+        return picker_.pickInRectAtScreenLogical(a.x, a.y, b.x, b.y, mode);
+    }
 };
 
 TEST_F(MarqueeSelection, CrossingIncludesTangentCircleAndWindowRequiresItsFullExtent) {
     const auto circle = sketch_.addCircle({0, 0}, 5);
     ASSERT_TRUE(circle);
     const GeometryRef whole{circle.value()};
-    const auto tangent = picker_.pickInRectAtWorld(5, -1, 6, 1, RectSelectionMode::Crossing);
+    const auto tangent = pickInSketchRect(5, -1, 6, 1, RectSelectionMode::Crossing);
     EXPECT_TRUE(contains(tangent, whole));
-    const auto insideCircle = picker_.pickInRectAtWorld(-1, -1, 1, 1, RectSelectionMode::Crossing);
+    const auto insideCircle = pickInSketchRect(-1, -1, 1, 1, RectSelectionMode::Crossing);
     EXPECT_FALSE(contains(insideCircle, whole));
     EXPECT_TRUE(contains(insideCircle, {circle.value(), SubElement::Center}));
-    EXPECT_FALSE(contains(picker_.pickInRectAtWorld(-5, -5, 4, 5, RectSelectionMode::Window), whole));
-    EXPECT_TRUE(contains(picker_.pickInRectAtWorld(5, 5, -5, -5, RectSelectionMode::Window), whole));
+    EXPECT_FALSE(contains(pickInSketchRect(-5, -5, 4, 5, RectSelectionMode::Window), whole));
+    EXPECT_TRUE(contains(pickInSketchRect(5, 5, -5, -5, RectSelectionMode::Window), whole));
 }
 
 TEST_F(MarqueeSelection, WindowIncludesArcOnlyIfItsSweepFitsEvenWhenCenterIsOutside) {
@@ -42,18 +58,15 @@ TEST_F(MarqueeSelection, WindowIncludesArcOnlyIfItsSweepFitsEvenWhenCenterIsOuts
     ASSERT_TRUE(arc);
     const GeometryRef whole{arc.value()};
     // Both endpoints have X = 3. The arc crosses the positive X axis at (5, 0).
-    const auto clipped = picker_.pickInRectAtWorld(2.5, -4.5, 4.5, 4.5, RectSelectionMode::Window);
+    const auto clipped = pickInSketchRect(2.5, -4.5, 4.5, 4.5, RectSelectionMode::Window);
     EXPECT_FALSE(contains(clipped, whole));
     EXPECT_TRUE(contains(clipped, {arc.value(), SubElement::Start}));
     EXPECT_TRUE(contains(clipped, {arc.value(), SubElement::End}));
-    EXPECT_TRUE(contains(picker_.pickInRectAtWorld(2.5, -4.5, 4.5, 4.5, RectSelectionMode::Crossing), whole));
-    EXPECT_TRUE(contains(picker_.pickInRectAtWorld(2.5, -4.5, 5.5, 4.5, RectSelectionMode::Window), whole));
+    EXPECT_TRUE(contains(pickInSketchRect(2.5, -4.5, 4.5, 4.5, RectSelectionMode::Crossing), whole));
+    EXPECT_TRUE(contains(pickInSketchRect(2.5, -4.5, 5.5, 4.5, RectSelectionMode::Window), whole));
 }
 
 TEST_F(MarqueeSelection, ReversingDragChangesPreviewAndReleaseUsesFinalDirection) {
-    camera_.setViewport(800, 600, 2.0);
-    camera_.setZoom(100.0);
-    camera_.setCenter({0, 0});
     const auto longLine = sketch_.addLine({-4, 0}, {0.8, 0});
     const auto shortLine = sketch_.addLine({0.4, 0.5}, {1, 0.5});
     const auto point = sketch_.addPoint({0, -2});
@@ -63,11 +76,10 @@ TEST_F(MarqueeSelection, ReversingDragChangesPreviewAndReleaseUsesFinalDirection
 
     app::ConstraintLayout layout;
     app::ConstraintPresentationState presentation;
-    snap::SnapSystem snapSystem{sketch_, camera_};
     OverlayModel overlay{};
-    SnapTool snapTool{document_, camera_, snapSystem, overlay, picker_, layout};
+    SnapTool snapTool{document_, overlay, picker_, layout};
     app::CursorTool tool{
-        document_, camera_, snapTool, picker_, overlay, presentation, layout
+        document_, projection_, snapTool, picker_, overlay, presentation, layout
     };
     auto& selection = overlay.selection_.model;
     const GeometryRef prior{point.value()};

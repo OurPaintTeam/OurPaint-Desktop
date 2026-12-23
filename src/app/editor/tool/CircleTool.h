@@ -5,8 +5,8 @@
 #include <optional>
 #include <vector>
 
-#include "../../../render/Camera2D.h"
-#include "../pick/Cpu2dPicker.h"
+#include "SketchProjection.h"
+#include "../pick/Picker.h"
 #include "../OverlayModel.h"
 #include "Document.h"
 #include "IInteractionTool.h"
@@ -31,7 +31,7 @@ public:
     };
 
 public:
-    explicit CircleTool(core::Document& document, render::Camera2D& camera, SnapTool& snap, Cpu2dPicker& picker,
+    explicit CircleTool(core::Document& document, const app::SketchProjection& projection, SnapTool& snap, Picker& picker,
                         OverlayModel& overlay);
 
     void setMode(Mode mode);
@@ -50,7 +50,6 @@ private:
     };
 
 private:
-    glm::dvec2 screenToWorld(double x, double y) const;
     void reset();
 
     struct Circle
@@ -63,20 +62,20 @@ private:
     static std::optional<Circle> buildCircleFromThreePoints(const glm::dvec2& p0, const glm::dvec2& p1,
                                                             const glm::dvec2& p2);
     core::sketch::Result<core::sketch::EntityId> pushCircleToModel(const Circle& c) const;
-    glm::dvec2 initSnap(const input::MouseMoveEvent& e) const;
+    glm::dvec2 initSnap(const input::MouseMoveEvent& e, glm::dvec2 cursor) const;
 
 private:
     Mode mode_ = Mode::CenterRadius;
     Step step_ = Step::WaitingFirstInput;
 
     std::vector<glm::dvec2> points_;
-    std::vector<sketch::EntityId> objects_;
+    std::vector<core::sketch::EntityId> objects_;
 
     SnapTool& snapTool_;
     OverlayModel& overlay_;
-    Document& document_;
-    Cpu2dPicker& picker_;
-    render::Camera2D& camera_;
+    core::Document& document_;
+    Picker& picker_;
+    const app::SketchProjection& projection_;
 };
 
 #endif // ! OURPAINT_APPLICATION_CIRCLE_TOOL_H_

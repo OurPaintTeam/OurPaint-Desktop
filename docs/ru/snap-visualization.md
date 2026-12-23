@@ -1,15 +1,20 @@
 # Визуализация Snap
 
-В App реализован отдельный канал временных подсказок: `app::SnapFeedback` → `OverlayModel` → `RenderSceneBuilder` → обычные примитивы `RenderScene`. Он показывает выбранную позицию, символ, исходную геометрию и направляющие. Вычисление кандидатов, выбор привязки и интеграция в инструменты остаются задачей producer — кода, который публикует подсказку.
+Поиск привязок временно отключён при переходе редактора на `SketchProjection`.
+Пока `SketchEditor` создаёт `SnapTool` без функции `Query`, инструменты используют координаты курсора на XY.
+Ниже описан путь подсказки после подключения поиска.
 
-Реализация находится в [SnapFeedback.h](../../src/app/editor/render/SnapFeedback.h), [OverlayModel.h](../../src/app/editor/OverlayModel.h), [RenderSceneBuilder.cc](../../src/app/editor/render/RenderSceneBuilder.cc) и [ViewportStyle.h](../../src/app/editor/render/ViewportStyle.h). Она не зависит от типов `editor/snap` или `SnapKind` из другой ветки.
+[SnapTool](../../src/app/editor/tool/SnapTool.cc) публикует [SnapFeedback](../../src/app/editor/render/snap/SnapFeedback.h) в [OverlayModel](../../src/app/editor/OverlayModel.h).
+[RenderSceneBuilder](../../src/app/editor/render/RenderSceneBuilder.cc) подсвечивает исходные точки и кривые эскиза из `SketchPrimitives`.
+[SnapFeedbackBuilder](../../src/app/editor/render/snap/SnapFeedbackBuilder.cc) добавляет направляющие и символ привязки поверх предпросмотра.
+Подсказки не участвуют в выборе геометрии.
 
 ## Контракт данных
 
 ```cpp
 namespace app {
 
-enum class SnapGlyph { Point, Endpoint, Midpoint, Center, Intersection, Direction };
+enum class SnapGlyph { None, Point, Endpoint, Midpoint, Center, Intersection, Direction };
 enum class SnapGuideExtent { Segment, InfiniteLine };
 
 struct SnapGuide {
@@ -19,7 +24,7 @@ struct SnapGuide {
 
 struct SnapFeedback {
     core::sketch::Vec2 position;
-    SnapGlyph glyph = SnapGlyph::Point;
+    SnapGlyph glyph = SnapGlyph::None;
     std::vector<core::sketch::GeometryRef> sources;
     std::vector<SnapGuide> guides;
 };
@@ -37,6 +42,7 @@ struct SnapFeedback {
 
 | `SnapGlyph` | Форма |
 | --- | --- |
+| `None` | Только источники и направляющие, без символа |
 | `Point` | Плюс |
 | `Endpoint` | Квадрат |
 | `Midpoint` | Треугольник |
@@ -96,13 +102,13 @@ void showHorizontalGuide(OverlayModel& overlay, sketch::Vec2 anchor, sketch::Vec
 
 Вместо очень длинного отрезка передаются две точки опорной прямой. Для подсказки продления от конца исходного отрезка до пересечения используется `SnapGuideExtent::Segment`.
 
-Доступ к состоянию — `const std::optional<app::SnapFeedback>& OverlayModel::snapFeedback() const noexcept`. Отсутствие предложения обозначается `overlay.clearSnap()`, а не значением `SnapFeedback{}`: у опубликованного значения всегда есть целевая позиция.
+Текущая подсказка доступна через `OverlayModel::snapFeedback()`. Вызов `clearSnap()` удаляет её целиком.
+Если активные объекты есть, а подходящего кандидата нет, `SnapTool` может передать только `sources` с `SnapGlyph::None`.
 
 ## Жизненный цикл и перерисовка
 
-В этом этапе инструменты и контроллер не публикуют подсказки автоматически. После `setSnapFeedback` или `clearSnap` текущий владелец interaction должен запросить перерисовку своим существующим путём. `RenderSceneBuilder::rebuild()` читает состояние и заново формирует слои; setter не вычисляет snap, не меняет геометрию и сам не запрашивает redraw.
-
-Producer должен:
+После `setSnapFeedback` или `clearSnap` владелец инструмента запрашивает перерисовку. При следующем вызове `RenderSceneBuilder::rebuild()`
+построитель обновляет подсветку и экранные слои. За актуальность привязки отвечает инструмент.
 
 1. Публиковать результат свежего запроса для текущего инструмента и текущего эскиза. Принадлежность `EntityId` конкретному эскизу не проверяется каналом визуализации: в разных эскизах одинаковые ID могут обозначать разные сущности.
 2. Пересчитывать или очищать подсказку при изменении модели, допустимых источников, шага инструмента, модификаторов и камеры. В частности, redraw после zoom обновляет экранную геометрию, но не проверяет допустимость старого snap.
@@ -120,23 +126,25 @@ Builder пропускает недоступные ссылки и некорр
 
 ## Стили и единицы экрана
 
-`ViewportStyle::snapFeedback` содержит `marker` (`StrokeStyle`), `referencePoint` (`MarkerStyle`), `referenceCurve` и `guide` (`StrokeStyle`), а также `glyphSizePx` (`double`, по умолчанию `10.0`). Размер символа, радиус точечных маркеров и толщины линий задаются в logical pixels. Они не масштабируются вместе с геометрией при zoom.
+В [SnapFeedbackStyle](../../src/app/editor/render/snap/SnapFeedbackStyle.h) поля `marker`, `referenceCurve` и `guide` имеют тип `StrokeStyle`.
+Поле `referencePoint` имеет тип `PointStyle`, а `sizePx` задаёт диаметр точки. Размер символа `glyphSizePx` по умолчанию равен 10.
+Размеры и толщины заданы в логических пикселях и сохраняются при изменении масштаба.
 
-Позиции и направляющие producer оставляет в double-координатах эскиза. Builder выполняет проекцию и перевод в framebuffer pixels с учётом DPR; producer не умножает координаты или размеры на DPR. Символ располагается поверх preview, подсветка источников имеет собственный стиль. Эти данные не передают `SnapKind` или `GeometryRef` в renderer: builder преобразует их в обычные графические примитивы.
+`appendSnapFeedback` проецирует позицию и концы направляющих через `Camera3D::worldToScreen`, обрезает направляющие по границам
+области просмотра и добавляет `Edge` в слой `CoordinateSpace::Screen`. Пересчёт в физические пиксели с учётом DPR выполняет рендер.
 
-## Адаптер для ветки со SnapSystem
+## Преобразование результата SnapSystem
 
-Адаптер находится у consumer той ветки и вручную переводит её результат в этот presentation API. Сам `SnapFeedback.h` не включает заголовки `SnapSystem` или его перечисления.
+`SnapTool::snapVisual` сначала выбирает символ точечной привязки. Если символ ещё не задан, учитывается привязка направления.
 
-| Семейство результата той ветки | `app::SnapGlyph` |
+| Результат | `app::SnapGlyph` |
 | --- | --- |
-| `StandalonePoint`, `LineBody`, `CircleBody`, `ArcBody` | `Point` |
-| `LineEndpoint`, `ArcEndpoint` | `Endpoint` |
-| `LineMidpoint` | `Midpoint` |
-| `CircleCentre`, `ArcCentre` | `Center` |
-| `Intersection`, `ExtendedIntersection`, `VirtualIntersection` | `Intersection` |
+| `Coincident` для `Whole` | `Point` |
+| `Coincident` для подэлемента | `Endpoint` |
+| `Midpoint` | `Midpoint` |
+| `Intersection` | `Intersection` |
+| `Tangent` | `Point` |
 | `Horizontal`, `Vertical`, `Parallel`, `Perpendicular` | `Direction` |
 
-После выбора glyph адаптер копирует `result.point.position` в `feedback.position`, `result.objects` в `feedback.sources` и преобразует каждую конечную `result.guideLines` в `SnapGuide{line, SnapGuideExtent::Segment}`. Бесконечность нельзя восстановить только по двум точкам: `InfiniteLine` выбирается явно, когда producer знает смысл направляющей. Если `result.snapped == false`, адаптер вызывает `clearSnap()`.
-
-Наличие `Tangent`, `Angle` или другого значения в enum сторонней ветки само по себе не означает готовый алгоритм или готовую визуальную семантику. Такие результаты требуют отдельного осознанного отображения после реализации сценария. Подключение адаптера к инструментам, обработка input и принятие позиции не входят в текущую реализацию визуализации.
+Инструмент добавляет активные объекты и источники привязки в `sources`. Направляющие из `raysSnap` передаются как `Segment`.
+Если результат непустой, а символ ещё не выбран, используется `Direction`.

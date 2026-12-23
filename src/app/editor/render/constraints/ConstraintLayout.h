@@ -9,9 +9,6 @@
 #include "DimensionLayout.h"
 #include "SketchTypes.h"
 
-namespace render {
-class Camera2D;
-}
 
 namespace render::text {
 class TextMeasurer;
@@ -23,6 +20,7 @@ class Sketch;
 
 namespace app {
 
+class SketchProjection;
 struct ConstraintMarkerStyle;
 
 // All positions and distances use logical screen pixels, with a top-left origin.
@@ -80,12 +78,16 @@ struct ConstraintMarker {
 };
 
 // Shared presentation data for rendering and dimension picking. Rebuild
-// invalidates borrowed markers and must follow geometry, camera, style,
+// invalidates borrowed markers and must follow geometry, projection, style,
 // presentation-state or font-metric changes.
 class ConstraintLayout {
 public:
-    void rebuild(const core::sketch::Sketch& sketch, const render::Camera2D& camera, const ConstraintMarkerStyle& style,
-                 const ConstraintPresentationState& presentation, const render::text::TextMeasurer& textMeasurer);
+    void rebuild(const core::sketch::Sketch& sketch, const SketchProjection& projection, const ConstraintMarkerStyle& style,
+                 const ConstraintPresentationState& presentation, const render::text::TextMeasurer* textMeasurer = nullptr);
+    void rebuild(const core::sketch::Sketch& sketch, const SketchProjection& projection, const ConstraintMarkerStyle& style,
+                 const ConstraintPresentationState& presentation, const render::text::TextMeasurer& textMeasurer) {
+        rebuild(sketch, projection, style, presentation, &textMeasurer);
+    }
     const std::vector<ConstraintMarker>& markers() const noexcept { return markers_; }
     std::optional<ConstraintLabelPlacement> dimensionPlacementAt(core::sketch::ConstraintId id, glm::dvec2 centerPx) const;
 

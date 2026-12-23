@@ -5,11 +5,10 @@
 
 namespace app {
 
-// Sizes, stroke widths and softness are logical screen pixels. The scene
-// builder handles framebuffer conversion for the screen-space glyph.
+// The screen-space glyph and stroke sizes use logical pixels.
 struct SnapFeedbackStyle {
     render::StrokeStyle marker;
-    render::MarkerStyle referencePoint;
+    render::PointStyle referencePoint;
     render::StrokeStyle referenceCurve;
     render::StrokeStyle guide;
     double glyphSizePx = 10.0;

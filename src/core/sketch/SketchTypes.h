@@ -26,7 +26,7 @@ public:
     friend bool operator<(SketchId a, SketchId b) { return a.value_ < b.value_; }
 
 private:
-    core::ID value_;
+    ID value_;
 };
 struct EntityTag;
 struct ConstraintTag;

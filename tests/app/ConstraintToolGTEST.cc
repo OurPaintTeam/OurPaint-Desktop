@@ -2,12 +2,12 @@
 
 #include <vector>
 
-#include "Camera2D.h"
+#include "SketchProjection.h"
 #include "ConstraintTool.h"
-#include "Cpu2dPicker.h"
+#include "Cpu3dPicker.h"
+#include "SketchPrimitives.h"
 #include "Document.h"
 #include "OverlayModel.h"
-#include "SnapSystem.h"
 
 namespace {
 using namespace core::sketch;
@@ -16,10 +16,10 @@ class ConstraintToolBehavior : public testing::Test {
 protected:
     core::Document document_;
     Sketch& sketch_ = document_.sketch();
-    render::Camera2D camera_;
-    snap::SnapSystem snap_{sketch_, camera_};
+    render::Camera3D camera_;
     OverlayModel overlay_{};
-    Cpu2dPicker picker_{sketch_, camera_};
+    app::SketchPrimitives primitives_{sketch_, camera_};
+    Cpu3dPicker picker_{primitives_};
     ConstraintTool tool_{document_, overlay_, picker_};
 };
 

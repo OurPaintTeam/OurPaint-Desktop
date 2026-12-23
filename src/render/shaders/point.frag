@@ -1,20 +1,22 @@
 #version 330 core
 
-in vec2 vLocalPos;
+noperspective in vec2 localPx;
+flat in vec4 color;
+flat in float radiusPx;
+flat in float featherPx;
 
-uniform vec3 uColor;
-uniform float uEdgeSoftness;
-
-out vec4 FragColor;
+out vec4 outColor;
 
 void main() {
-    float d = length(vLocalPos);
-    float alpha;
-    if (uEdgeSoftness <= 0.0) {
-        alpha = d <= 1.0 ? 1.0 : 0.0;
-    } else {
-        alpha = 1.0 - smoothstep(1.0, 1.0 + uEdgeSoftness, d);
+    float distancePx = length(localPx);
+    float coverage = 1.0;
+    if (featherPx > 0.0) {
+        coverage = 1.0 - smoothstep(radiusPx - featherPx, radiusPx + featherPx, distancePx);
+    } else if (distancePx > radiusPx) {
+        discard;
     }
-    FragColor = vec4(uColor, alpha);
+    if (coverage <= 0.0) {
+        discard;
+    }
+    outColor = vec4(color.rgb, color.a * coverage);
 }
-

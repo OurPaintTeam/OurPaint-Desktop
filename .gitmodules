@@ -19,3 +19,11 @@
 [submodule "third_party/nanosvg"]
 	path = third_party/nanosvg
 	url = https://github.com/memononen/nanosvg.git
+
+[submodule "third_party/fonts/osifont"]
+	path = third_party/fonts/osifont
+	url = https://github.com/lineadraw/osifont.git
+
+[submodule "third_party/fonts/opengostfonts"]
+	path = third_party/fonts/opengostfonts
+	url = https://codeberg.org/nadevko/opengostfonts.git

@@ -5,9 +5,11 @@
 
 #include "Document.h"
 
-CircleTool::CircleTool(core::Document& document, render::Camera2D& camera, SnapTool& snap, Cpu2dPicker& picker,
+namespace sketch = core::sketch;
+
+CircleTool::CircleTool(core::Document& document, const app::SketchProjection& projection, SnapTool& snap, Picker& picker,
                        OverlayModel& overlay)
-    : IInteractionTool(), snapTool_(snap), overlay_(overlay), document_(document), picker_(picker), camera_(camera)
+    : IInteractionTool(), snapTool_(snap), overlay_(overlay), document_(document), picker_(picker), projection_(projection)
 {
 }
 
@@ -25,8 +27,12 @@ void CircleTool::setMode(Mode mode)
 
 void CircleTool::onMouseMove(const input::MouseMoveEvent& e)
 {
-    glm::dvec2 cursor = screenToWorld(e.x, e.y); // if !snap
-    cursor = initSnap(e);
+    const auto position = projection_.screenToSketch({e.x, e.y});
+    if (!position)
+    {
+        return;
+    }
+    const auto cursor = initSnap(e, *position);
 
     switch (mode_)
     {
@@ -104,10 +110,9 @@ void CircleTool::onMouseMove(const input::MouseMoveEvent& e)
     }
 }
 
-glm::dvec2 CircleTool::initSnap(const input::MouseMoveEvent& e) const
+glm::dvec2 CircleTool::initSnap(const input::MouseMoveEvent& e, glm::dvec2 cursor) const
 {
     snapTool_.updateActiveFromPicker(e);
-    glm::dvec2 cursor = screenToWorld(e.x, e.y);
     snap::SnapRequest request{
         core::sketch::Vec2{cursor.x, cursor.y},
         snap::ActionType::Draw,
@@ -200,7 +205,12 @@ void CircleTool::onMouseButton(const input::MouseButtonEvent& e)
         return;
     }
 
-    glm::dvec2 cursor = screenToWorld(e.x, e.y);
+    const auto position = projection_.screenToSketch({e.x, e.y});
+    if (!position)
+    {
+        return;
+    }
+    glm::dvec2 cursor = *position;
 
     if (const auto currentSnap = snapTool_.currentResult(); !currentSnap.empty)
     {
@@ -420,7 +430,6 @@ bool CircleTool::cancel()
     return false;
 }
 
-glm::dvec2 CircleTool::screenToWorld(double x, double y) const { return camera_.screenLogicalToWorld({x, y}); }
 
 void CircleTool::reset()
 {

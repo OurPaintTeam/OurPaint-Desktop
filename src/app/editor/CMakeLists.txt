@@ -1,28 +1,13 @@
 # Shared editor/view code contains no Qt or ImGui dependencies.
 add_library(ourpaint_editor STATIC
         render/RenderSceneBuilder.cc
+        render/SketchPrimitives.cc
         render/snap/SnapFeedbackBuilder.cc
         render/constraints/ConstraintLayout.cc
         render/constraints/DimensionLayout.cc
         ViewportController.cc
         SketchEditor.cc
-
-        snap/SnapSystem.cc
-        snap/SnapCandidateSelector.cc
-        snap/RayEventResolver.cc
-        snap/algorithms/Tangent.cc
-        snap/algorithms/SnapObjectUtils.cc
-        snap/algorithms/SnapCollectorUtils.cc
-        snap/algorithms/SketchGeometryProvider.cc
-        snap/algorithms/Midpoint.cc
-        snap/algorithms/Intersection.cc
-        snap/algorithms/GeometryRefUtils.cc
-        snap/algorithms/GeometryQueries.cc
-        snap/algorithms/DirectionProjection.cc
-        snap/algorithms/Direction.cc
-        snap/algorithms/Coincident.cc
-        snap/algorithms/CameraMetrics.cc
-        snap/algorithms/Alignment.cc
+        SketchProjection.cc
 
         tool/PointTool.cc
         tool/LineTool.cc
@@ -32,11 +17,12 @@ add_library(ourpaint_editor STATIC
         tool/ArcTool.cc
         tool/ConstraintTool.cc
         tool/ConstructionTool.cc
+        # Use the request/result headers until the snap engine supports sketch projection.
         tool/SnapTool.cc
 
-        pick/Cpu2dPicker.cc
+        pick/Picker.cc
+        pick/Cpu3dPicker.cc
         SelectionModel.cc
-        render/AxisTexts.cc
         render/ViewportStyle.cc
 )
 target_compile_features(ourpaint_editor PUBLIC cxx_std_20)
@@ -51,5 +37,6 @@ target_include_directories(ourpaint_editor PUBLIC
 target_link_libraries(ourpaint_editor PUBLIC
         ourpaint_document
         ourpaint_render
+        ourpaint_tessellation
         ourpaint_core
 )

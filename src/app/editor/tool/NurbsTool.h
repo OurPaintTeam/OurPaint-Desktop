@@ -4,7 +4,7 @@
 #include <vector>
 
 #include "../../../core/DocumentManager.h"
-#include "../../../render/Camera2D.h"
+#include "SketchProjection.h"
 #include "../../../render/RenderScene.h"
 #include "../OverlayModel.h"
 #include "IInteractionTool.h"
@@ -15,7 +15,7 @@ class SnapTool;
 class NurbsTool : public IInteractionTool
 {
 public:
-    explicit NurbsTool(core::Document& document, render::Camera2D& camera, SnapTool& snap, OverlayModel& overlay);
+    explicit NurbsTool(core::Document& document, const app::SketchProjection& projection, SnapTool& snap, OverlayModel& overlay);
 
     void onMouseMove(const input::MouseMoveEvent& e) override;
     void onMouseButton(const input::MouseButtonEvent& e) override;
@@ -23,13 +23,14 @@ public:
     bool cancel() override;
 
 private:
-    unsigned int degree = 3;
+    core::sketch::NurbsCurve2 currentCurve() const;
+    static constexpr int degree = 3;
     std::vector<glm::dvec2> points_;
 
     SnapTool& snapTool_;
     OverlayModel& overlay_;
     core::Document& document_;
-    render::Camera2D& camera_;
+    const app::SketchProjection& projection_;
 };
 
 #endif // ! OURPAINT_APPLICATION_CUBIC_BEZIER_TOOL_H_
