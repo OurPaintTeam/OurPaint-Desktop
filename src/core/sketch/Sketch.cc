@@ -937,6 +937,12 @@ private:
                         add(du::RequirementDescriptor::equalLength(whole(0), whole(1)));
                     } else if (descriptor1.type == du::FigureType::ET_CIRCLE && descriptor2.type == du::FigureType::ET_CIRCLE) {
                         add(du::RequirementDescriptor::equalRadius(whole(0), whole(1)));
+                    } else if (descriptor1.type == du::FigureType::ET_ARC && descriptor2.type == du::FigureType::ET_ARC) {
+                        add(du::RequirementDescriptor::equalArcRadius(whole(0), whole(1)));
+                    } else if (descriptor1.type == du::FigureType::ET_CIRCLE && descriptor2.type == du::FigureType::ET_ARC) {
+                        add(du::RequirementDescriptor::equalCircleArcRadius(whole(0), whole(1)));
+                    } else if (descriptor1.type == du::FigureType::ET_ARC && descriptor2.type == du::FigureType::ET_CIRCLE) {
+                        add(du::RequirementDescriptor::equalCircleArcRadius(whole(1), whole(0)));
                     }
                     break;
                 }
@@ -1106,126 +1112,6 @@ private:
                 geometry);
             if (!valid) {
                 return false;
-            }
-        }
-        return true;
-    }
-
-    bool constraintsSatisfied() const {
-        // DCM can return true with no free variables even when constraints
-        // conflict. These read-only checks also reject invalid solver iterates
-        // and do not copy or synchronize a second live geometric model.
-        if (!geometryValid()) {
-            return false;
-        }
-        for (const auto& [id, record] : constraints_) {
-            const auto& definition = record.definition;
-            const auto& refs = definition.refs;
-            switch (definition.type) {
-                case ConstraintType::Coincident:
-                    if (!near(length(subtract(point(refs[0]), point(refs[1]))), 0)) {
-                        return false;
-                    }
-                    break;
-                case ConstraintType::Tangent:
-                    if (!tangentSatisfied(definition)) {
-                        return false;
-                    }
-                    break;
-                case ConstraintType::Concentric:
-                    if (!near(length(subtract(point({refs[0].entity, SubElement::Center}), point({refs[1].entity, SubElement::Center}))), 0)) {
-                        return false;
-                    }
-                    break;
-                case ConstraintType::Midpoint: {
-                    const auto start = point({refs[1].entity, SubElement::Start});
-                    const auto end = point({refs[1].entity, SubElement::End});
-                    const Vec2 midpoint{std::midpoint(start.x, end.x), std::midpoint(start.y, end.y)};
-                    if (!near(length(subtract(point(refs[0]), midpoint)), 0)) {
-                        return false;
-                    }
-                    break;
-                }
-                case ConstraintType::Distance:
-                    if (!near(length(subtract(point(refs[0]), point(refs[1]))), *definition.value)) {
-                        return false;
-                    }
-                    break;
-                case ConstraintType::HorizontalDistance:
-                case ConstraintType::VerticalDistance: {
-                    const auto delta = subtract(point(refs[1]), point(refs[0]));
-                    const double component = definition.type == ConstraintType::HorizontalDistance ? delta.x : delta.y;
-                    if (!near(component, *definition.value)) {
-                        return false;
-                    }
-                    break;
-                }
-                case ConstraintType::Symmetric: {
-                    const auto first = point(refs[0]);
-                    const auto second = point(refs[1]);
-                    const Vec2 midpoint{std::midpoint(first.x, second.x), std::midpoint(first.y, second.y)};
-                    if (entities_.at(refs[2].entity).kind == EntityKind::Line && refs[2].sub == SubElement::Whole) {
-                        const auto axis = figure(entities_.at(refs[2].entity).handle);
-                        const auto direction = lineVector(refs[2]);
-                        const double axisLength = length(direction);
-                        if (!(axisLength > 0) || !std::isfinite(axisLength)) {
-                            return false;
-                        }
-                        const Vec2 unit{direction.x / axisLength, direction.y / axisLength};
-                        const auto delta = subtract(second, first);
-                        const auto offset = subtract(midpoint, {axis.coords.at(0), axis.coords.at(1)});
-                        if (!near(delta.x * unit.x + delta.y * unit.y, 0) || !near(offset.x * unit.y - offset.y * unit.x, 0)) {
-                            return false;
-                        }
-                    } else if (!near(length(subtract(midpoint, point(refs[2]))), 0)) {
-                        return false;
-                    }
-                    break;
-                }
-                case ConstraintType::Fix:
-                    if (!near(length(subtract(point(refs[0]), *definition.fixedPosition)), 0)) {
-                        return false;
-                    }
-                    break;
-                case ConstraintType::Horizontal:
-                case ConstraintType::Vertical: {
-                    // Normalize orientation residuals: shrinking a line toward
-                    // zero must not satisfy contradictory H/V constraints.
-                    const auto direction = lineVector(refs[0]);
-                    const double component = definition.type == ConstraintType::Horizontal ? direction.y : direction.x;
-                    if (!near(component / length(direction), 0)) {
-                        return false;
-                    }
-                    break;
-                }
-                case ConstraintType::Length:
-                    if (!near(length(lineVector(refs[0])), *definition.value)) {
-                        return false;
-                    }
-                    break;
-                case ConstraintType::Parallel:
-                case ConstraintType::Perpendicular:
-                case ConstraintType::Angle: {
-                    const auto a = lineVector(refs[0]);
-                    const auto b = lineVector(refs[1]);
-                    const double scale = length(a) * length(b);
-                    if (!(scale > 0) || !std::isfinite(scale)) {
-                        return false;
-                    }
-                    const double dot = (a.x * b.x + a.y * b.y) / scale;
-                    if (definition.type == ConstraintType::Parallel && !near((a.x * b.y - a.y * b.x) / scale, 0)) {
-                        return false;
-                    }
-                    if (definition.type == ConstraintType::Perpendicular && !near(dot, 0)) {
-                        return false;
-                    }
-                    if (definition.type == ConstraintType::Angle && !near(std::acos(std::clamp(dot, -1.0, 1.0)), *definition.value)) {
-                        return false;
-                    }
-                    break;
-                }
-                default:
-                    return false;
             }
         }
         return true;
