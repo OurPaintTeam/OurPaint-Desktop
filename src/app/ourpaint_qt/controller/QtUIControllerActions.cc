@@ -65,7 +65,7 @@ void QtApp::QtUIController::handleParameterAccepted(
         return;
     }
 
-    double appValue = value;
+    const double appValue = constraint == UI::ConstraintType::Angle ? value * (std::numbers::pi / 180.0) : value;
 
     const UI::SketchAction action = constraint;
     setToolButtonsHighlighted({action}, true);
