@@ -1,6 +1,7 @@
 #ifndef OURPAINT_RENDER_RENDER_DATA_H_
 #define OURPAINT_RENDER_RENDER_DATA_H_
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -15,7 +16,7 @@ struct EdgeInstance {
 
     // Contiguous stroke attributes, in logical screen pixels.
     float phasePx;
-    float widthPx;
+    float halfWidthPx;
     float periodPx;
     float featherPx;
 
@@ -27,9 +28,25 @@ struct EdgeInstance {
 struct PointInstance {
     float position[3];
 
-    float sizePx;
+    float radiusPx;
     float featherPx;
 
+    std::uint8_t rgba[4];
+};
+
+struct GlyphInstance {
+    float anchor[3];
+
+    float rectMinPx[2];
+    float rectSizePx[2];
+
+    float offsetPx[2];
+    float rotation[2];  // cos, sin
+
+    float uvMin[2];
+    float uvMax[2];
+
+    std::uint32_t page;
     std::uint8_t rgba[4];
 };
 
@@ -42,6 +59,7 @@ struct InstanceRange {
 struct RenderLayer {
     DepthMode depthMode = DepthMode::Tested;
     CoordinateSpace space = CoordinateSpace::World;
+
     InstanceRange edges;
     InstanceRange points;
     InstanceRange texts;
@@ -57,6 +75,12 @@ struct RenderData {
     std::uint64_t edgeRevision = 0;
     std::uint64_t pointRevision = 0;
     std::uint64_t textRevision = 0;
+
+    // Both RenderScene and directly populated batches can feed the same renderer.
+    static std::uint64_t nextRevision() {
+        static std::atomic<std::uint64_t> next{1};
+        return next.fetch_add(1, std::memory_order_relaxed);
+    }
 };
 
 }

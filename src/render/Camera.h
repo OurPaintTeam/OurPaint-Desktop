@@ -92,7 +92,7 @@ struct AABB {
 };
 
 // Orbit Z-up camera
-class Camera3D {
+class Camera {
 public:
     void setViewport(int logicalWidth, int logicalHeight, double devicePixelRatio = 1.0);
     const Viewport& viewport() const { return viewport_; }

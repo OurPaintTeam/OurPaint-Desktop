@@ -1,19 +1,12 @@
 #include "RenderScene.h"
 
 #include <algorithm>
-#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <vector>
 
 namespace render {
 namespace {
-
-// A renderer can alternate between scenes, including copies of the same scene.
-std::uint64_t nextRevision() {
-    static std::atomic<std::uint64_t> next{1};
-    return next.fetch_add(1, std::memory_order_relaxed);
-}
 
 std::uint8_t toByte(float channel) {
     return static_cast<std::uint8_t>(std::lround(std::clamp(channel, 0.0f, 1.0f) * 255.0f));
@@ -26,7 +19,7 @@ EdgeInstance makeInstance(const Edge& edge) {
         {edge.start.x, edge.start.y, edge.start.z},
         {edge.end.x, edge.end.y, edge.end.z},
         edge.phasePx,
-        style.widthPx,
+        style.halfWidth,
         style.periodPx,
         style.featherPx,
         {toByte(color.r), toByte(color.g), toByte(color.b), toByte(color.a)},
@@ -283,7 +276,7 @@ void RenderScene::compileRenderData() {
                 data_.edgeInstances.push_back(makeInstance(edges_.at(edgeId).edge));
             }
         }
-        data_.edgeRevision = nextRevision();
+        data_.edgeRevision = RenderData::nextRevision();
     }
 
     if (pointsDirty_) {
@@ -294,7 +287,7 @@ void RenderScene::compileRenderData() {
                 data_.pointInstances.push_back(makeInstance(points_.at(pointId).point));
             }
         }
-        data_.pointRevision = nextRevision();
+        data_.pointRevision = RenderData::nextRevision();
     }
 
     if (textsDirty_) {
@@ -305,7 +298,7 @@ void RenderScene::compileRenderData() {
                 data_.texts.push_back(texts_.at(textId).text);
             }
         }
-        data_.textRevision = nextRevision();
+        data_.textRevision = RenderData::nextRevision();
     }
 }
 
