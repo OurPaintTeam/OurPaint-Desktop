@@ -3,6 +3,8 @@ set(shader_files
         shaders/edge.frag
         shaders/point.vert
         shaders/point.frag
+        shaders/text.vert
+        shaders/text.frag
 )
 set(shader_header "${CMAKE_CURRENT_BINARY_DIR}/Shaders.h")
 set(embed_script "${CMAKE_CURRENT_SOURCE_DIR}/EmbedShaders.cmake")
@@ -34,12 +36,13 @@ add_custom_command(
 )
 
 add_library(ourpaint_render STATIC
-        OpenGLRenderer.cc
-        OpenGLRenderTarget.cc
-        Camera3D.cc
+        opengl/OpenGLRenderer.cc
+        opengl/OpenGLRenderTarget.cc
+        Camera.cc
         Wrappers.cc
         RenderScene.cc
         TextSystem.cc
+        opengl/GlyphAtlas.cc
         ${shader_header}
         ${font_source}
 )
@@ -47,8 +50,8 @@ add_library(ourpaint_render STATIC
 target_include_directories(ourpaint_render PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_BINARY_DIR}
+        opengl
 )
-
 target_link_libraries(ourpaint_render PUBLIC
         glad
         glm::glm

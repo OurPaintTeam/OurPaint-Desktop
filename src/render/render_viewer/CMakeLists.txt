@@ -1,13 +1,15 @@
 add_executable(render_viewer
-    main.cc
+        main.cc
+        Viewer.cc
+        examples/CompressorExample.cc
+        examples/BasicExample.cc
 )
 
 target_link_libraries(render_viewer
         glad
         glfw
-        ourpaint_core
+        imgui
         ourpaint_render
-        #ourpaint_tessellation
 )
 
 add_custom_command(TARGET render_viewer POST_BUILD

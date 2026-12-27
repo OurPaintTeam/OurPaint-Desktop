@@ -3,10 +3,11 @@
 
 #include <glad/gl.h>
 
-#include "Camera3D.h"
-#include "RenderData.h"
-#include "TextSystem.h"
-#include "Wrappers.h"
+#include "../Camera.h"
+#include "../RenderData.h"
+#include "../TextSystem.h"
+#include "../Wrappers.h"
+#include "GlyphAtlas.h"
 
 namespace render {
 
@@ -21,7 +22,7 @@ public:
     void shutdown();
     // Use framebuffer dimensions here and logical dimensions in Camera3D::setViewport.
     void resize(int width, int height);
-    void render(const RenderData& data, const Camera3D& camera);
+    void render(const RenderData& data, const Camera& camera);
 
 private:
     // Edges
@@ -33,6 +34,8 @@ private:
 
     GLint edgeMatrixLoc_{-1};
     GLint edgeViewportLoc_{-1};
+    GLint patternLoc_{-1};
+    GLint renderPassLoc_{-1};
 
     bool initEdgePipeline();
     void renderEdges(InstanceRange range, const glm::mat4& mvp, glm::vec2 viewportPx);
@@ -52,9 +55,10 @@ private:
 
     // Texts
     text::TextSystem& textSystem_;
+    GlyphAtlas atlas_;
 
     bool initTextPipeline();
-    void renderTexts(const RenderData& data, const Camera3D& camera);
+    void renderTexts(const RenderData& data, const Camera& camera);
 };
 
 }

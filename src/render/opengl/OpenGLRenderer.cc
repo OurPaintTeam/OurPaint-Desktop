@@ -107,6 +107,7 @@ bool OpenGLRenderer::init() {
         shutdown();
         return false;
     }
+    atlas_.init();
 
     glEnable(GL_BLEND);
     glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
@@ -141,13 +142,15 @@ void OpenGLRenderer::shutdown() {
         glDeleteBuffers(1, &pointVBO_);
         pointVBO_ = 0;
     }
+
+    atlas_.shutdown();
 }
 
 void OpenGLRenderer::resize(int width, int height) {
     glViewport(0, 0, std::max(width, 1), std::max(height, 1));
 }
 
-void OpenGLRenderer::render(const RenderData& data, const Camera3D& camera) {
+void OpenGLRenderer::render(const RenderData& data, const Camera& camera) {
     if (!edgeVAO_ || !pointVAO_) {
         return;
     }
@@ -178,6 +181,9 @@ void OpenGLRenderer::render(const RenderData& data, const Camera3D& camera) {
         if (layer.points.count > 0) {
             renderPoints(layer.points, mvp, viewportPx);
         }
+        if (layer.texts.count > 0) {
+            renderTexts(data, camera);
+        }
     }
     if (depthMode != DepthMode::Tested) {
         setDepthMode(DepthMode::Tested);
@@ -191,14 +197,15 @@ bool OpenGLRenderer::initEdgePipeline() {
         return false;
     }
 
-    edgeMatrixLoc_ = edgeShader_.uniformLocation("mvp");
+    edgeMatrixLoc_ = edgeShader_.uniformLocation("viewProj");
     edgeViewportLoc_ = edgeShader_.uniformLocation("viewportPx");
-    const GLint patternLoc = edgeShader_.uniformLocation("patterns");
-    if (edgeMatrixLoc_ < 0 || edgeViewportLoc_ < 0 || patternLoc < 0) {
+    patternLoc_ = edgeShader_.uniformLocation("patterns");
+    renderPassLoc_ = edgeShader_.uniformLocation("renderPass");
+    if (edgeMatrixLoc_ < 0 || edgeViewportLoc_ < 0 || patternLoc_ < 0 || renderPassLoc_ < 0) {
         return false;
     }
     edgeShader_.enable();
-    glUniform1i(patternLoc, 0);
+    glUniform1i(patternLoc_, 0);
     edgeShader_.disable();
 
     glGenVertexArrays(1, &edgeVAO_);
@@ -218,6 +225,7 @@ bool OpenGLRenderer::initEdgePipeline() {
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_1D_ARRAY, edgeTexture_);
     uploadPatterns();
+
     glBindTexture(GL_TEXTURE_1D_ARRAY, 0);
     return glGetError() == GL_NO_ERROR;
 }
@@ -245,7 +253,25 @@ void OpenGLRenderer::renderEdges(InstanceRange range, const glm::mat4& mvp, glm:
     glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, stride, offset(offsetof(EdgeInstance, phasePx)));
     glVertexAttribPointer(3, 4, GL_UNSIGNED_BYTE, GL_TRUE, stride, offset(offsetof(EdgeInstance, rgba)));
     glVertexAttribIPointer(4, 1, GL_UNSIGNED_INT, stride, offset(offsetof(EdgeInstance, patternLayer)));
+
+
+    // Opaque pass
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
+    glUniform1i(renderPassLoc_, 0);
+
     glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 8, static_cast<GLsizei>(range.count));
+
+    // Antialiasing pass
+    glDepthMask(GL_FALSE);
+    glEnable(GL_BLEND);
+    glUniform1i(renderPassLoc_, 1);
+
+    glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 8, static_cast<GLsizei>(range.count));
+
+    glDepthMask(GL_TRUE);
+
+
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     glBindVertexArray(0);
     glBindTexture(GL_TEXTURE_1D_ARRAY, 0);
@@ -259,7 +285,7 @@ bool OpenGLRenderer::initPointPipeline() {
         return false;
     }
 
-    pointMatrixLoc_ = pointShader_.uniformLocation("mvp");
+    pointMatrixLoc_ = pointShader_.uniformLocation("viewProj");
     pointViewportLoc_ = pointShader_.uniformLocation("viewportPx");
     if (pointMatrixLoc_ < 0 || pointViewportLoc_ < 0) {
         return false;
@@ -287,7 +313,7 @@ void OpenGLRenderer::renderPoints(InstanceRange range, const glm::mat4& mvp, glm
     glUniform2fv(pointViewportLoc_, 1, glm::value_ptr(viewportPx));
 
     static_assert(std::is_standard_layout_v<PointInstance>);
-    static_assert(offsetof(PointInstance, featherPx) == offsetof(PointInstance, sizePx) + sizeof(float));
+    static_assert(offsetof(PointInstance, featherPx) == offsetof(PointInstance, radiusPx) + sizeof(float));
     constexpr GLsizei stride = sizeof(PointInstance);
     const auto offset = [base = range.first * sizeof(PointInstance)](std::size_t member) {
         return reinterpret_cast<const void*>(base + member);
@@ -295,7 +321,7 @@ void OpenGLRenderer::renderPoints(InstanceRange range, const glm::mat4& mvp, glm
     glBindVertexArray(pointVAO_);
     glBindBuffer(GL_ARRAY_BUFFER, pointVBO_);
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, offset(offsetof(PointInstance, position)));
-    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, stride, offset(offsetof(PointInstance, sizePx)));
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, stride, offset(offsetof(PointInstance, radiusPx)));
     glVertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, GL_TRUE, stride, offset(offsetof(PointInstance, rgba)));
     glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, static_cast<GLsizei>(range.count));
     glBindBuffer(GL_ARRAY_BUFFER, 0);
@@ -304,21 +330,36 @@ void OpenGLRenderer::renderPoints(InstanceRange range, const glm::mat4& mvp, glm
 }
 
 bool OpenGLRenderer::initTextPipeline() {
-
+    return true;
 }
-void OpenGLRenderer::renderTexts(const RenderData& data, const Camera3D& camera) {
 
+void OpenGLRenderer::renderTexts(const RenderData& data, const Camera& camera) {
     for (const Text& text : data.texts) {
         auto run = textSystem_.layout(text.utf8Text, text.style.heightPx);
         if (!run) {
             continue;
         }
 
-        for (const auto& glyph : run->glyphs) {
-            // Find or upload the glyph in the GPU atlas.
-            // Calculate the local quad using bitmap bearings.
-            // Append a GlyphInstance.
-        }
+        // std::vector<GlyphKey> keys;
+        // keys.reserve(run->glyphs.size());
+        // for (const auto& glyph : run->glyphs) {
+        //     const auto key = GlyphKey{glyph.glyphId, static_cast<std::uint32_t>(text.style.heightPx)};
+        //     auto* entry = atlas_.find(key);
+        //     if (entry == nullptr) {
+        //         keys.push_back(key);
+        //         atlas_.prepare(keys, textSystem_);
+        //     } else {
+        //         // draw
+        //     }
+        // }
+        // atlas_.prepare(keys, textSystem_);
+    }
+
+    static bool b = true;
+    if (b) {
+        atlas_.debugDumpPageToPGM(0, "atlas_0__.pgm");
+        atlas_.debugDumpPageToPGM(1, "atlas_1__.pgm");
+        b = false;
     }
 }
 

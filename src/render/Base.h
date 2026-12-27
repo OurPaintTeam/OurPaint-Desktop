@@ -83,13 +83,13 @@ struct Point {
 
 struct StrokeStyle {
     Color color{};
-    float widthPx = 1.0f;
-    float featherPx = 1.0f;
+    float halfWidth = 0.5f;
+    float featherPx = 0.5f;
     StipplePattern pattern = StipplePattern::CONTINUOUS;
     float periodPx = 20.0f;
 
     bool operator==(const StrokeStyle& style) const {
-        return color == style.color && eqFloat(widthPx, style.widthPx) && eqFloat(featherPx, style.featherPx) &&
+        return color == style.color && eqFloat(halfWidth, style.halfWidth) && eqFloat(featherPx, style.featherPx) &&
                pattern == style.pattern && eqFloat(periodPx, style.periodPx);
     }
 };

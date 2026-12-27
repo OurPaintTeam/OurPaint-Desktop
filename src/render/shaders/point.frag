@@ -9,14 +9,13 @@ out vec4 outColor;
 
 void main() {
     float distancePx = length(localPx);
-    float coverage = 1.0;
-    if (featherPx > 0.0) {
-        coverage = 1.0 - smoothstep(radiusPx - featherPx, radiusPx + featherPx, distancePx);
-    } else if (distancePx > radiusPx) {
-        discard;
-    }
+
+    float edgeFeatherPx = max(featherPx, 1e-4);
+    float coverage = 1.0 - smoothstep(radiusPx - edgeFeatherPx, radiusPx + edgeFeatherPx, distancePx);
+
     if (coverage <= 0.0) {
         discard;
     }
+
     outColor = vec4(color.rgb, color.a * coverage);
 }
