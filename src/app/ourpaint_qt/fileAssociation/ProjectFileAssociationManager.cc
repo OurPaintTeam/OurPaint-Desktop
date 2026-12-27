@@ -1,13 +1,16 @@
 #ifndef OURPAINT_WASM
 #include "ProjectFileAssociationManager.h"
 
-#include <Appearance/Metrics.h>
 #include <Widgets/Panels/FileAssociationPanel.h>
 
 #include <QApplication>
 #include <QGuiApplication>
 #include <QScreen>
 #include <QTimer>
+
+namespace {
+constexpr int RECT_INCLUSIVE_EDGE_OFFSET = 1;
+}  // namespace
 
 QtApp::ProjectFileAssociationManager::ProjectFileAssociationManager(QObject *parent)
     : QObject(parent) {
@@ -39,10 +42,10 @@ void QtApp::ProjectFileAssociationManager::presentPrompt() {
             const QRect area = display->availableGeometry();
             position.setX(qBound(area.x(), position.x(),
                                  qMax(area.x(), area.right() - prompt_->width() +
-                                                  UI::Metrics::ONE_PIXEL)));
+                                                  RECT_INCLUSIVE_EDGE_OFFSET)));
             position.setY(qBound(area.y(), position.y(),
                                  qMax(area.y(), area.bottom() - prompt_->height() +
-                                                  UI::Metrics::ONE_PIXEL)));
+                                                  RECT_INCLUSIVE_EDGE_OFFSET)));
         }
         prompt_->move(position);
     } else if (const auto *display = QGuiApplication::primaryScreen()) {
