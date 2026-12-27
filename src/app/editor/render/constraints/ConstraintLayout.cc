@@ -33,7 +33,7 @@ bool finite(glm::dvec2 point) { return std::isfinite(point.x) && std::isfinite(p
 
 bool validStyle(const ConstraintMarkerStyle& style) {
     for (double dimension : {style.lengthPx, style.offsetPx, style.hatchLengthPx, style.hatchSpacingPx,
-                             style.minGapPx, style.hitTolerancePx, static_cast<double>(style.stroke.widthPx)}) {
+                             style.minGapPx, style.hitTolerancePx, static_cast<double>(style.stroke.halfWidth)}) {
         if (!std::isfinite(dimension) || dimension < 0.0) {
             return false;
         }
@@ -130,8 +130,8 @@ void placeMarkers(LineMarkers& line, const ConstraintMarkerStyle& style, std::ve
         }
     }
 
-    const double spacingPx = 2.0 * alongRadius + style.stroke.widthPx + style.minGapPx;
-    const double rowSpacingPx = acrossMax - acrossMin + style.stroke.widthPx + style.minGapPx;
+    const double spacingPx = 2.0 * alongRadius + style.stroke.halfWidth + style.minGapPx;
+    const double rowSpacingPx = acrossMax - acrossMin + style.stroke.halfWidth + style.minGapPx;
     const double slots = line.lengthPx / spacingPx;
     size_t rowCapacity = 1;
     if (slots >= static_cast<double>(line.markers.size()) + 1.0) {
@@ -257,7 +257,7 @@ void appendLineConstraint(const sketch::SketchConstraint& constraint, const Cons
                                 definition.type,
                                 makeGlyph(definition.type, line.tangent, line.normal, style),
                                 {},
-                                style.hitTolerancePx + static_cast<double>(style.stroke.widthPx) * 0.5});
+                                style.hitTolerancePx + static_cast<double>(style.stroke.halfWidth) * 0.5});
     }
 }
 
@@ -282,7 +282,7 @@ void appendFixedPoint(const sketch::SketchConstraint& constraint, const sketch::
     if (style.offsetPx <= 0.0) {
         return;
     }
-    ConstraintMarker marker{{constraint.id}, ref, constraint.definition.type, {}, {}, style.hitTolerancePx + static_cast<double>(style.stroke.widthPx) * 0.5};
+    ConstraintMarker marker{{constraint.id}, ref, constraint.definition.type, {}, {}, style.hitTolerancePx + static_cast<double>(style.stroke.halfWidth) * 0.5};
     marker.circles.push_back({*center, style.offsetPx});
     output.push_back(std::move(marker));
 }
@@ -298,7 +298,7 @@ void appendFixedCurve(const sketch::SketchConstraint& constraint, const sketch::
         return;
     }
     ConstraintMarker marker{
-        {constraint.id}, refs.front(), constraint.definition.type, {}, {}, style.hitTolerancePx + static_cast<double>(style.stroke.widthPx) * 0.5};
+        {constraint.id}, refs.front(), constraint.definition.type, {}, {}, style.hitTolerancePx + static_cast<double>(style.stroke.halfWidth) * 0.5};
     // At an oblique angle the projected outline is no longer circular. Inset each
     // projected chord toward the projected center by the marker's screen gap.
     if (!projection.isPlanView()) {

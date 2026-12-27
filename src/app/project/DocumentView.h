@@ -1,7 +1,7 @@
 #ifndef OURPAINT_APPLICATION_DOCUMENT_WORKSPACE_H_
 #define OURPAINT_APPLICATION_DOCUMENT_WORKSPACE_H_
 
-#include "Camera3D.h"
+#include "Camera.h"
 #include "OverlayModel.h"
 #include "ViewportController.h"
 #include "render/ViewportStyle.h"
@@ -28,7 +28,7 @@ public:
     core::Document& document_;
     DocumentId id_;
 
-    render::Camera3D camera3D_;
+    render::Camera camera3D_;
     OverlayModel overlay_;
     app::ConstraintPresentationState constraintPresentation_;
     app::ConstraintLayout constraintLayout_;

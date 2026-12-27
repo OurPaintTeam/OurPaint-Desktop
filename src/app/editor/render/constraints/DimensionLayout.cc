@@ -70,7 +70,7 @@ bool validStyle(const ConstraintMarkerStyle& style) {
                                d.extensionGapPx,
                                d.extensionOverrunPx,
                                style.hitTolerancePx,
-                               static_cast<double>(style.stroke.widthPx)}) {
+                               static_cast<double>(style.stroke.halfWidth)}) {
         if (!std::isfinite(value) || value < 0.0) {
             return false;
         }
@@ -518,7 +518,7 @@ void appendDimension(const sketch::SketchConstraint& constraint,
         definition.type,
         {},
         {},
-        style.hitTolerancePx + static_cast<double>(style.stroke.widthPx) * 0.5};
+        style.hitTolerancePx + static_cast<double>(style.stroke.halfWidth) * 0.5};
 
     switch (definition.type) {
         case sketch::ConstraintType::Distance:

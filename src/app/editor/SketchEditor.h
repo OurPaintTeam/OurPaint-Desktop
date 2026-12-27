@@ -31,7 +31,7 @@ class SketchEditor {
 public:
     using ToolChangedCallback = std::function<void(ToolId)>;
 
-    SketchEditor(core::Document& document, const render::Camera3D& view, OverlayModel& overlay,
+    SketchEditor(core::Document& document, const render::Camera& view, OverlayModel& overlay,
                  const app::ConstraintLayout& constraintLayout, app::ConstraintPresentationState& constraintPresentation);
     ~SketchEditor();
 

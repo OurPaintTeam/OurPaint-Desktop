@@ -10,7 +10,7 @@
 
 using namespace app;
 
-SketchEditor::SketchEditor(core::Document& document, const render::Camera3D& view, OverlayModel& overlay,
+SketchEditor::SketchEditor(core::Document& document, const render::Camera& view, OverlayModel& overlay,
                            const app::ConstraintLayout& constraintLayout, app::ConstraintPresentationState& constraintPresentation)
     : document_(document),
       projection_(view),

@@ -75,7 +75,7 @@ void RenderSceneBuilder::buildGrid() {
         const float coordinate = static_cast<float>(tick) / subdivisions;
         const bool major = tick % subdivisions == 0;
         const auto color = tick == 0 ? style_.gridAxisColor : (major ? style_.gridMajorColor : style_.gridMinorColor);
-        const StrokeStyle stroke{color, major ? 1.0f : 0.7f, 0.6f};
+        const StrokeStyle stroke{color, major ? 0.5f : 0.35f, 0.6f};
         scene_.addEdge(grid_, {{-extent, coordinate, 0}, {extent, coordinate, 0}, stroke});
         scene_.addEdge(grid_, {{coordinate, -extent, 0}, {coordinate, extent, 0}, stroke});
     }
@@ -83,9 +83,9 @@ void RenderSceneBuilder::buildGrid() {
 
 void RenderSceneBuilder::buildAxes() {
     const auto axes = scene_.createLayer({.order = 5});
-    scene_.addEdge(axes, {{0, 0, 0}, {1, 0, 0}, {{1, 0, 0, 1}, 2.0f}});
-    scene_.addEdge(axes, {{0, 0, 0}, {0, 1, 0}, {{0, 1, 0, 1}, 2.0f}});
-    scene_.addEdge(axes, {{0, 0, 0}, {0, 0, 1}, {{0, 0.4f, 1, 1}, 2.0f}});
+    scene_.addEdge(axes, {{0, 0, 0}, {1, 0, 0}, {{1, 0, 0, 1}, 1.0f}});
+    scene_.addEdge(axes, {{0, 0, 0}, {0, 1, 0}, {{0, 1, 0, 1}, 1.0f}});
+    scene_.addEdge(axes, {{0, 0, 0}, {0, 0, 1}, {{0, 0.4f, 1, 1}, 1.0f}});
 }
 
 void RenderSceneBuilder::rebuild() {
