@@ -39,10 +39,10 @@ void QtApp::ProjectFileAssociationManager::presentPrompt() {
             const QRect area = display->availableGeometry();
             position.setX(qBound(area.x(), position.x(),
                                  qMax(area.x(), area.right() - prompt_->width() +
-                                                  UI::Metrics::ONE_PIXEL)));
+                                                  UI::Metrics::Geometry::ONE_PIXEL)));
             position.setY(qBound(area.y(), position.y(),
                                  qMax(area.y(), area.bottom() - prompt_->height() +
-                                                  UI::Metrics::ONE_PIXEL)));
+                                                  UI::Metrics::Geometry::ONE_PIXEL)));
         }
         prompt_->move(position);
     } else if (const auto *display = QGuiApplication::primaryScreen()) {
