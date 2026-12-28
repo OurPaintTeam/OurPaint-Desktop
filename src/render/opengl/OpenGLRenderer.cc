@@ -10,7 +10,6 @@
 #include <numeric>
 #include <stdexcept>
 #include <type_traits>
-#include <iostream>
 #include <vector>
 
 #include "Base.h"
@@ -428,8 +427,6 @@ bool OpenGLRenderer::prepareTexts(const RenderData& data,double devicePixelRatio
         atlas_.clear();
         atlasFontRevision_ = fontRevision;
     }
-
-    std::cout << devicePixelRatio << '\n';
 
     const TextCacheKey key{
         data.textRevision,
