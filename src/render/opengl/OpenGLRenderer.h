@@ -57,8 +57,34 @@ private:
     text::TextSystem& textSystem_;
     GlyphAtlas atlas_;
 
+    GLuint textVAO_{0};
+    GLuint textVBO_{0};
+    Shader textShader_;
+
+    GLint textMatrixLoc_{-1};
+    GLint textViewportLoc_{-1};
+    GLint textAtlasLoc_{-1};
+
+    std::uint64_t uploadedTextRevision_{0};
+    std::uint64_t atlasFontRevision_{0};
+
+    std::vector<GlyphInstance> glyphInstances_;
+    std::vector<std::size_t> firstGlyph_;
+
+    struct TextCacheKey {
+        std::uint64_t textRevision;
+        std::uint64_t fontRevision;
+        std::uint64_t atlasGeneration;
+        double devicePixelRatio;
+
+        bool operator==(const TextCacheKey&) const = default;
+    };
+    std::optional<TextCacheKey> preparedTextKey_;
+
     bool initTextPipeline();
-    void renderTexts(const RenderData& data, const Camera& camera);
+    bool prepareTexts(const RenderData& data, double devicePixelRatio);
+    bool rebuildTexts(const RenderData& data, double devicePixelRatio);
+    void renderTexts(InstanceRange range, const glm::mat4& mvp, glm::vec2 viewportPx);
 };
 
 }

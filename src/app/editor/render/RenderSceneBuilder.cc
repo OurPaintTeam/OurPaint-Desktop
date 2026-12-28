@@ -111,7 +111,7 @@ void RenderSceneBuilder::buildSketch() {
                              circleStyle_           != style_.baseCircle        ||
                              constructionColor_     != style_.constructionColor ||
                              pointStyle_.color      != marker.color             ||
-                             pointStyle_.sizePx     != marker.sizePx            ||
+                             pointStyle_.radiusPx   != marker.radiusPx          ||
                              pointStyle_.featherPx  != marker.featherPx;
     if (rebuildBase) {
         scene_.clearLayer(geometry_);
@@ -213,7 +213,7 @@ void RenderSceneBuilder::buildConstraints() {
             scene_.addEdge(markers_, {glm::vec3(segment.start, 0), glm::vec3(segment.end, 0), stroke});
         }
         for (const auto& dot : marker.dots) {
-            point.sizePx = static_cast<float>(2.0 * dot.radiusPx);
+            point.radiusPx = static_cast<float>(2.0 * dot.radiusPx);
             scene_.addPoint(markers_, {glm::vec3(dot.center, 0), point});
         }
         for (const auto& circle : marker.circles) {

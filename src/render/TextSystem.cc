@@ -179,6 +179,8 @@ public:
         face_ = newFace;
         fontBuffer_ = std::move(newBuffer);
 
+        ++fontRevision_;
+
         return true;
     }
 
@@ -338,10 +340,15 @@ public:
         return out;
     }
 
+    std::uint64_t fontRevision() const {
+        return fontRevision_;
+    }
+
 private:
     FT_Library library_ = nullptr;
     std::vector<std::byte> fontBuffer_;
     FT_Face face_ = nullptr;
+    std::uint64_t fontRevision_ = 0;
 };
 
 TextSystem::TextSystem() : impl_(std::make_unique<Impl>()) {
@@ -366,6 +373,10 @@ std::optional<GlyphRun> TextSystem::layout(std::string_view text, double heightP
 
 std::optional<BitmapGlyphData> TextSystem::rasterizeGlyph(GlyphId glyphId, std::uint32_t pixelHeight) {
     return impl_->rasterizeGlyph(glyphId, pixelHeight);
+}
+
+std::uint64_t TextSystem::fontRevision() const {
+    return impl_->fontRevision();
 }
 
 }

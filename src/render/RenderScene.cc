@@ -8,10 +8,6 @@
 namespace render {
 namespace {
 
-std::uint8_t toByte(float channel) {
-    return static_cast<std::uint8_t>(std::lround(std::clamp(channel, 0.0f, 1.0f) * 255.0f));
-}
-
 EdgeInstance makeInstance(const Edge& edge) {
     const StrokeStyle& style = edge.style;
     const Color& color = style.color;
@@ -32,7 +28,7 @@ PointInstance makeInstance(const Point& point) {
     const Color& color = style.color;
     return {
         {point.position.x, point.position.y, point.position.z},
-        style.sizePx,
+        style.radiusPx,
         style.featherPx,
         {toByte(color.r), toByte(color.g), toByte(color.b), toByte(color.a)},
     };

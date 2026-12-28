@@ -1,12 +1,59 @@
 #include "GlyphAtlas.h"
 
+#include <cstring>
 #include <fstream>
 #include <string>
 #include <vector>
 
 namespace render {
 
-bool GlyphAtlas::init() {
+namespace {
+struct ScopedTextureBinding {
+    GLenum target;
+    GLint prevBinding = 0;
+
+    ScopedTextureBinding(GLenum target, GLuint newTexture) : target(target) {
+        GLenum query = 0;
+        switch (target) {
+            case GL_TEXTURE_2D:
+                query = GL_TEXTURE_BINDING_2D;
+                break;
+            case GL_TEXTURE_2D_ARRAY:
+                query = GL_TEXTURE_BINDING_2D_ARRAY;
+                break;
+        }
+        glGetIntegerv(query, &prevBinding);
+        glBindTexture(target, newTexture);
+    }
+
+    ~ScopedTextureBinding() {
+        glBindTexture(target, static_cast<GLuint>(prevBinding));
+    }
+
+    ScopedTextureBinding(const ScopedTextureBinding&) = delete;
+    ScopedTextureBinding& operator=(const ScopedTextureBinding&) = delete;
+};
+
+struct ScopedPixelStorei {
+    GLenum pname;
+    GLint prevValue = 0;
+
+    ScopedPixelStorei(GLenum pname, GLint newValue) : pname(pname) {
+        glGetIntegerv(pname, &prevValue);
+        glPixelStorei(pname, newValue);
+    }
+
+    ~ScopedPixelStorei() {
+        glPixelStorei(pname, prevValue);
+    }
+
+    ScopedPixelStorei(const ScopedPixelStorei&) = delete;
+    ScopedPixelStorei& operator=(const ScopedPixelStorei&) = delete;
+};
+
+}
+
+AtlasStatus GlyphAtlas::init() {
     shutdown();
 
     while (glGetError() != GL_NO_ERROR) {}
@@ -16,7 +63,7 @@ bool GlyphAtlas::init() {
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxSize);
     glGetIntegerv(GL_MAX_ARRAY_TEXTURE_LAYERS, &maxLayers);
     if (kAtlasWidth > maxSize || kAtlasHeight > maxSize || kPageCount > maxLayers) {
-        return false;
+        return AtlasStatus::NotInitialized;
     }
 
     glGenTextures(1, &texture_);
@@ -39,7 +86,7 @@ bool GlyphAtlas::init() {
 
     if (texture_ == 0 || glGetError() != GL_NO_ERROR) {
         shutdown();
-        return false;
+        return AtlasStatus::NotInitialized;
     }
 
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
@@ -48,7 +95,7 @@ bool GlyphAtlas::init() {
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
     ++generation_;
-    return true;
+    return AtlasStatus::Success;
 }
 
 void GlyphAtlas::shutdown() {
@@ -65,11 +112,25 @@ void GlyphAtlas::clear() {
     ++generation_;
 }
 
-bool GlyphAtlas::prepare(std::span<const GlyphKey> keys, text::TextSystem& textSystem) {
-    if (texture_ == 0) {
-        return false;
+AtlasStatus GlyphAtlas::prepare(std::span<const GlyphKey> keys, text::TextSystem& textSystem) {
+    auto status = tryPrepare(keys, textSystem);
+
+    if (status != AtlasStatus::NoSpace) {
+        return status;
     }
-    glBindTexture(GL_TEXTURE_2D_ARRAY, texture_);
+
+    clear();
+
+    return tryPrepare(keys, textSystem);
+}
+
+AtlasStatus GlyphAtlas::tryPrepare(std::span<const GlyphKey> keys, text::TextSystem& textSystem) {
+    if (texture_ == 0) {
+        return AtlasStatus::NotInitialized;
+    }
+
+    ScopedTextureBinding textureGuard(GL_TEXTURE_2D_ARRAY, texture_);
+    ScopedPixelStorei unpackGuard(GL_UNPACK_ALIGNMENT, 1);
 
     for (const auto& key : keys) {
         if (entries_.contains(key)) {
@@ -78,7 +139,7 @@ bool GlyphAtlas::prepare(std::span<const GlyphKey> keys, text::TextSystem& textS
 
         auto res = textSystem.rasterizeGlyph(key.glyphId, key.pixelHeight);
         if (!res) {
-            return false;
+            return AtlasStatus::RasterizationFailed;
         }
         auto& bitmap = res.value();
 
@@ -92,6 +153,10 @@ bool GlyphAtlas::prepare(std::span<const GlyphKey> keys, text::TextSystem& textS
             continue;
         }
 
+        if (bitmap.width > kAtlasWidth - 2 * kPadding || bitmap.height > kAtlasHeight - 2 * kPadding) {
+            return AtlasStatus::GlyphTooLarge;
+        }
+
         std::optional<AtlasRect> atlasRect;
         unsigned int pageIndex{};
         for (; pageIndex < kPageCount; pageIndex++) {
@@ -101,9 +166,19 @@ bool GlyphAtlas::prepare(std::span<const GlyphKey> keys, text::TextSystem& textS
             }
         }
         if (!atlasRect) {
-            return false;
+            return AtlasStatus::NoSpace;
         }
         auto& rect = atlasRect.value();
+
+        const int pw = rect.width;   // width  + 2*kPadding
+        const int ph = rect.height;  // height + 2*kPadding
+
+        std::vector<uint8_t> padded(static_cast<size_t>(pw) * ph, 0);
+        for (int y = 0; y < bitmap.height; ++y) {
+            const uint8_t* src = bitmap.pixels.data() + static_cast<size_t>(y) * bitmap.width;
+            uint8_t*       dst = padded.data() + static_cast<size_t>(y + kPadding) * pw + kPadding;
+            std::memcpy(dst, src, bitmap.width);
+        }
 
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 
@@ -113,19 +188,18 @@ bool GlyphAtlas::prepare(std::span<const GlyphKey> keys, text::TextSystem& textS
             rect.x,
             rect.y,
             pageIndex,
-            rect.width,
-            rect.height,
+            pw,
+            ph,
             1,
             GL_RED,
             GL_UNSIGNED_BYTE,
-            bitmap.pixels.data() // padded
+            padded.data()
         );
 
-        float u0 = float(rect.x) / kAtlasWidth;
-        float v0 = float(rect.y) / kAtlasHeight;
-
-        float u1 = float(rect.x + rect.width) / kAtlasWidth;
-        float v1 = float(rect.y + rect.height) / kAtlasHeight;
+        float u0 = float(rect.x + kPadding) / kAtlasWidth;
+        float v0 = float(rect.y + kPadding) / kAtlasHeight;
+        float u1 = float(rect.x + kPadding + bitmap.width) / kAtlasWidth;
+        float v1 = float(rect.y + kPadding + bitmap.height) / kAtlasHeight;
 
         entries_[key] = GlyphAtlasEntry{
             pageIndex,
@@ -136,7 +210,7 @@ bool GlyphAtlas::prepare(std::span<const GlyphKey> keys, text::TextSystem& textS
         ++generation_;
     }
 
-    return true;
+    return AtlasStatus::Success;
 }
 
 const GlyphAtlasEntry* GlyphAtlas::find(GlyphKey key) const {
@@ -160,8 +234,8 @@ std::optional<AtlasRect> GlyphAtlas::allocateRect(AtlasPage& page, int width, in
         return std::nullopt;
     }
 
-    const int w = width + kPadding;
-    const int h = height + kPadding;
+    const int w = width + 2 * kPadding;
+    const int h = height + 2 * kPadding;
     if (w > kAtlasWidth || h > kAtlasHeight) {
         return std::nullopt;
     }
@@ -178,7 +252,7 @@ std::optional<AtlasRect> GlyphAtlas::allocateRect(AtlasPage& page, int width, in
         return std::nullopt;
     }
 
-    AtlasRect rect{ next.cursorX, next.cursorY, width, height };
+    AtlasRect rect{ next.cursorX, next.cursorY, w, h };
 
     next.cursorX += w;
     next.rowHeight = std::max(next.rowHeight, h);
@@ -192,15 +266,8 @@ bool GlyphAtlas::debugDumpPageToPGM(std::uint32_t pageIndex, const std::string& 
         return false;
     }
 
-    // glGetTexImage reads from the currently bound texture; save/restore the
-    // caller's binding so we don't disturb whatever was bound.
-    GLint prevBinding = 0;
-    glGetIntegerv(GL_TEXTURE_BINDING_2D_ARRAY, &prevBinding);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, texture_);
-
-    GLint prevPackAlignment = 0;
-    glGetIntegerv(GL_PACK_ALIGNMENT, &prevPackAlignment);
-    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    ScopedTextureBinding textureGuard(GL_TEXTURE_2D_ARRAY, texture_);
+    ScopedPixelStorei unpackGuard(GL_UNPACK_ALIGNMENT, 1);
 
     // glGetTexImage on GL_TEXTURE_2D_ARRAY always reads every layer in one
     // call — there is no per-layer entry point. Buffer layout is
@@ -214,9 +281,6 @@ bool GlyphAtlas::debugDumpPageToPGM(std::uint32_t pageIndex, const std::string& 
     glGetTexImage(GL_TEXTURE_2D_ARRAY, 0, GL_RED, GL_UNSIGNED_BYTE, all.data());
     const GLenum err = glGetError();
 
-    glBindTexture(GL_TEXTURE_2D_ARRAY, static_cast<GLuint>(prevBinding));
-    glPixelStorei(GL_PACK_ALIGNMENT, prevPackAlignment);
-
     if (err != GL_NO_ERROR) {
         return false;
     }
@@ -228,21 +292,12 @@ bool GlyphAtlas::debugDumpPageToPGM(std::uint32_t pageIndex, const std::string& 
         return false;
     }
 
-    // Binary PGM (P5): magic, width, height, maxval, then raw bytes.
     out << "P5\n" << kAtlasWidth << ' ' << kAtlasHeight << "\n255\n";
 
-    // Flip rows so the image reads naturally. PGM displays its first row at
-    // the top, while OpenGL's first row is at V=0 (bottom). Writing from
-    // kAtlasHeight-1 down to 0 puts V=0 at the bottom of the image, which
-    // matches what the renderer samples when a quad is drawn with V increasing
-    // upward. If glyphs appear upside down here, they'll appear upside down
-    // on screen too — which is exactly the V-flip bug we want to catch.
-    for (int y = kAtlasHeight - 1; y >= 0; --y) {
-        out.write(
-            reinterpret_cast<const char*>(pageData + std::size_t(y) * kAtlasWidth),
-            kAtlasWidth
-        );
-    }
+    out.write(
+        reinterpret_cast<const char*>(pageData),
+        static_cast<std::streamsize>(layerSize)
+    );
 
     return static_cast<bool>(out);
 }

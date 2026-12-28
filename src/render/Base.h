@@ -34,6 +34,9 @@ constexpr bool eqFloat(
     return diff <= relEps * std::max(std::abs(a), std::abs(b));
 }
 
+inline std::uint8_t toByte(float channel) {
+    return static_cast<std::uint8_t>(std::lround(std::clamp(channel, 0.0f, 1.0f) * 255.0f));
+}
 
 struct Color {
     float r = 1.0f;
@@ -72,7 +75,7 @@ enum class StipplePattern : uint32_t {
 
 struct PointStyle {
     Color color{};
-    float sizePx = 7.0f;     // Diameter in logical pixels at 50% coverage.
+    float radiusPx = 7.0f;     // Radius in logical pixels
     float featherPx = 0.5f;  // Half the transition width. Zero gives a hard edge.
 };
 

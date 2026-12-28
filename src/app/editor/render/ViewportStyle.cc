@@ -32,7 +32,7 @@ ViewportStyle ViewportStyle::makeDefault() {
         style.snapFeedback.marker.featherPx = 1.0f;
 
         style.snapFeedback.referencePoint.color = style.snapFeedback.marker.color;
-        style.snapFeedback.referencePoint.sizePx = 6.0f;
+        style.snapFeedback.referencePoint.radiusPx = 6.0f;
         style.snapFeedback.referencePoint.featherPx = 1.0f;
 
         style.snapFeedback.referenceCurve.color = style.snapFeedback.marker.color;

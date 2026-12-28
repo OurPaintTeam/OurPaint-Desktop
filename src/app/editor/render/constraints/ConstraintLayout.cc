@@ -387,7 +387,7 @@ void collectCoincident(const sketch::SketchConstraint& constraint, const sketch:
                                   attachment,
                                   sketch::ConstraintType::Coincident,
                                   {},
-                                  {{*position, style.point.sizePx * 0.5, style.point.sizePx * 0.5 + style.hitTolerancePx}}});
+                                  {{*position, style.point.radiusPx * 0.5, style.point.radiusPx * 0.5 + style.hitTolerancePx}}});
             }
         }
         return;
@@ -426,7 +426,7 @@ void appendCoincidentMarkers(CoincidentGraph& graph, const sketch::Sketch& sketc
         marker.constraints.erase(std::unique(marker.constraints.begin(), marker.constraints.end()), marker.constraints.end());
         // An unsatisfied group keeps its actual positions instead of inventing a midpoint.
         for (const auto& position : positions) {
-            marker.dots.push_back({position.second, style.point.sizePx * 0.5, style.point.sizePx * 0.5 + style.hitTolerancePx});
+            marker.dots.push_back({position.second, style.point.radiusPx * 0.5, style.point.radiusPx * 0.5 + style.hitTolerancePx});
         }
         if (!marker.dots.empty()) {
             output.push_back(std::move(marker));
@@ -470,7 +470,7 @@ void ConstraintLayout::rebuild(const sketch::Sketch& sketch, const SketchProject
     // Separate validity flags: stroke glyphs require the whole style, dots only
     // need a finite radius. This lets e.g. coincident dots survive a bad style.
     const bool strokeGlyphsValid = validStyle(style);
-    const bool dotsValid = std::isfinite(style.point.sizePx) && style.point.sizePx > 0.0f;
+    const bool dotsValid = std::isfinite(style.point.radiusPx) && style.point.radiusPx > 0.0f;
     // Precompute screen-space line frames once; skipped entirely if no strokes
     // can be drawn, so line-based constraints become no-ops.
     auto lines = strokeGlyphsValid ? collectLines(sketch, projection) : std::map<sketch::EntityId, LineMarkers>{};

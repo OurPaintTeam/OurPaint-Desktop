@@ -66,6 +66,8 @@ public:
 
     std::optional<BitmapGlyphData> rasterizeGlyph(GlyphId glyphId, std::uint32_t pixelHeight);
 
+    std::uint64_t fontRevision() const;
+
 private:
     struct Impl;
     std::unique_ptr<Impl> impl_;

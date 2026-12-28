@@ -9,10 +9,7 @@ flat in vec4 color;
 out vec4 outColor;
 
 void main() {
-    float coverage = texture(
-        glyphAtlas,
-        vec3(uv, float(page))
-    ).r;
+    float coverage = texture(glyphAtlas, vec3(uv, float(page))).r;
 
     if (coverage <= 0.0) {
         discard;

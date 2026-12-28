@@ -10,7 +10,7 @@ namespace render {
 
 static constexpr unsigned int kAtlasWidth = 1024;
 static constexpr unsigned int kAtlasHeight = 1024;
-static constexpr unsigned int kPageCount = 2;
+static constexpr unsigned int kPageCount = 16;
 static constexpr unsigned int kPadding = 1;
 
 // shelf packing
@@ -55,6 +55,15 @@ struct GlyphKeyHash {
     }
 };
 
+enum class AtlasStatus {
+    Success,
+    NotInitialized,
+    RasterizationFailed,
+    GlyphTooLarge,
+    NoSpace,
+    UploadFailed
+};
+
 class GlyphAtlas {
 public:
     GlyphAtlas() = default;
@@ -63,12 +72,12 @@ public:
     GlyphAtlas(GlyphAtlas&&) = delete;
     GlyphAtlas operator=(GlyphAtlas&&) = delete;
 
-    bool init();
+    AtlasStatus init();
     void shutdown();
 
     void clear();
 
-    bool prepare(std::span<const GlyphKey> keys, text::TextSystem& textSystem);
+    AtlasStatus prepare(std::span<const GlyphKey> keys, text::TextSystem& textSystem);
 
     const GlyphAtlasEntry* find(GlyphKey key) const;
 
@@ -79,6 +88,7 @@ public:
     bool debugDumpPageToPGM(std::uint32_t pageIndex, const std::string& path) const;
 
 private:
+    AtlasStatus tryPrepare(std::span<const GlyphKey> keys, text::TextSystem& textSystem);
     std::optional<AtlasRect> allocateRect(AtlasPage& page, int width, int height);
 
     GLuint texture_ = 0;
