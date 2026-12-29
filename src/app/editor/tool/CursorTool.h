@@ -39,7 +39,8 @@ namespace app
         void pasteSelection();
         sketch::Status prepareDragSelection(std::span<const sketch::GeometryRef> refs);
         sketch::Result<sketch::SolveDiagnostics> moveSelection(sketch::Vec2 offset);
-        void updatePointDragSnap(glm::dvec2 logicalPosition);
+        sketch::Result<sketch::SolveDiagnostics> moveSelectionWithSnap(sketch::Vec2 offset);
+        void updatePointDragSnap(sketch::Vec2 offset);
         void finishPointDrag(glm::dvec2 logicalPosition);
         void beginDimensionDrag(const DimensionPickResult& hit, glm::dvec2 position);
         void updateDimensionDrag(glm::dvec2 position);

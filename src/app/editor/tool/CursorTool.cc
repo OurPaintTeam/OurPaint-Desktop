@@ -43,7 +43,10 @@ CursorTool::CursorTool(Document& document,
 
 void CursorTool::onMouseMove(const input::MouseMoveEvent& e)
 {
-    snapTool_.snapVisualClear();
+    if (state_ != State::DraggingSelection || !input::has_flag(e.buttons, input::MouseButton::Left))
+    {
+        snapTool_.snapVisualClear();
+    }
     lastLogicalPos_ = {e.x, e.y};
 
     if (dimensionDrag_)
@@ -76,6 +79,7 @@ void CursorTool::onMouseMove(const input::MouseMoveEvent& e)
             const auto position = projection_.screenToSketch(lastLogicalPos_);
             if (!position)
             {
+                snapTool_.snapVisualClear();
                 return;
             }
             const auto v = *position;
@@ -136,7 +140,7 @@ void CursorTool::onMouseMove(const input::MouseMoveEvent& e)
                 else
                 {
                     dragAttempted_ = true;
-                    const auto dragged = moveSelection(offset);
+                    const auto dragged = moveSelectionWithSnap(offset);
                     if (!dragged)
                     {
                         dragStopped_ = true;
@@ -145,7 +149,6 @@ void CursorTool::onMouseMove(const input::MouseMoveEvent& e)
                 }
                 lastPos_ = v;
             }
-            updatePointDragSnap(lastLogicalPos_);
         }
 
         // Rectangular Marquee
@@ -718,21 +721,47 @@ sketch::Result<sketch::SolveDiagnostics> CursorTool::moveSelection(sketch::Vec2 
                               });
 }
 
-void CursorTool::updatePointDragSnap(glm::dvec2 logicalPosition)
+sketch::Result<sketch::SolveDiagnostics> CursorTool::moveSelectionWithSnap(sketch::Vec2 offset)
+{
+    snapTool_.snapVisualClear();
+    updatePointDragSnap(offset);
+    const auto result = snapTool_.currentResult();
+    if (!result.empty)
+    {
+        const auto source = dragTargets_.front().point;
+        const auto point = result.point.position;
+        const auto current = sketch_.pointPosition(source);
+        if (current && std::hypot(current.value().x - point.x, current.value().y - point.y) <= 1e-8)
+        {
+            // The point is already held at this target; do not solve again as the mouse moves inside its capture area.
+            return sketch::Result<sketch::SolveDiagnostics>::success({});
+        }
+        const std::array targets{sketch::PointTarget{source, point},
+                                 sketch::PointTarget{result.pointSnap.firstObject, point}};
+        // Both point positions are required for this solve only. No relation is stored until release.
+        const auto preview = sketch_.solve({targets, sketch::TargetPolicy::Require});
+        if (preview && preview.value().solveStatus == sketch::SolveStatus::Converged &&
+            preview.value().targetsSatisfied.value_or(false))
+        {
+            return preview;
+        }
+        snapTool_.snapVisualClear();
+    }
+
+    // Always use the raw cursor offset to leave the capture area or reject a conflicting preview.
+    return moveSelection(offset);
+}
+
+void CursorTool::updatePointDragSnap(sketch::Vec2 offset)
 {
     if (!dragAttempted_ || dragStopped_ || dragGeometry_.size() != 1 || dragTargets_.size() != 1)
-    {
-        return;
-    }
-    const auto world = projection_.screenToSketch(logicalPosition);
-    if (!world)
     {
         return;
     }
 
     // Query the intended point position, including the offset where it was grabbed.
     const auto& origin = dragTargets_.front().target;
-    snap::SnapRequest request{{origin.x + world->x - pressWorldPos_.x, origin.y + world->y - pressWorldPos_.y},
+    snap::SnapRequest request{{origin.x + offset.x, origin.y + offset.y},
                               snap::ActionType::Move, snap::PrimitiveType::Point};
     request.forbiddenObjects = dragSnapExcluded_;
     snapTool_.snapVisual(request);
@@ -741,7 +770,15 @@ void CursorTool::updatePointDragSnap(glm::dvec2 logicalPosition)
 void CursorTool::finishPointDrag(glm::dvec2 logicalPosition)
 {
     snapTool_.snapVisualClear();
-    updatePointDragSnap(logicalPosition);
+    if (dragStopped_ || dragGeometry_.size() != 1 || dragTargets_.size() != 1)
+    {
+        return;
+    }
+    const auto world = projection_.screenToSketch(logicalPosition);
+    if (!world || !moveSelectionWithSnap({world->x - pressWorldPos_.x, world->y - pressWorldPos_.y}))
+    {
+        return;
+    }
     const auto result = snapTool_.currentResult();
     if (result.empty || dragTargets_.size() != 1)
     {
