@@ -67,6 +67,7 @@ void addRayEvent(std::vector<SnapCandidate>& candidates, const SnapRequest& requ
     }
     event.distancePixels = distancePixels;
     event.priority = priority + 1;
+    event.exactRayIntersection = true;
     candidates.push_back(std::move(event));
 }
 

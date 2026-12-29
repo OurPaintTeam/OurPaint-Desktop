@@ -26,6 +26,7 @@ struct SnapCandidate {
     double distancePixels = 0.0;
     int priority = 0;
     int sourcePriority = 0;
+    bool exactRayIntersection = false;
     std::vector<RaySnap> participatingRays;
     std::vector<DirectionalConstraint> directionalConstraints;
     std::vector<SoftPositionConstraint> softPositionConstraints;

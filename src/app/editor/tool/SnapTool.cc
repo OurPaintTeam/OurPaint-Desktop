@@ -152,8 +152,32 @@ void SnapTool::snapVisual(snap::SnapRequest& request)
         if (r.type == snap::TypeRays::None) { return; }
         feedback.guides.push_back({r.ray, app::SnapGuideExtent::Segment});
     };
-    addRayGuide(currentResult_.raysSnap.firstRaySnap);
-    addRayGuide(currentResult_.raysSnap.secondRaySnap);
+    const auto& rays = currentResult_.raysSnap;
+    addRayGuide(rays.firstRaySnap);
+    addRayGuide(rays.secondRaySnap);
+
+    // Keep the radius visible for a point snap to the arc midpoint even
+    // when the arc was not activated or another ray won candidate selection.
+    const auto& pointSnap = currentResult_.pointSnap;
+    if (pointSnap.kind == snap::PointSnapTypes::Midpoint)
+    {
+        const auto isMidpointGuide = [&](const snap::RaySnap& ray)
+        {
+            return ray.type == snap::TypeRays::ArcMidpointRay &&
+                   ray.sourceObject.entity == pointSnap.firstObject.entity;
+        };
+        if (!isMidpointGuide(rays.firstRaySnap) && !isMidpointGuide(rays.secondRaySnap))
+        {
+            const auto entity = document_.sketch().entity(pointSnap.firstObject.entity);
+            if (entity)
+            {
+                if (const auto* arc = std::get_if<core::sketch::Arc2>(&entity.value().geometry))
+                {
+                    feedback.guides.push_back({{arc->center, feedback.position}, app::SnapGuideExtent::Segment});
+                }
+            }
+        }
+    }
 
     if (feedback.glyph == app::SnapGlyph::None)
     {

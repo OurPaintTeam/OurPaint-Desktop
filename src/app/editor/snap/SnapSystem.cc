@@ -162,85 +162,34 @@ void removeRedundantRaySources(
 }
 
 
-void clipDisplayedRay(
-    RaySnap& raySnap,
-    const SnapRequest& request,
-    const std::optional<geometry::Vec2>& constructionStart,
-    const SnapPolicy& policy) {
+void endDisplayedRayAt(RaySnap& raySnap, geometry::Vec2 resultPoint, const SnapPolicy& policy) {
     if (raySnap.type == TypeRays::None) {
         return;
     }
-
-    const geometry::Vec2 source = raySnap.ray.start;
-    const geometry::Vec2 direction = geometry::math::subtract(raySnap.ray.end,
-                                                              source);
-    const double length = geometry::math::length(direction);
+    const auto source = raySnap.ray.start;
+    const auto direction = geometry::math::subtract(raySnap.ray.end, source);
+    const auto length = geometry::math::length(direction);
     if (length <= policy.tolerances.directionVectorEpsilon) {
         return;
     }
-
-    const geometry::Vec2 unitDirection = geometry::math::multiply(direction,
-                                                                  1.0 / length);
-    double parameter = geometry::math::dot(
-        geometry::math::subtract(request.cursor,
-                                 source),
-        unitDirection);
-
-    if (constructionStart.has_value() && request.primitive == PrimitiveType::Line &&
-        request.drawState == DrawState::End &&
-        geometry::math::distance(source,
-                                 *constructionStart) > policy.tolerances.worldGeometryEpsilon) {
-        const double startParameter = geometry::math::dot(
-            geometry::math::subtract(*constructionStart,
-                                     source),
-            unitDirection);
-        parameter = std::min(parameter,
-                             startParameter);
-    }
-
-    parameter = std::max(0.0,
-                         parameter);
-    raySnap.ray.end = geometry::math::add(
-        source,
-        geometry::math::multiply(unitDirection,
-                                 parameter));
+    const auto unitDirection = geometry::math::multiply(direction, 1.0 / length);
+    const auto parameter = std::max(0.0, geometry::math::dot(geometry::math::subtract(resultPoint, source), unitDirection));
+    raySnap.ray.end = geometry::math::add(source, geometry::math::multiply(unitDirection, parameter));
 }
 
 
-void prepareDisplayedRays(
-    SnapCandidate& candidate,
-    const SnapRequest& request,
-    const std::optional<geometry::Vec2>& constructionStart,
-    const SnapPolicy& policy) {
-    auto& rays = candidate.participatingRays;
+void prepareDisplayedRays(SnapCandidate& candidate, const SnapPolicy& policy) {
+    const auto& rays = candidate.participatingRays;
+    auto& output = candidate.result.raysSnap;
     if (!rays.empty()) {
-        candidate.result.raysSnap.firstRaySnap = rays[0];
+        output.firstRaySnap = rays[0];
     }
     if (rays.size() > 1) {
-        candidate.result.raysSnap.secondRaySnap = rays[1];
+        output.secondRaySnap = rays[1];
     }
-
-    const geometry::Vec2 resultPoint = util::toVec(candidate.result.point);
-    const bool raysMeetAtResult =
-        candidate.result.raysSnap.secondRaySnap.type != TypeRays::None &&
-        geometry::math::distance(candidate.result.raysSnap.firstRaySnap.ray.end,
-                                 resultPoint) <=
-        policy.tolerances.worldGeometryEpsilon &&
-        geometry::math::distance(candidate.result.raysSnap.secondRaySnap.ray.end,
-                                 resultPoint) <=
-        policy.tolerances.worldGeometryEpsilon;
-    if (raysMeetAtResult) {
-        return;
-    }
-
-    clipDisplayedRay(candidate.result.raysSnap.firstRaySnap,
-                     request,
-                     constructionStart,
-                     policy);
-    clipDisplayedRay(candidate.result.raysSnap.secondRaySnap,
-                     request,
-                     constructionStart,
-                     policy);
+    const auto resultPoint = util::toVec(candidate.result.point);
+    endDisplayedRayAt(output.firstRaySnap, resultPoint, policy);
+    endDisplayedRayAt(output.secondRaySnap, resultPoint, policy);
 }
 
 
@@ -290,10 +239,7 @@ std::optional<SnapCandidate> snapForDrawing(
         return std::nullopt;
     }
 
-    prepareDisplayedRays(*selected,
-                         request,
-                         constructionStart,
-                         policy);
+    prepareDisplayedRays(*selected, policy);
     return selected;
 }
 

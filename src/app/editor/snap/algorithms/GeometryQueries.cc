@@ -48,6 +48,9 @@ std::optional<Vec2> midpointOf(const SketchEntity& entity) noexcept {
     if (const auto* line = std::get_if<Line2>(&entity.geometry)) {
         return geometry::math::midpoint(*line);
     }
+    if (const auto* arc = std::get_if<core::sketch::Arc2>(&entity.geometry)) {
+        return geometry::primitives::arcMidpoint(*arc);
+    }
     return std::nullopt;
 }
 } // namespace snap::util

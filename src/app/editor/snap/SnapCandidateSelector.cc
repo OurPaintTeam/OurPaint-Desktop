@@ -348,7 +348,7 @@ bool sameDirectedLine(const DirectionalConstraint& direction, const RaySnap& ray
 
 
 void removeDuplicateDirectionalRays(SnapCandidate& candidate, const SnapPolicy& policy) {
-    if (candidate.directionalConstraints.empty() || candidate.participatingRays.empty()) {
+    if (candidate.exactRayIntersection || candidate.directionalConstraints.empty() || candidate.participatingRays.empty()) {
         return;
     }
     auto& rays = candidate.participatingRays;
@@ -395,6 +395,7 @@ void appendMetadata(SnapCandidate& target, const SnapCandidate& source, const Sn
             target.participatingRays.push_back(ray);
         }
     }
+    target.exactRayIntersection = target.exactRayIntersection || source.exactRayIntersection;
     removeDuplicateDirectionalRays(target, policy);
 }
 
@@ -424,6 +425,10 @@ bool mergeCandidates(const SnapCandidate& first, const SnapCandidate& second, Sn
                 // coincident Parallel result.
                 directionCandidate.result.directionSnap = DirectionSnap{};
                 directionCandidate.directionalConstraints.erase(direction);
+            } else if (rayCandidate.exactRayIntersection) {
+                // Both guides describe the selected intersection, even if a
+                // direction constraint happens to describe one of them.
+                continue;
             } else {
                 // Normally the DirectionSnap is retained and only its
                 // duplicate ray is discarded. Continue checking any second ray.
@@ -498,6 +503,7 @@ std::optional<SnapCandidate> selectCandidate(std::vector<SnapCandidate> candidat
             point.result.directionSnap = DirectionSnap{};
             point.directionalConstraints.clear();
             point.participatingRays.clear();
+            point.exactRayIntersection = false;
             point.priority = pointSnapPriority(point.result.pointSnap.kind);
             point.sourcePriority = 0;
             pointCandidates.push_back(std::move(point));
@@ -513,6 +519,7 @@ std::optional<SnapCandidate> selectCandidate(std::vector<SnapCandidate> candidat
                 direction.directionalConstraints.push_back({ray.start, geometry::math::subtract(ray.end, ray.start), true});
             }
             direction.participatingRays.clear();
+            direction.exactRayIntersection = false;
             direction.priority =
                 direction.result.directionSnap.kind != DirectionSnapTypes::None
                     ? directionSnapPriority(direction.result.directionSnap.kind)
@@ -530,6 +537,10 @@ std::optional<SnapCandidate> selectCandidate(std::vector<SnapCandidate> candidat
             rays.sourcePriority = 0;
             for (const auto& ray : rays.participatingRays) {
                 rays.priority = std::max(rays.priority, raysSnapPriority(ray.type));
+            }
+            // The type priority is recalculated here, so restore the exact-event bonus.
+            if (rays.exactRayIntersection) {
+                ++rays.priority;
             }
             rayCandidates.push_back(std::move(rays));
         }

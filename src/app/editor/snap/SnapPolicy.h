@@ -71,7 +71,7 @@ constexpr bool isAllowedCombination(SnapConstraintClass a, SnapConstraintClass b
 struct SnapPolicy {
     AllowedTypes<PointSnapTypes, 9> pointTypes{};
     AllowedTypes<DirectionSnapTypes, 5> directionTypes{};
-    AllowedTypes<TypeRays, 6> rayTypes{};
+    AllowedTypes<TypeRays, 7> rayTypes{};
     SnapTolerancePolicy tolerances{};
     RaysMode raysMode = RaysMode::None;
 
@@ -167,6 +167,7 @@ constexpr int raysSnapPriority(TypeRays type) noexcept {
         case TypeRays::VerticalRay:
             return 2;
         case TypeRays::PerpendicularRay:
+        case TypeRays::ArcMidpointRay:
             return 3;
         case TypeRays::ContinuationRay:
             return 4;
@@ -212,10 +213,11 @@ constexpr SnapPolicy snapPolicyFor(PrimitiveType primitive, DrawState state) noe
     constexpr AllowedTypes<DirectionSnapTypes, 5> lineEndDirections{{DirectionSnapTypes::Tangent, DirectionSnapTypes::Horizontal, DirectionSnapTypes::Vertical,
                                                                      DirectionSnapTypes::Parallel, DirectionSnapTypes::Perpendicular},
                                                                     5};
-    constexpr AllowedTypes<TypeRays, 6> classicRays{{TypeRays::HorizontalRay, TypeRays::VerticalRay, TypeRays::PerpendicularRay, TypeRays::ContinuationRay}, 4};
-    constexpr AllowedTypes<TypeRays, 6> proRays{{TypeRays::HorizontalRay, TypeRays::VerticalRay, TypeRays::PerpendicularRay, TypeRays::TangentRay,
-                                                 TypeRays::CircleCenterRay, TypeRays::ContinuationRay},
-                                                6};
+    constexpr AllowedTypes<TypeRays, 7> classicRays{{TypeRays::HorizontalRay, TypeRays::VerticalRay, TypeRays::PerpendicularRay, TypeRays::ContinuationRay,
+                                                 TypeRays::ArcMidpointRay}, 5};
+    constexpr AllowedTypes<TypeRays, 7> proRays{{TypeRays::HorizontalRay, TypeRays::VerticalRay, TypeRays::PerpendicularRay, TypeRays::TangentRay,
+                                                 TypeRays::CircleCenterRay, TypeRays::ContinuationRay, TypeRays::ArcMidpointRay},
+                                                7};
 
     switch (primitive) {
         case PrimitiveType::Point:

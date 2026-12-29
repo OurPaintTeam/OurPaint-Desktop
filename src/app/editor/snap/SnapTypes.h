@@ -26,7 +26,7 @@ enum class DirectionSnapTypes { None, Tangent, Horizontal, Vertical, Parallel, P
 
 enum class TypeRays {
     None, HorizontalRay, VerticalRay, PerpendicularRay,
-    TangentRay, CircleCenterRay, ContinuationRay
+    TangentRay, CircleCenterRay, ContinuationRay, ArcMidpointRay
 };
 } // namespace snap
 

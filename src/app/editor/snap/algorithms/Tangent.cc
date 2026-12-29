@@ -119,9 +119,21 @@ void appendTangentCandidate(
     geometry::Vec2 anchor,
     geometry::Vec2 tangentPoint,
     core::sketch::GeometryRef ref) {
+    // Tangency constrains the supporting line. Orient the snap and the visible
+    // guide independently, so either side of the line start can be captured.
+    auto directionFromAnchor = geometry::math::subtract(tangentPoint, anchor);
+    const auto cursorFromAnchor = geometry::math::subtract(request.cursor, anchor);
+    if (geometry::math::dot(directionFromAnchor, cursorFromAnchor) < 0.0) {
+        directionFromAnchor = geometry::math::multiply(directionFromAnchor, -1.0);
+    }
+
+    auto guideDirection = geometry::math::subtract(anchor, tangentPoint);
+    const auto cursorFromContact = geometry::math::subtract(request.cursor, tangentPoint);
+    if (geometry::math::dot(guideDirection, cursorFromContact) < 0.0) {
+        guideDirection = geometry::math::multiply(guideDirection, -1.0);
+    }
     appendTangentDirection(candidates, request, camera, anchor,
-                           geometry::math::subtract(tangentPoint, anchor), tangentPoint,
-                           geometry::math::subtract(anchor, tangentPoint), ref);
+                           directionFromAnchor, tangentPoint, guideDirection, ref);
 }
 
 

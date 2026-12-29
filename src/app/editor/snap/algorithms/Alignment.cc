@@ -108,36 +108,6 @@ void appendPerpendicular(std::vector<SnapCandidate>& out, const SnapRequest& req
 }
 
 
-std::optional<geometry::Vec2> arcMidpointOnSweep(const core::sketch::Arc2& arc) {
-    const auto radius = geometry::primitives::arcRadius(arc);
-    if (!radius || *radius <= kEpsilon) {
-        return std::nullopt;
-    }
-
-    const geometry::Vec2 chordMidpoint = geometry::math::multiply(
-        geometry::math::add(arc.start, arc.end), 0.5);
-    const geometry::Vec2 direction = geometry::math::subtract(chordMidpoint, arc.center);
-    const double length = geometry::math::length(direction);
-    if (length <= kEpsilon) {
-        return std::nullopt;
-    }
-
-    const geometry::Vec2 unit = geometry::math::multiply(direction, 1.0 / length);
-    const geometry::Vec2 first = geometry::math::add(
-        arc.center, geometry::math::multiply(unit, *radius));
-    if (geometry::primitives::isPointOnArc(first, arc, kWorldEpsilon, kWorldEpsilon)) {
-        return first;
-    }
-
-    const geometry::Vec2 second = geometry::math::subtract(
-        arc.center, geometry::math::multiply(unit, *radius));
-    if (geometry::primitives::isPointOnArc(second, arc, kWorldEpsilon, kWorldEpsilon)) {
-        return second;
-    }
-    return std::nullopt;
-}
-
-
 void appendCircleGuides(std::vector<SnapCandidate>& out, const SnapRequest& request,
                         const app::SketchProjection& camera, core::sketch::GeometryRef ref,
                         const core::sketch::Circle2& circle) {
@@ -185,8 +155,12 @@ void appendArcGuides(std::vector<SnapCandidate>& out, const SnapRequest& request
     appendAxes(out, request, camera, arc.start, ref);
     appendAxes(out, request, camera, arc.end, ref);
 
-    if (const auto midpoint = arcMidpointOnSweep(arc)) {
+    if (const auto midpoint = geometry::primitives::arcMidpoint(arc)) {
         appendAxes(out, request, camera, *midpoint, ref);
+        if (snapPolicyFor(request.primitive, request.drawState).allows(TypeRays::ArcMidpointRay)) {
+            appendRay(out, request, camera, arc.center, geometry::math::subtract(*midpoint, arc.center),
+                      ref, TypeRays::ArcMidpointRay, nullptr);
+        }
     }
 }
 
