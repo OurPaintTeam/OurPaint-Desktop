@@ -23,13 +23,15 @@
 namespace snap::collectors::intersection {
 namespace {
 constexpr double kIntersectionTolerancePixels = kDefaultSnapTolerances.pointCapturePixels;
-constexpr double kPointEpsilon                = kDefaultSnapTolerances.worldGeometryEpsilon;
+constexpr double kPointEpsilon = kDefaultSnapTolerances.worldGeometryEpsilon;
 constexpr double kIntersectionMergeTolerance = kDefaultSnapTolerances.geometryMatchEpsilon;
 
+
 struct ActiveGeometry {
-    core::sketch::GeometryRef  ref;
+    core::sketch::GeometryRef ref;
     core::sketch::SketchEntity entity;
 };
+
 
 bool isIntersectable(const core::sketch::SketchGeometry& geometry) {
     return std::visit([](const auto& value) {
@@ -40,6 +42,7 @@ bool isIntersectable(const core::sketch::SketchGeometry& geometry) {
                std::is_same_v<T, core::sketch::NurbsCurve2>;
     }, geometry);
 }
+
 
 std::vector<core::sketch::Line2> nurbsSegments(const core::sketch::NurbsCurve2& curve) {
     std::vector<core::sketch::Line2> segments;
@@ -56,11 +59,13 @@ std::vector<core::sketch::Line2> nurbsSegments(const core::sketch::NurbsCurve2& 
     return segments;
 }
 
+
 struct SegmentClosestPair {
     geometry::Vec2 first;
     geometry::Vec2 second;
     double distance = std::numeric_limits<double>::infinity();
 };
+
 
 SegmentClosestPair closestPointsOnSegments(
     const core::sketch::Line2& first, const core::sketch::Line2& second) {
@@ -89,6 +94,7 @@ SegmentClosestPair closestPointsOnSegments(
     return best;
 }
 
+
 bool segmentBoundsOverlap(const core::sketch::Line2& first, const core::sketch::Line2& second, double tolerance) {
     const double firstMinX = std::min(first.start.x, first.end.x) - tolerance;
     const double firstMaxX = std::max(first.start.x, first.end.x) + tolerance;
@@ -101,6 +107,7 @@ bool segmentBoundsOverlap(const core::sketch::Line2& first, const core::sketch::
     return firstMaxX >= secondMinX && secondMaxX >= firstMinX &&
            firstMaxY >= secondMinY && secondMaxY >= firstMinY;
 }
+
 
 bool hasCollinearOverlap(const core::sketch::Line2& first, const core::sketch::Line2& second, double tolerance) {
     const geometry::Vec2 firstDirection = geometry::math::subtract(first.end, first.start);
@@ -125,6 +132,7 @@ bool hasCollinearOverlap(const core::sketch::Line2& first, const core::sketch::L
     return overlap * firstLength > tolerance;
 }
 
+
 bool segmentLiesOnGeometry(const core::sketch::Line2& segment,
                            const core::sketch::SketchGeometry& geometryValue, double tolerance) {
     const auto first = util::closestPointOnGeometry(segment.start, geometryValue);
@@ -132,6 +140,7 @@ bool segmentLiesOnGeometry(const core::sketch::Line2& segment,
     return first && second && geometry::math::distance(segment.start, *first) <= tolerance &&
            geometry::math::distance(segment.end, *second) <= tolerance;
 }
+
 
 // Core dispatches analytic line/circle/arc pairs. NURBS is adaptively sampled
 // per non-zero knot span through tinynurbs' curve evaluator, then refined on
@@ -141,7 +150,7 @@ std::vector<geometry::Vec2> intersectionPoints(const ActiveGeometry& first, cons
     geometry::IntersectionOptions options;
     options.lineAsSegment = true;
 
-    const auto* firstNurbs  = std::get_if<core::sketch::NurbsCurve2>(&first.entity.geometry);
+    const auto* firstNurbs = std::get_if<core::sketch::NurbsCurve2>(&first.entity.geometry);
     const auto* secondNurbs = std::get_if<core::sketch::NurbsCurve2>(&second.entity.geometry);
     if (firstNurbs == nullptr && secondNurbs == nullptr) {
         std::vector<geometry::Vec2> points;
@@ -165,7 +174,7 @@ std::vector<geometry::Vec2> intersectionPoints(const ActiveGeometry& first, cons
 
     constexpr double seedTolerance = 4e-6;
     if (firstNurbs != nullptr && secondNurbs != nullptr) {
-        const auto firstSegments  = nurbsSegments(*firstNurbs);
+        const auto firstSegments = nurbsSegments(*firstNurbs);
         const auto secondSegments = nurbsSegments(*secondNurbs);
         for (const auto& firstSegment : firstSegments) {
             for (const auto& secondSegment : secondSegments) {
@@ -176,8 +185,8 @@ std::vector<geometry::Vec2> intersectionPoints(const ActiveGeometry& first, cons
                 const core::sketch::SketchEntity secondEntity{second.ref.entity, core::sketch::SketchGeometry{secondSegment}, false};
                 const auto hits = geometry::intersections::intersectGeometries(firstEntity, secondEntity, options);
                 for (const auto& hit : hits) {
-            result.push_back(hit.position);
-        }
+                    result.push_back(hit.position);
+                }
 
                 const auto closest = closestPointsOnSegments(firstSegment, secondSegment);
                 if (closest.distance <= seedTolerance &&
@@ -224,6 +233,7 @@ std::vector<geometry::Vec2> intersectionPoints(const ActiveGeometry& first, cons
     }
     return result;
 }
+
 
 std::optional<geometry::Vec2> refineNurbsIntersection(
     geometry::Vec2 approximate, const ActiveGeometry& first, const ActiveGeometry& second) {
@@ -353,17 +363,20 @@ std::optional<geometry::Vec2> refineNurbsIntersection(
                 const auto direction = geometry::math::subtract(line->end, line->start);
                 const double length = geometry::math::length(direction);
                 derivativeValue = length > kPointEpsilon
-                    ? geometry::math::cross(*derivative, direction) / length : 0.0;
+                                      ? geometry::math::cross(*derivative, direction) / length
+                                      : 0.0;
             } else if (const auto* circle = std::get_if<core::sketch::Circle2>(&other)) {
                 const auto radial = geometry::math::subtract(*point, circle->center);
                 const double distance = geometry::math::length(radial);
                 derivativeValue = distance > kPointEpsilon
-                    ? geometry::math::dot(radial, *derivative) / distance : 0.0;
+                                      ? geometry::math::dot(radial, *derivative) / distance
+                                      : 0.0;
             } else if (const auto* arc = std::get_if<core::sketch::Arc2>(&other)) {
                 const auto radial = geometry::math::subtract(*point, arc->center);
                 const double distance = geometry::math::length(radial);
                 derivativeValue = distance > kPointEpsilon
-                    ? geometry::math::dot(radial, *derivative) / distance : 0.0;
+                                      ? geometry::math::dot(radial, *derivative) / distance
+                                      : 0.0;
             }
             if (!std::isfinite(derivativeValue) || std::abs(derivativeValue) <= 1e-14) {
                 break;
@@ -381,14 +394,14 @@ std::optional<geometry::Vec2> refineNurbsIntersection(
     geometry::Vec2 current = approximate;
     for (int iteration = 0; iteration < 48; ++iteration) {
         const auto firstProjection = firstNurbs != nullptr
-            ? util::nurbs::closestPoint(current, *firstNurbs)
-            : util::closestPointOnGeometry(current, first.entity.geometry);
+                                         ? util::nurbs::closestPoint(current, *firstNurbs)
+                                         : util::closestPointOnGeometry(current, first.entity.geometry);
         if (!firstProjection) {
             return std::nullopt;
         }
         const auto secondProjection = secondNurbs != nullptr
-            ? util::nurbs::closestPoint(*firstProjection, *secondNurbs)
-            : util::closestPointOnGeometry(*firstProjection, second.entity.geometry);
+                                          ? util::nurbs::closestPoint(*firstProjection, *secondNurbs)
+                                          : util::closestPointOnGeometry(*firstProjection, second.entity.geometry);
         if (!secondProjection) {
             return std::nullopt;
         }
@@ -403,10 +416,11 @@ std::optional<geometry::Vec2> refineNurbsIntersection(
     return std::nullopt;
 }
 
+
 std::vector<ActiveGeometry> collectAllGeometries(
     const SnapRequest& request, const core::sketch::Sketch& sketch) {
     std::vector<ActiveGeometry> result;
-    auto                        entities = sketch.entities();
+    auto entities = sketch.entities();
     if (!entities) {
         return result;
     }
@@ -421,12 +435,13 @@ std::vector<ActiveGeometry> collectAllGeometries(
     return result;
 }
 
+
 void appendIntersectionCandidates(
     std::vector<SnapCandidate>& candidates,
-    const SnapRequest&          request,
-    const app::SketchProjection&     camera,
-    const ActiveGeometry&       first,
-    const ActiveGeometry&       second) {
+    const SnapRequest& request,
+    const app::SketchProjection& camera,
+    const ActiveGeometry& first,
+    const ActiveGeometry& second) {
     const auto intersections = intersectionPoints(first, second);
 
     for (const auto& intersection : intersections) {
@@ -464,16 +479,17 @@ void appendIntersectionCandidates(
         util::setSnapObjects(candidate.result.pointSnap, PointSnapTypes::Intersection,
                              first.ref, second.ref);
         candidate.distancePixels = distance;
-        candidate.priority       = pointSnapPriority(PointSnapTypes::Intersection);
+        candidate.priority = pointSnapPriority(PointSnapTypes::Intersection);
         candidates.push_back(std::move(candidate));
     }
 }
 }
 
+
 std::vector<SnapCandidate> collect(
-    const SnapRequest&          request,
+    const SnapRequest& request,
     const core::sketch::Sketch& sketch,
-    const app::SketchProjection&     camera,
+    const app::SketchProjection& camera,
     std::optional<core::sketch::GeometryRef> pickedObject) {
     std::vector<SnapCandidate> candidates;
     const auto active = collectAllGeometries(request, sketch);

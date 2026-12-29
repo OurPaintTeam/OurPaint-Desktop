@@ -9,10 +9,10 @@
 #include "sketch/Sketch.h"
 
 namespace snap::util {
-std::optional<SketchEntity>                 findEntity(const core::sketch::Sketch& sketch, core::sketch::EntityId id);
+std::optional<SketchEntity> findEntity(const core::sketch::Sketch& sketch, core::sketch::EntityId id);
 std::optional<core::sketch::SketchGeometry> geometryOf(const core::sketch::Sketch& sketch, GeometryRef ref);
-std::vector<core::sketch::PointElement>     pointElements(
-    const core::sketch::Sketch&     sketch,
+std::vector<core::sketch::PointElement> pointElements(
+    const core::sketch::Sketch& sketch,
     const std::vector<GeometryRef>& forbidden);
 } // namespace snap::util
 

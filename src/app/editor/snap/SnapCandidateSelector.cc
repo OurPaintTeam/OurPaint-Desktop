@@ -17,8 +17,9 @@ namespace {
 struct LineConstraint {
     geometry::Vec2 origin;
     geometry::Vec2 direction;
-    bool           ray;
+    bool ray;
 };
+
 
 std::vector<LineConstraint> constraintsOf(const SnapCandidate& candidate) {
     std::vector<LineConstraint> result;
@@ -32,17 +33,19 @@ std::vector<LineConstraint> constraintsOf(const SnapCandidate& candidate) {
     return result;
 }
 
+
 bool satisfies(const geometry::Vec2 point, const LineConstraint& line, double epsilon) {
     const double length2 = geometry::math::lengthSquared(line.direction);
     if (!std::isfinite(length2) || length2 <= epsilon * epsilon) {
         return false;
     }
-    const auto   offset            = geometry::math::subtract(point, line.origin);
-    const double parameter         = geometry::math::dot(offset, line.direction) / length2;
-    const auto   projected         = geometry::math::add(line.origin, geometry::math::multiply(line.direction, parameter));
-    const bool   validRayParameter = !line.ray || parameter >= -epsilon;
+    const auto offset = geometry::math::subtract(point, line.origin);
+    const double parameter = geometry::math::dot(offset, line.direction) / length2;
+    const auto projected = geometry::math::add(line.origin, geometry::math::multiply(line.direction, parameter));
+    const bool validRayParameter = !line.ray || parameter >= -epsilon;
     return validRayParameter && geometry::math::distance(point, projected) <= epsilon;
 }
+
 
 bool pointOnGeometry(const geometry::Vec2& point, const core::sketch::SketchGeometry& geometryValue, double epsilon) {
     return std::visit(
@@ -70,9 +73,10 @@ bool pointOnGeometry(const geometry::Vec2& point, const core::sketch::SketchGeom
         geometryValue);
 }
 
+
 std::vector<geometry::Vec2> intersectionsWithGeometry(const LineConstraint& constraint, const core::sketch::SketchGeometry& geometryValue, double epsilon) {
     std::vector<geometry::Vec2> points;
-    const double                directionLengthSquared = geometry::math::lengthSquared(constraint.direction);
+    const double directionLengthSquared = geometry::math::lengthSquared(constraint.direction);
     if (!std::isfinite(directionLengthSquared) || directionLengthSquared <= epsilon * epsilon) {
         return points;
     }
@@ -92,7 +96,7 @@ std::vector<geometry::Vec2> intersectionsWithGeometry(const LineConstraint& cons
                 }
             } else if constexpr (std::is_same_v<T, core::sketch::Circle2> || std::is_same_v<T, core::sketch::Arc2>) {
                 geometry::IntersectionOptions options;
-                options.lineAsSegment    = false;
+                options.lineAsSegment = false;
                 const auto intersections = geometry::intersections::intersect(supportLine, value, options);
                 for (const auto& intersection : intersections) {
                     points.push_back(intersection.position);
@@ -158,9 +162,10 @@ std::vector<geometry::Vec2> intersectionsWithGeometry(const LineConstraint& cons
     return points;
 }
 
+
 bool intersect(const LineConstraint& a, const LineConstraint& b, geometry::Vec2& point, double epsilon) {
     const double denominator = geometry::math::cross(a.direction, b.direction);
-    const auto   delta       = geometry::math::subtract(b.origin, a.origin);
+    const auto delta = geometry::math::subtract(b.origin, a.origin);
     if (std::abs(denominator) <= epsilon) {
         // Collinear constraints share infinitely many points. Keep the current
         // candidate point if it lies on both; otherwise they cannot merge here.
@@ -168,12 +173,13 @@ bool intersect(const LineConstraint& a, const LineConstraint& b, geometry::Vec2&
     }
     const double ta = geometry::math::cross(delta, b.direction) / denominator;
     const double tb = geometry::math::cross(delta, a.direction) / denominator;
-    point           = geometry::math::add(a.origin, geometry::math::multiply(a.direction, ta));
+    point = geometry::math::add(a.origin, geometry::math::multiply(a.direction, ta));
     if ((a.ray && ta < -epsilon) || (b.ray && tb < -epsilon)) {
         return false;
     }
     return geometry::math::isFinite(point);
 }
+
 
 SnapConstraintClass constraintClassOf(const SnapCandidate& candidate) {
     if (!candidate.softPositionConstraints.empty() || candidate.result.pointSnap.kind == PointSnapTypes::Tangent) {
@@ -188,19 +194,20 @@ SnapConstraintClass constraintClassOf(const SnapCandidate& candidate) {
     return SnapConstraintClass::Directional;
 }
 
+
 bool solveCommonPoint(const SnapCandidate& selected, const SnapCandidate& candidate, geometry::Vec2& commonPoint, const SnapPolicy& policy) {
     const double epsilon = policy.tolerances.worldGeometryEpsilon;
     if (!policy.allowsCombination(constraintClassOf(selected), constraintClassOf(candidate))) {
         return false;
     }
-    const auto                          firstConstraints  = constraintsOf(selected);
-    const auto                          secondConstraints = constraintsOf(candidate);
-    std::vector<SoftPositionConstraint> soft              = selected.softPositionConstraints;
+    const auto firstConstraints = constraintsOf(selected);
+    const auto secondConstraints = constraintsOf(candidate);
+    std::vector<SoftPositionConstraint> soft = selected.softPositionConstraints;
     soft.insert(soft.end(), candidate.softPositionConstraints.begin(), candidate.softPositionConstraints.end());
     std::vector<LineConstraint> all = firstConstraints;
     all.insert(all.end(), secondConstraints.begin(), secondConstraints.end());
 
-    const bool firstHard  = selected.result.pointSnap.kind != PointSnapTypes::None && selected.softPositionConstraints.empty();
+    const bool firstHard = selected.result.pointSnap.kind != PointSnapTypes::None && selected.softPositionConstraints.empty();
     const bool secondHard = candidate.result.pointSnap.kind != PointSnapTypes::None && candidate.softPositionConstraints.empty();
     if (firstHard || secondHard) {
         // A non-directional, non-hard candidate is not silently treated as a
@@ -234,7 +241,7 @@ bool solveCommonPoint(const SnapCandidate& selected, const SnapCandidate& candid
             return false;
         }
 
-        bool   foundSoftPoint   = false;
+        bool foundSoftPoint = false;
         double bestSoftDistance = std::numeric_limits<double>::infinity();
         for (const auto& directional : all) {
             for (const auto& softConstraint : soft) {
@@ -261,9 +268,9 @@ bool solveCommonPoint(const SnapCandidate& selected, const SnapCandidate& candid
                         score += geometry::math::distance(candidatePoint, constraint.target);
                     }
                     if (!foundSoftPoint || score < bestSoftDistance) {
-                        foundSoftPoint   = true;
+                        foundSoftPoint = true;
                         bestSoftDistance = score;
-                        commonPoint      = candidatePoint;
+                        commonPoint = candidatePoint;
                     }
                 }
             }
@@ -287,7 +294,7 @@ bool solveCommonPoint(const SnapCandidate& selected, const SnapCandidate& candid
     }
     if (!found) {
         commonPoint = {selected.result.point.position.x, selected.result.point.position.y};
-        found       = std::all_of(all.begin(), all.end(), [&](const auto& c) {
+        found = std::all_of(all.begin(), all.end(), [&](const auto& c) {
             return satisfies(commonPoint, c, epsilon);
         });
     }
@@ -301,6 +308,7 @@ bool solveCommonPoint(const SnapCandidate& selected, const SnapCandidate& candid
     });
 }
 
+
 void appendCandidateSnaps(SnapResult& result, const SnapResult& source) {
     if (result.pointSnap.kind == PointSnapTypes::None) {
         result.pointSnap = source.pointSnap;
@@ -310,7 +318,9 @@ void appendCandidateSnaps(SnapResult& result, const SnapResult& source) {
     }
 }
 
+
 enum class Mechanism { Point, Direction, Rays };
+
 
 bool betterCandidate(const SnapCandidate& a, const SnapCandidate& b) {
     // DirectionSnap first compares the source group (cursor, start point,
@@ -325,15 +335,17 @@ bool betterCandidate(const SnapCandidate& a, const SnapCandidate& b) {
     return a.distancePixels < b.distancePixels;
 }
 
+
 bool sameDirectedLine(const DirectionalConstraint& direction, const RaySnap& ray, double epsilon) {
     const geometry::Vec2 rayDirection = geometry::math::subtract(ray.ray.end, ray.ray.start);
-    const double         scale        = geometry::math::length(direction.direction) * geometry::math::length(rayDirection);
+    const double scale = geometry::math::length(direction.direction) * geometry::math::length(rayDirection);
     if (scale <= epsilon * epsilon || geometry::math::distance(direction.origin, ray.ray.start) > epsilon) {
         return false;
     }
     return geometry::math::dot(direction.direction, rayDirection) > 0.0 &&
            std::abs(geometry::math::cross(direction.direction, rayDirection)) <= epsilon * scale;
 }
+
 
 void removeDuplicateDirectionalRays(SnapCandidate& candidate, const SnapPolicy& policy) {
     if (candidate.directionalConstraints.empty() || candidate.participatingRays.empty()) {
@@ -362,6 +374,7 @@ void removeDuplicateDirectionalRays(SnapCandidate& candidate, const SnapPolicy& 
     }
 }
 
+
 void appendMetadata(SnapCandidate& target, const SnapCandidate& source, const SnapPolicy& policy) {
     appendCandidateSnaps(target.result, source.result);
     target.directionalConstraints.insert(target.directionalConstraints.end(), source.directionalConstraints.begin(), source.directionalConstraints.end());
@@ -369,13 +382,13 @@ void appendMetadata(SnapCandidate& target, const SnapCandidate& source, const Sn
     for (const auto& ray : source.participatingRays) {
         const bool duplicate = std::any_of(target.participatingRays.begin(), target.participatingRays.end(), [&](const auto& existing) {
             const geometry::Vec2 existingDirection = geometry::math::subtract(existing.ray.end, existing.ray.start);
-            const geometry::Vec2 rayDirection      = geometry::math::subtract(ray.ray.end, ray.ray.start);
-            const double         scale             = geometry::math::length(existingDirection) * geometry::math::length(rayDirection);
+            const geometry::Vec2 rayDirection = geometry::math::subtract(ray.ray.end, ray.ray.start);
+            const double scale = geometry::math::length(existingDirection) * geometry::math::length(rayDirection);
             const bool sameSourceDirection = existing.sourceObject == ray.sourceObject &&
                                              geometry::math::distance(existing.ray.start, ray.ray.start) <= policy.tolerances.worldGeometryEpsilon &&
                                              scale > policy.tolerances.directionVectorEpsilon &&
                                              std::abs(geometry::math::cross(existingDirection, rayDirection)) <=
-                                                 policy.tolerances.rayCollinearityEpsilon * scale;
+                                             policy.tolerances.rayCollinearityEpsilon * scale;
             return sameSourceDirection;
         });
         if (!duplicate && target.participatingRays.size() < 2) {
@@ -385,8 +398,9 @@ void appendMetadata(SnapCandidate& target, const SnapCandidate& source, const Sn
     removeDuplicateDirectionalRays(target, policy);
 }
 
+
 bool mergeCandidates(const SnapCandidate& first, const SnapCandidate& second, SnapCandidate& merged, const SnapPolicy& policy) {
-    SnapCandidate normalizedFirst  = first;
+    SnapCandidate normalizedFirst = first;
     SnapCandidate normalizedSecond = second;
 
     auto resolveDirectionRayDuplicate = [&](SnapCandidate& directionCandidate, SnapCandidate& rayCandidate) -> bool {
@@ -396,8 +410,8 @@ bool mergeCandidates(const SnapCandidate& first, const SnapCandidate& second, Sn
         }
 
         for (std::size_t rayIndex = 0; rayIndex < rayCandidate.participatingRays.size(); ++rayIndex) {
-            const auto& ray       = rayCandidate.participatingRays[rayIndex];
-            auto        direction = std::find_if(directionCandidate.directionalConstraints.begin(), directionCandidate.directionalConstraints.end(),
+            const auto& ray = rayCandidate.participatingRays[rayIndex];
+            auto direction = std::find_if(directionCandidate.directionalConstraints.begin(), directionCandidate.directionalConstraints.end(),
                                           [&](const auto& constraint) {
                                               return sameDirectedLine(constraint, ray, policy.tolerances.rayCollinearityEpsilon);
                                           });
@@ -437,12 +451,13 @@ bool mergeCandidates(const SnapCandidate& first, const SnapCandidate& second, Sn
     if (!solveCommonPoint(normalizedFirst, normalizedSecond, commonPoint, policy)) {
         return false;
     }
-    merged                       = normalizedFirst;
+    merged = normalizedFirst;
     merged.result.point.position = commonPoint;
-    merged.result.empty          = false;
+    merged.result.empty = false;
     appendMetadata(merged, normalizedSecond, policy);
     return true;
 }
+
 
 std::optional<SnapCandidate> bestOf(std::vector<SnapCandidate>& values) {
     if (values.empty()) {
@@ -452,6 +467,7 @@ std::optional<SnapCandidate> bestOf(std::vector<SnapCandidate>& values) {
         return betterCandidate(b, a);
     });
 }
+
 
 int mechanismWeight(Mechanism mechanism) {
     switch (mechanism) {
@@ -464,7 +480,7 @@ int mechanismWeight(Mechanism mechanism) {
     }
     return 0;
 }
-}  // namespace
+} // namespace
 
 std::optional<SnapCandidate> selectCandidate(std::vector<SnapCandidate> candidates, const SnapPolicy& policy) {
     std::vector<SnapCandidate> pointCandidates;
@@ -478,18 +494,18 @@ std::optional<SnapCandidate> selectCandidate(std::vector<SnapCandidate> candidat
         }
 
         if (candidate.result.pointSnap.kind != PointSnapTypes::None) {
-            SnapCandidate point        = candidate;
+            SnapCandidate point = candidate;
             point.result.directionSnap = DirectionSnap{};
             point.directionalConstraints.clear();
             point.participatingRays.clear();
-            point.priority       = pointSnapPriority(point.result.pointSnap.kind);
+            point.priority = pointSnapPriority(point.result.pointSnap.kind);
             point.sourcePriority = 0;
             pointCandidates.push_back(std::move(point));
         }
 
         if (candidate.result.directionSnap.kind != DirectionSnapTypes::None ||
             (!candidate.directionalConstraints.empty() && candidate.result.pointSnap.kind == PointSnapTypes::None)) {
-            SnapCandidate direction    = candidate;
+            SnapCandidate direction = candidate;
             direction.result.pointSnap = PointSnap{};
             direction.softPositionConstraints.clear();
             if (direction.directionalConstraints.empty() && !direction.participatingRays.empty()) {
@@ -505,12 +521,12 @@ std::optional<SnapCandidate> selectCandidate(std::vector<SnapCandidate> candidat
         }
 
         if (!candidate.participatingRays.empty()) {
-            SnapCandidate rays        = candidate;
-            rays.result.pointSnap     = PointSnap{};
+            SnapCandidate rays = candidate;
+            rays.result.pointSnap = PointSnap{};
             rays.result.directionSnap = DirectionSnap{};
             rays.directionalConstraints.clear();
             rays.softPositionConstraints.clear();
-            rays.priority       = 0;
+            rays.priority = 0;
             rays.sourcePriority = 0;
             for (const auto& ray : rays.participatingRays) {
                 rays.priority = std::max(rays.priority, raysSnapPriority(ray.type));
@@ -519,14 +535,14 @@ std::optional<SnapCandidate> selectCandidate(std::vector<SnapCandidate> candidat
         }
     }
 
-    auto bestPoint     = bestOf(pointCandidates);
+    auto bestPoint = bestOf(pointCandidates);
     auto bestDirection = bestOf(directionCandidates);
-    auto bestRays      = bestOf(rayCandidates);
+    auto bestRays = bestOf(rayCandidates);
 
     // A single mechanism result is selected independently within its own
     // category. No numeric type priority is compared across categories.
     struct Choice {
-        Mechanism     mechanism;
+        Mechanism mechanism;
         SnapCandidate candidate;
     };
     std::vector<Choice> choices;
@@ -556,7 +572,7 @@ std::optional<SnapCandidate> selectCandidate(std::vector<SnapCandidate> candidat
     // If the three-way solution fails, evaluate every permitted pair first;
     // geometry is checked before the inter-mechanism weights are compared.
     std::optional<SnapCandidate> bestPair;
-    int                          bestPairWeight = -1;
+    int bestPairWeight = -1;
     for (std::size_t i = 0; i < choices.size(); ++i) {
         for (std::size_t j = i + 1; j < choices.size(); ++j) {
             SnapCandidate pair;
@@ -566,7 +582,7 @@ std::optional<SnapCandidate> selectCandidate(std::vector<SnapCandidate> candidat
             const int weight = mechanismWeight(choices[i].mechanism) + mechanismWeight(choices[j].mechanism);
             if (weight > bestPairWeight) {
                 bestPairWeight = weight;
-                bestPair       = std::move(pair);
+                bestPair = std::move(pair);
             }
         }
     }
@@ -582,4 +598,4 @@ std::optional<SnapCandidate> selectCandidate(std::vector<SnapCandidate> candidat
                                              });
     return bestSingle->candidate;
 }
-}  // namespace snap::resolution
+} // namespace snap::resolution

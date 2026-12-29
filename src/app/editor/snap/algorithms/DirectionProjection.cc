@@ -11,6 +11,7 @@ namespace {
 constexpr double kEpsilon = kDefaultSnapTolerances.directionVectorEpsilon;
 }
 
+
 std::optional<Projection> projectCursorToDirection(
     Vec2 cursor, Vec2 origin, Vec2 direction, bool ray, const app::SketchProjection& camera) noexcept {
     if (!geometry::math::isFinite(cursor) || !geometry::math::isFinite(origin) ||

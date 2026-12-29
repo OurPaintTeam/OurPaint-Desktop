@@ -20,10 +20,11 @@
 
 namespace snap::collectors::coincident {
 namespace {
-constexpr double kPointCapturePixels        = kDefaultSnapTolerances.pointCapturePixels;
-constexpr double kWorldEpsilon              = kDefaultSnapTolerances.worldGeometryEpsilon;
+constexpr double kPointCapturePixels = kDefaultSnapTolerances.pointCapturePixels;
+constexpr double kWorldEpsilon = kDefaultSnapTolerances.worldGeometryEpsilon;
 constexpr double kCircleSquareCapturePixels = kDefaultSnapTolerances.circleSquareCapturePixels;
-constexpr double kBodyTolerancePixels       = kDefaultSnapTolerances.pointCapturePixels;
+constexpr double kBodyTolerancePixels = kDefaultSnapTolerances.pointCapturePixels;
+
 
 std::optional<geometry::Vec2> tangentDirectionAt(const core::sketch::SketchGeometry& geometryValue, geometry::Vec2 point) {
     return std::visit(
@@ -66,10 +67,12 @@ std::optional<geometry::Vec2> tangentDirectionAt(const core::sketch::SketchGeome
         geometryValue);
 }
 
+
 struct SupportingCircle {
     geometry::Vec2 center;
     double radius = 0.0;
 };
+
 
 std::optional<SupportingCircle> supportingCircle(const core::sketch::SketchGeometry& geometryValue) {
     if (const auto* circle = std::get_if<core::sketch::Circle2>(&geometryValue)) {
@@ -87,14 +90,16 @@ std::optional<SupportingCircle> supportingCircle(const core::sketch::SketchGeome
     return std::nullopt;
 }
 
+
 bool supportsContact(const core::sketch::SketchGeometry& geometryValue, geometry::Vec2 point, double tolerance) {
     if (const auto* arc = std::get_if<core::sketch::Arc2>(&geometryValue)) {
         const auto radius = geometry::primitives::arcRadius(*arc);
         return radius && geometry::primitives::isPointOnArc(
-            point, *arc, tolerance / std::max(1.0, *radius), kWorldEpsilon);
+                   point, *arc, tolerance / std::max(1.0, *radius), kWorldEpsilon);
     }
     return std::holds_alternative<core::sketch::Circle2>(geometryValue);
 }
+
 
 std::optional<geometry::Vec2> circleTangencyPoint(const SnapRequest& request, const app::SketchProjection& camera,
                                                   const core::sketch::SketchGeometry& drawnGeometry,
@@ -141,6 +146,7 @@ std::optional<geometry::Vec2> circleTangencyPoint(const SnapRequest& request, co
     return contact;
 }
 
+
 std::optional<geometry::Vec2> tangentTouchPoint(const SnapRequest& request, const app::SketchProjection& camera,
                                                 const core::sketch::SketchGeometry& drawnGeometry,
                                                 const core::sketch::SketchGeometry& otherGeometry) {
@@ -154,7 +160,7 @@ std::optional<geometry::Vec2> tangentTouchPoint(const SnapRequest& request, cons
     // drawn geometry as well as on the touched geometry.
     const auto drawnPoint = util::closestPointOnGeometry(*otherPoint, drawnGeometry);
     if (!drawnPoint || geometry::math::distance(*drawnPoint, *otherPoint) >
-                          kDefaultSnapTolerances.worldGeometryEpsilon) {
+        kDefaultSnapTolerances.worldGeometryEpsilon) {
         return std::nullopt;
     }
 
@@ -177,18 +183,18 @@ std::optional<geometry::Vec2> tangentTouchPoint(const SnapRequest& request, cons
     }
     return otherPoint;
 }
-}  // namespace
+} // namespace
 
-std::vector<SnapCandidate> collect(const SnapRequest&          request,
+std::vector<SnapCandidate> collect(const SnapRequest& request,
                                    const core::sketch::Sketch& sketch, const app::SketchProjection& camera,
                                    std::optional<core::sketch::GeometryRef> pickedObject) {
     std::vector<SnapCandidate> candidates;
-    const auto&                forbidden = request.forbiddenObjects;
-    const SnapPolicy           policy    = snapPolicyFor(request.primitive, request.drawState);
+    const auto& forbidden = request.forbiddenObjects;
+    const SnapPolicy policy = snapPolicyFor(request.primitive, request.drawState);
 
-    auto addCandidate = [&](core::sketch::Vec2                  point, core::sketch::GeometryRef ref,
-                            PointSnapTypes                      kind, double                     tolerance, int priority, bool soft = false,
-                            const core::sketch::SketchGeometry* softGeometry                                                        = nullptr) {
+    auto addCandidate = [&](core::sketch::Vec2 point, core::sketch::GeometryRef ref,
+                            PointSnapTypes kind, double tolerance, int priority, bool soft = false,
+                            const core::sketch::SketchGeometry* softGeometry = nullptr) {
         if (kind == PointSnapTypes::None || !policy.allows(kind)) {
             return;
         }
@@ -203,7 +209,7 @@ std::vector<SnapCandidate> collect(const SnapRequest&          request,
         candidate.result.point = core::sketch::Point2{point};
         util::setSnapObjects(candidate.result.pointSnap, kind, ref);
         candidate.distancePixels = distance;
-        candidate.priority       = priority;
+        candidate.priority = priority;
         if (soft && softGeometry != nullptr) {
             candidate.softPositionConstraints.push_back(
                 {point, (kBodyTolerancePixels / camera.pixelsPerUnit()), *softGeometry});
@@ -260,13 +266,13 @@ std::vector<SnapCandidate> collect(const SnapRequest&          request,
 
         if (const auto* circle = std::get_if<core::sketch::Circle2>(&entity.geometry)) {
             if (policy.allows(PointSnapTypes::Quadrant)) {
-                const double             radius      = std::abs(circle->radius);
+                const double radius = std::abs(circle->radius);
                 const core::sketch::Vec2 cardinals[] = {
-                        {circle->center.x + radius, circle->center.y},
-                        {circle->center.x, circle->center.y + radius},
-                        {circle->center.x - radius, circle->center.y},
-                        {circle->center.x, circle->center.y - radius}
-                    };
+                    {circle->center.x + radius, circle->center.y},
+                    {circle->center.x, circle->center.y + radius},
+                    {circle->center.x - radius, circle->center.y},
+                    {circle->center.x, circle->center.y - radius}
+                };
                 for (const auto& point : cardinals) {
                     addCandidate(point, ref, PointSnapTypes::Quadrant,
                                  kCircleSquareCapturePixels, pointSnapPriority(PointSnapTypes::Quadrant));
@@ -276,11 +282,11 @@ std::vector<SnapCandidate> collect(const SnapRequest&          request,
             const auto radius = geometry::primitives::arcRadius(*arc);
             if (radius && policy.allows(PointSnapTypes::Quadrant)) {
                 const core::sketch::Vec2 cardinals[] = {
-                        {arc->center.x + *radius, arc->center.y},
-                        {arc->center.x, arc->center.y + *radius},
-                        {arc->center.x - *radius, arc->center.y},
-                        {arc->center.x, arc->center.y - *radius}
-                    };
+                    {arc->center.x + *radius, arc->center.y},
+                    {arc->center.x, arc->center.y + *radius},
+                    {arc->center.x - *radius, arc->center.y},
+                    {arc->center.x, arc->center.y - *radius}
+                };
                 for (const auto& point : cardinals) {
                     if (geometry::primitives::isPointOnArc(point, *arc,
                                                            kDefaultSnapTolerances.worldGeometryEpsilon,
@@ -302,7 +308,6 @@ std::vector<SnapCandidate> collect(const SnapRequest&          request,
                              &entity.geometry);
             }
         }
-
     }
 
     std::stable_sort(candidates.begin(), candidates.end(), [](const SnapCandidate& a, const SnapCandidate& b) {
@@ -313,4 +318,4 @@ std::vector<SnapCandidate> collect(const SnapRequest&          request,
     });
     return candidates;
 }
-}  // namespace snap::collectors::coincident
+} // namespace snap::collectors::coincident

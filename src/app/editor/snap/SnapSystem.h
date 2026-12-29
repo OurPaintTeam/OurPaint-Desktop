@@ -28,6 +28,6 @@ private:
     const app::SketchProjection& camera_;
     const Picker& picker_;
 };
-}  // namespace snap
+} // namespace snap
 
 #endif  // OURPAINT_APP_SNAP_SYSTEM_H_

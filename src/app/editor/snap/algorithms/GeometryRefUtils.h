@@ -7,9 +7,9 @@
 #include "SnapGeometryTypes.h"
 
 namespace snap::util {
-Point2            toPoint(const Vec2& vector) noexcept;
-Vec2              toVec(const Point2& point) noexcept;
-Line2                    toLine(Vec2 start, Vec2 end) noexcept;
+Point2 toPoint(const Vec2& vector) noexcept;
+Vec2 toVec(const Point2& point) noexcept;
+Line2 toLine(Vec2 start, Vec2 end) noexcept;
 std::vector<GeometryRef> uniqueRefs(const std::vector<GeometryRef>& refs);
 } // namespace snap::util
 

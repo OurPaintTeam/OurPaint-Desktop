@@ -21,13 +21,15 @@
 namespace snap::collectors::tangent {
 namespace {
 constexpr double kRayTolerancePixels = kDefaultSnapTolerances.pointCapturePixels;
-constexpr double kEpsilon            = kDefaultSnapTolerances.directionVectorEpsilon;
-constexpr double kWorldEpsilon       = kDefaultSnapTolerances.worldGeometryEpsilon;
+constexpr double kEpsilon = kDefaultSnapTolerances.directionVectorEpsilon;
+constexpr double kWorldEpsilon = kDefaultSnapTolerances.worldGeometryEpsilon;
+
 
 struct SupportingCircle {
     geometry::Vec2 center;
-    double         radius = 0.0;
+    double radius = 0.0;
 };
+
 
 std::optional<SupportingCircle> supportingCircle(const core::sketch::SketchGeometry& geometry) {
     if (const auto* circle = std::get_if<core::sketch::Circle2>(&geometry)) {
@@ -46,6 +48,7 @@ std::optional<SupportingCircle> supportingCircle(const core::sketch::SketchGeome
     return std::nullopt;
 }
 
+
 core::sketch::Line2 makeRaySegment(geometry::Vec2 source, geometry::Vec2 direction,
                                    const app::SketchProjection& camera) {
     const double length = geometry::math::length(direction);
@@ -57,23 +60,24 @@ core::sketch::Line2 makeRaySegment(geometry::Vec2 source, geometry::Vec2 directi
     return core::sketch::Line2{source, end};
 }
 
+
 void appendTangentDirection(
     std::vector<SnapCandidate>& candidates,
-    const SnapRequest&          request,
-    const app::SketchProjection&     camera,
-    geometry::Vec2              anchor,
-    geometry::Vec2              directionFromAnchor,
-    geometry::Vec2              raySource,
-    geometry::Vec2              rayDirection,
-    core::sketch::GeometryRef   ref) {
+    const SnapRequest& request,
+    const app::SketchProjection& camera,
+    geometry::Vec2 anchor,
+    geometry::Vec2 directionFromAnchor,
+    geometry::Vec2 raySource,
+    geometry::Vec2 rayDirection,
+    core::sketch::GeometryRef ref) {
     if (geometry::math::lengthSquared(directionFromAnchor) <= kEpsilon ||
         geometry::math::lengthSquared(rayDirection) <= kEpsilon) {
         return;
     }
 
-    const geometry::Vec2 cursorVector    = geometry::math::subtract(request.cursor, anchor);
-    const double         cursorLength    = geometry::math::length(cursorVector);
-    const double         directionLength = geometry::math::length(directionFromAnchor);
+    const geometry::Vec2 cursorVector = geometry::math::subtract(request.cursor, anchor);
+    const double cursorLength = geometry::math::length(cursorVector);
+    const double directionLength = geometry::math::length(directionFromAnchor);
     if (cursorLength <= kEpsilon || directionLength <= kEpsilon) {
         return;
     }
@@ -89,7 +93,7 @@ void appendTangentDirection(
 
     // The tangent ray starts at its actual contact point on the circle. The
     // direction is fixed; only the segment length follows the cursor.
-    const auto           rayProjection = util::projectCursorToDirection(request.cursor, raySource, rayDirection, true, camera);
+    const auto rayProjection = util::projectCursorToDirection(request.cursor, raySource, rayDirection, true, camera);
     const geometry::Vec2 rayEnd = rayProjection.has_value()
                                       ? rayProjection->point
                                       : makeRaySegment(raySource, rayDirection, camera).end;
@@ -102,32 +106,34 @@ void appendTangentDirection(
     candidate.participatingRays.push_back(
         RaySnap{TypeRays::TangentRay, ref, core::sketch::Line2{raySource, rayEnd}});
     candidate.distancePixels = projection->distancePixels;
-    candidate.priority       = directionSnapPriority(DirectionSnapTypes::Tangent);
+    candidate.priority = directionSnapPriority(DirectionSnapTypes::Tangent);
     candidate.sourcePriority = 1;
     candidates.push_back(std::move(candidate));
 }
 
+
 void appendTangentCandidate(
     std::vector<SnapCandidate>& candidates,
-    const SnapRequest&          request,
-    const app::SketchProjection&     camera,
-    geometry::Vec2              anchor,
-    geometry::Vec2              tangentPoint,
-    core::sketch::GeometryRef   ref) {
+    const SnapRequest& request,
+    const app::SketchProjection& camera,
+    geometry::Vec2 anchor,
+    geometry::Vec2 tangentPoint,
+    core::sketch::GeometryRef ref) {
     appendTangentDirection(candidates, request, camera, anchor,
                            geometry::math::subtract(tangentPoint, anchor), tangentPoint,
                            geometry::math::subtract(anchor, tangentPoint), ref);
 }
 
+
 void appendCircleCenterRay(
     std::vector<SnapCandidate>& candidates,
-    const SnapRequest&          request,
-    const app::SketchProjection&     camera,
-    geometry::Vec2              anchor,
-    const SupportingCircle&     circle,
-    core::sketch::GeometryRef   ref) {
+    const SnapRequest& request,
+    const app::SketchProjection& camera,
+    geometry::Vec2 anchor,
+    const SupportingCircle& circle,
+    core::sketch::GeometryRef ref) {
     const geometry::Vec2 toCenter = geometry::math::subtract(circle.center, anchor);
-    const double         distance = geometry::math::length(toCenter);
+    const double distance = geometry::math::length(toCenter);
     if (distance <= kEpsilon) {
         return;
     }
@@ -140,10 +146,10 @@ void appendCircleCenterRay(
     // The visible segment starts at the far side of the supporting circle and
     // runs through the center toward the line start/cursor.
     const geometry::Vec2 unitCenter = geometry::math::multiply(toCenter, 1.0 / distance);
-    const geometry::Vec2 opposite   = geometry::math::add(
+    const geometry::Vec2 opposite = geometry::math::add(
         circle.center, geometry::math::multiply(unitCenter, circle.radius));
     const geometry::Vec2 rayDirection = geometry::math::subtract(anchor, opposite);
-    const auto           rayProjection = util::projectCursorToDirection(request.cursor, opposite, rayDirection, true, camera);
+    const auto rayProjection = util::projectCursorToDirection(request.cursor, opposite, rayDirection, true, camera);
     const geometry::Vec2 rayEnd = rayProjection.has_value()
                                       ? rayProjection->point
                                       : makeRaySegment(opposite, rayDirection, camera).end;
@@ -154,16 +160,17 @@ void appendCircleCenterRay(
     candidate.participatingRays.push_back(
         RaySnap{TypeRays::CircleCenterRay, ref, core::sketch::Line2{opposite, rayEnd}});
     candidate.distancePixels = projection->distancePixels;
-    candidate.priority       = raysSnapPriority(TypeRays::CircleCenterRay);
+    candidate.priority = raysSnapPriority(TypeRays::CircleCenterRay);
     candidates.push_back(std::move(candidate));
 }
 
+
 void appendCircleTangentRays(
     std::vector<SnapCandidate>& candidates,
-    const SnapRequest&          request,
-    const app::SketchProjection&     camera,
-    const SupportingCircle&     circle,
-    core::sketch::GeometryRef   ref) {
+    const SnapRequest& request,
+    const app::SketchProjection& camera,
+    const SupportingCircle& circle,
+    core::sketch::GeometryRef ref) {
     const auto anchor = constructionStartPoint(request);
     if (!anchor) {
         return;
@@ -172,8 +179,8 @@ void appendCircleTangentRays(
     appendCircleCenterRay(candidates, request, camera, *anchor, circle, ref);
 
     const geometry::Vec2 fromCenter = geometry::math::subtract(*anchor, circle.center);
-    const double         distanceSquared = geometry::math::lengthSquared(fromCenter);
-    const double         radiusSquared   = circle.radius * circle.radius;
+    const double distanceSquared = geometry::math::lengthSquared(fromCenter);
+    const double radiusSquared = circle.radius * circle.radius;
     if (distanceSquared < radiusSquared - kWorldEpsilon) {
         return;
     }
@@ -198,13 +205,15 @@ void appendCircleTangentRays(
         appendTangentCandidate(candidates, request, camera, *anchor, tangentPoint.point, ref);
     }
 }
+
+
 void appendNurbsTangentRays(
     std::vector<SnapCandidate>& candidates,
-    const SnapRequest&          request,
-    const app::SketchProjection&     camera,
+    const SnapRequest& request,
+    const app::SketchProjection& camera,
     const core::sketch::NurbsCurve2& curve,
-    core::sketch::GeometryRef   ref,
-    geometry::Vec2              anchor) {
+    core::sketch::GeometryRef ref,
+    geometry::Vec2 anchor) {
     const auto evaluated = util::nurbs::makeCurve(curve);
     if (!evaluated) {
         return;
@@ -244,12 +253,12 @@ void appendNurbsTangentRays(
                                rayDirection, ref);
         if (candidates.size() > beforeCount) {
             const bool duplicate = std::any_of(candidates.begin(), candidates.end() - 1,
-                [&](const SnapCandidate& existing) {
-                    return existing.result.directionSnap.kind == DirectionSnapTypes::Tangent &&
-                           existing.result.directionSnap.object == ref &&
-                           !existing.participatingRays.empty() &&
-                           geometry::math::distance(existing.participatingRays.front().ray.start, *point) <= kWorldEpsilon;
-                });
+                                               [&](const SnapCandidate& existing) {
+                                                   return existing.result.directionSnap.kind == DirectionSnapTypes::Tangent &&
+                                                          existing.result.directionSnap.object == ref &&
+                                                          !existing.participatingRays.empty() &&
+                                                          geometry::math::distance(existing.participatingRays.front().ray.start, *point) <= kWorldEpsilon;
+                                               });
             if (duplicate) {
                 candidates.pop_back();
             }
@@ -301,10 +310,9 @@ void appendNurbsTangentRays(
         appendAt(last);
     }
 }
+} // namespace
 
-}  // namespace
-
-std::vector<SnapCandidate> collect(const SnapRequest&          request,
+std::vector<SnapCandidate> collect(const SnapRequest& request,
                                    const core::sketch::Sketch& sketch, const app::SketchProjection& camera) {
     std::vector<SnapCandidate> candidates;
     const SnapPolicy policy = snapPolicyFor(request.primitive, request.drawState);
@@ -318,52 +326,53 @@ std::vector<SnapCandidate> collect(const SnapRequest&          request,
             // Point tangency is a model-wide geometric relation, not an
             // active-selection feature. Search every existing line.
             const auto sketchLines = sketch.lines();
-            if (sketchLines) for (const auto& entity : sketchLines.value()) {
-                const core::sketch::GeometryRef ref{entity.id, core::sketch::SubElement::Whole};
-                if (util::isForbidden(ref, request.forbiddenObjects)) {
-                    continue;
-                }
-                const auto* line = std::get_if<core::sketch::Line2>(&entity.geometry);
-                if (!line) {
-                    continue;
-                }
-                const geometry::Vec2 lineDirection = geometry::math::subtract(line->end, line->start);
-                const double lineLengthSquared = geometry::math::lengthSquared(lineDirection);
-                if (lineLengthSquared <= kEpsilon) {
-                    continue;
-                }
-                const double parameter = geometry::math::dot(
-                    geometry::math::subtract(circle->center, line->start), lineDirection) / lineLengthSquared;
-                const geometry::Vec2 contact = geometry::math::add(
-                    line->start, geometry::math::multiply(lineDirection, parameter));
-                const double centerDistance = geometry::math::distance(circle->center, contact);
-                const double radiusTolerance = (kRayTolerancePixels / camera.pixelsPerUnit());
-                if (std::abs(centerDistance - circle->radius) > radiusTolerance) {
-                    continue;
-                }
-                if (const auto* arc = std::get_if<core::sketch::Arc2>(&*request.geometryObject)) {
-                    if (!geometry::primitives::isPointOnArc(
-                            contact, *arc, radiusTolerance / std::max(1.0, circle->radius), kWorldEpsilon)) {
+            if (sketchLines)
+                for (const auto& entity : sketchLines.value()) {
+                    const core::sketch::GeometryRef ref{entity.id, core::sketch::SubElement::Whole};
+                    if (util::isForbidden(ref, request.forbiddenObjects)) {
                         continue;
                     }
+                    const auto* line = std::get_if<core::sketch::Line2>(&entity.geometry);
+                    if (!line) {
+                        continue;
+                    }
+                    const geometry::Vec2 lineDirection = geometry::math::subtract(line->end, line->start);
+                    const double lineLengthSquared = geometry::math::lengthSquared(lineDirection);
+                    if (lineLengthSquared <= kEpsilon) {
+                        continue;
+                    }
+                    const double parameter = geometry::math::dot(
+                                                 geometry::math::subtract(circle->center, line->start), lineDirection) / lineLengthSquared;
+                    const geometry::Vec2 contact = geometry::math::add(
+                        line->start, geometry::math::multiply(lineDirection, parameter));
+                    const double centerDistance = geometry::math::distance(circle->center, contact);
+                    const double radiusTolerance = (kRayTolerancePixels / camera.pixelsPerUnit());
+                    if (std::abs(centerDistance - circle->radius) > radiusTolerance) {
+                        continue;
+                    }
+                    if (const auto* arc = std::get_if<core::sketch::Arc2>(&*request.geometryObject)) {
+                        if (!geometry::primitives::isPointOnArc(
+                            contact, *arc, radiusTolerance / std::max(1.0, circle->radius), kWorldEpsilon)) {
+                            continue;
+                        }
+                    }
+                    const double cursorDistance = util::distancePixels(camera, request.cursor, contact);
+                    if (cursorDistance > kRayTolerancePixels) {
+                        continue;
+                    }
+                    SnapCandidate candidate;
+                    candidate.result.empty = false;
+                    candidate.result.point = util::toPoint(contact);
+                    util::setSnapObjects(candidate.result.pointSnap, PointSnapTypes::Tangent, ref);
+                    candidate.distancePixels = cursorDistance;
+                    candidate.priority = pointSnapPriority(PointSnapTypes::Tangent);
+                    candidate.sourcePriority = 1;
+                    candidates.push_back(std::move(candidate));
                 }
-                const double cursorDistance = util::distancePixels(camera, request.cursor, contact);
-                if (cursorDistance > kRayTolerancePixels) {
-                    continue;
-                }
-                SnapCandidate candidate;
-                candidate.result.empty = false;
-                candidate.result.point = util::toPoint(contact);
-                util::setSnapObjects(candidate.result.pointSnap, PointSnapTypes::Tangent, ref);
-                candidate.distancePixels = cursorDistance;
-                candidate.priority = pointSnapPriority(PointSnapTypes::Tangent);
-                candidate.sourcePriority = 1;
-                candidates.push_back(std::move(candidate));
-            }
         }
     }
 
-    const bool                 lineEnd = request.primitive == PrimitiveType::Line && request.drawState == DrawState::End &&
+    const bool lineEnd = request.primitive == PrimitiveType::Line && request.drawState == DrawState::End &&
                          !!constructionStartPoint(request).has_value();
     // Tangent/through-center rays from active circles and arcs are a Line End
     // interaction only. Do not expose this ray family for Point, Line Start,
@@ -395,4 +404,4 @@ std::vector<SnapCandidate> collect(const SnapRequest&          request,
     }
     return candidates;
 }
-}  // namespace snap::collectors::tangent
+} // namespace snap::collectors::tangent

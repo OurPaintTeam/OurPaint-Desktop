@@ -13,11 +13,13 @@ struct DirectionalConstraint {
     bool ray = true;
 };
 
+
 struct SoftPositionConstraint {
     core::sketch::Vec2 target{};
     double maxDisplacement = 0.0;
     std::optional<core::sketch::SketchGeometry> geometry;
 };
+
 
 struct SnapCandidate {
     SnapResult result;
@@ -28,6 +30,6 @@ struct SnapCandidate {
     std::vector<DirectionalConstraint> directionalConstraints;
     std::vector<SoftPositionConstraint> softPositionConstraints;
 };
-}  // namespace snap
+} // namespace snap
 
 #endif  // OURPAINT_SNAP_CANDIDATE_H_

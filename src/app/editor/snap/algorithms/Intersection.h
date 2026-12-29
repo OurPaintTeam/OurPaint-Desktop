@@ -11,9 +11,9 @@
 
 namespace snap::collectors::intersection {
 std::vector<SnapCandidate> collect(
-    const SnapRequest&          request,
+    const SnapRequest& request,
     const core::sketch::Sketch& sketch,
-    const app::SketchProjection&     camera,
+    const app::SketchProjection& camera,
     std::optional<core::sketch::GeometryRef> pickedObject);
 } // namespace snap::collectors::intersection
 

@@ -12,11 +12,13 @@ struct PointSnap {
     bool operator==(const PointSnap&) const = default;
 };
 
+
 struct DirectionSnap {
     DirectionSnapTypes kind = DirectionSnapTypes::None;
     core::sketch::GeometryRef object{core::sketch::EntityId{0}, core::sketch::SubElement::Whole};
     bool operator==(const DirectionSnap&) const = default;
 };
+
 
 struct RaySnap {
     TypeRays type = TypeRays::None;
@@ -25,11 +27,13 @@ struct RaySnap {
     bool operator==(const RaySnap&) const = default;
 };
 
+
 struct RaysSnap {
     RaySnap firstRaySnap;
     RaySnap secondRaySnap;
     bool operator==(const RaysSnap&) const = default;
 };
+
 
 struct SnapResult {
     bool empty = true;
@@ -38,11 +42,13 @@ struct SnapResult {
     DirectionSnap directionSnap;
     RaysSnap raysSnap;
 
+
     void appendSnap(const PointSnap& source) noexcept {
         if (pointSnap.kind == PointSnapTypes::None && source.kind != PointSnapTypes::None) {
             pointSnap = source;
         }
     }
+
 
     void appendSnap(const DirectionSnap& source) noexcept {
         if (directionSnap.kind == DirectionSnapTypes::None && source.kind != DirectionSnapTypes::None) {
@@ -50,6 +56,6 @@ struct SnapResult {
         }
     }
 };
-}  // namespace snap
+} // namespace snap
 
 #endif  // OURPAINT_SNAP_RESULT_H_

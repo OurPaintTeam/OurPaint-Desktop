@@ -34,6 +34,7 @@ std::optional<Vec2> closestPointOnGeometry(Vec2 cursor, const core::sketch::Sket
     }, geometry);
 }
 
+
 std::optional<Vec2> closestPointOnEntity(Vec2 cursor, const core::sketch::Sketch& sketch, GeometryRef ref) {
     auto geometry = geometryOf(sketch, ref);
     if (!geometry) {
@@ -41,6 +42,7 @@ std::optional<Vec2> closestPointOnEntity(Vec2 cursor, const core::sketch::Sketch
     }
     return closestPointOnGeometry(cursor, *geometry);
 }
+
 
 std::optional<Vec2> midpointOf(const SketchEntity& entity) noexcept {
     if (const auto* line = std::get_if<Line2>(&entity.geometry)) {

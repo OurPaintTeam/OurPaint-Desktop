@@ -13,8 +13,8 @@
 #include "tinynurbs/include/tinynurbs/core/evaluate.h"
 
 namespace snap::util::nurbs {
-
 using Curve = tinynurbs::RationalCurve3d;
+
 
 inline std::optional<Curve> makeCurve(const core::sketch::NurbsCurve2& source) {
     const std::size_t count = source.controlPoints.size();
@@ -47,6 +47,7 @@ inline std::optional<Curve> makeCurve(const core::sketch::NurbsCurve2& source) {
     return curve;
 }
 
+
 inline std::optional<core::sketch::Vec2> pointAt(const Curve& curve, double parameter) {
     if (!std::isfinite(parameter)) {
         return std::nullopt;
@@ -57,6 +58,7 @@ inline std::optional<core::sketch::Vec2> pointAt(const Curve& curve, double para
     }
     return core::sketch::Vec2{point.x, point.y};
 }
+
 
 inline std::optional<core::sketch::Vec2> tangentAt(const Curve& curve, double parameter) {
     if (!std::isfinite(parameter)) {
@@ -69,6 +71,7 @@ inline std::optional<core::sketch::Vec2> tangentAt(const Curve& curve, double pa
     }
     return core::sketch::Vec2{tangent.x, tangent.y};
 }
+
 
 inline std::optional<core::sketch::Vec2> derivativeAt(const Curve& curve, double parameter) {
     if (!std::isfinite(parameter)) {
@@ -83,13 +86,16 @@ inline std::optional<core::sketch::Vec2> derivativeAt(const Curve& curve, double
     return core::sketch::Vec2{derivatives[1].x, derivatives[1].y};
 }
 
+
 inline double firstParameter(const Curve& curve) {
     return curve.knots[curve.degree];
 }
 
+
 inline double lastParameter(const Curve& curve) {
     return curve.knots[curve.control_points.size()];
 }
+
 
 inline double squaredDistance(core::sketch::Vec2 a, core::sketch::Vec2 b) {
     const double dx = a.x - b.x;
@@ -97,10 +103,12 @@ inline double squaredDistance(core::sketch::Vec2 a, core::sketch::Vec2 b) {
     return dx * dx + dy * dy;
 }
 
+
 struct ClosestPoint {
     double parameter = 0.0;
     core::sketch::Vec2 point;
 };
+
 
 inline std::optional<ClosestPoint> closestPointAndParameter(
     core::sketch::Vec2 query, const core::sketch::NurbsCurve2& source) {
@@ -165,7 +173,7 @@ inline std::optional<ClosestPoint> closestPointAndParameter(
         std::vector<double> distances(samplesPerSpan + 1, std::numeric_limits<double>::infinity());
         for (std::size_t sample = 0; sample <= samplesPerSpan; ++sample) {
             const double parameter = spanStart + (spanEnd - spanStart) *
-                static_cast<double>(sample) / static_cast<double>(samplesPerSpan);
+                                     static_cast<double>(sample) / static_cast<double>(samplesPerSpan);
             const auto point = pointAt(*curve, parameter);
             if (!point) {
                 return std::nullopt;
@@ -183,18 +191,19 @@ inline std::optional<ClosestPoint> closestPointAndParameter(
             const std::size_t leftSample = sample == 0 ? 0 : sample - 1;
             const std::size_t rightSample = std::min(samplesPerSpan, sample + 1);
             const double left = spanStart + (spanEnd - spanStart) *
-                static_cast<double>(leftSample) / static_cast<double>(samplesPerSpan);
+                                static_cast<double>(leftSample) / static_cast<double>(samplesPerSpan);
             const double right = spanStart + (spanEnd - spanStart) *
-                static_cast<double>(rightSample) / static_cast<double>(samplesPerSpan);
+                                 static_cast<double>(rightSample) / static_cast<double>(samplesPerSpan);
             if (left < right) {
                 refineMinimum(spanStart, spanEnd, left, right);
             }
             consider(spanStart + (spanEnd - spanStart) *
-                static_cast<double>(sample) / static_cast<double>(samplesPerSpan));
+                     static_cast<double>(sample) / static_cast<double>(samplesPerSpan));
         }
     }
     return bestPoint;
 }
+
 
 inline std::optional<core::sketch::Vec2> closestPoint(
     core::sketch::Vec2 query, const core::sketch::NurbsCurve2& source) {
@@ -202,10 +211,12 @@ inline std::optional<core::sketch::Vec2> closestPoint(
     return closest ? std::optional<core::sketch::Vec2>{closest->point} : std::nullopt;
 }
 
+
 struct SampledPoint {
     double parameter = 0.0;
     core::sketch::Vec2 point;
 };
+
 
 inline std::vector<SampledPoint> adaptiveSamples(
     const core::sketch::NurbsCurve2& source, double flatnessTolerance, int maxDepth = 14) {
@@ -270,7 +281,6 @@ inline std::vector<SampledPoint> adaptiveSamples(
     }
     return result;
 }
-
-}  // namespace snap::util::nurbs
+} // namespace snap::util::nurbs
 
 #endif  // OURPAINT_EDITOR_SNAP_ALGORITHMS_NURBS_GEOMETRY_H_

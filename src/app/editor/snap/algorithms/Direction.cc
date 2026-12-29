@@ -20,15 +20,15 @@
 
 namespace snap::collectors::direction {
 namespace {
-constexpr double kTolerancePixels         = kDefaultSnapTolerances.pointCapturePixels;
-constexpr double kEpsilon                 = kDefaultSnapTolerances.directionVectorEpsilon;
-constexpr double kWorldEpsilon            = kDefaultSnapTolerances.worldGeometryEpsilon;
+constexpr double kTolerancePixels = kDefaultSnapTolerances.pointCapturePixels;
+constexpr double kEpsilon = kDefaultSnapTolerances.directionVectorEpsilon;
+constexpr double kWorldEpsilon = kDefaultSnapTolerances.worldGeometryEpsilon;
 constexpr double kAngularToleranceRadians =
     kDefaultSnapTolerances.angularToleranceDegrees * 0.017453292519943295;
 
 // Parallel is not reported while both the line start and the cursor travel
 // along the same outward continuation of the reference line.
-bool followsLineExtension(geometry::Vec2          anchor, geometry::Vec2 cursor,
+bool followsLineExtension(geometry::Vec2 anchor, geometry::Vec2 cursor,
                           const core::sketch::Line2& line, const app::SketchProjection& camera) {
     const geometry::Vec2 axis = geometry::math::subtract(line.end, line.start);
     if (geometry::math::lengthSquared(axis) <= kEpsilon) {
@@ -55,8 +55,9 @@ bool followsLineExtension(geometry::Vec2          anchor, geometry::Vec2 cursor,
            util::distancePixels(camera, cursor, cursorProjection->point) <= kTolerancePixels;
 }
 
+
 std::optional<geometry::Vec2> projectToSegmentIfNear(
-    geometry::Vec2          point, const core::sketch::Line2& line,
+    geometry::Vec2 point, const core::sketch::Line2& line,
     const app::SketchProjection& camera) {
     const geometry::Vec2 axis = geometry::math::subtract(line.end, line.start);
     if (geometry::math::lengthSquared(axis) <= kEpsilon) {
@@ -73,19 +74,20 @@ std::optional<geometry::Vec2> projectToSegmentIfNear(
     return projection->point;
 }
 
-void appendRayCandidate(std::vector<SnapCandidate>& out, const SnapRequest&       request,
-                        const app::SketchProjection&     camera, geometry::Vec2        origin,
-                        geometry::Vec2              direction, DirectionSnapTypes kind,
-                        core::sketch::GeometryRef   ref, int                      priority, int sourcePriority = 0) {
+
+void appendRayCandidate(std::vector<SnapCandidate>& out, const SnapRequest& request,
+                        const app::SketchProjection& camera, geometry::Vec2 origin,
+                        geometry::Vec2 direction, DirectionSnapTypes kind,
+                        core::sketch::GeometryRef ref, int priority, int sourcePriority = 0) {
     const auto anchor = constructionStartPoint(request);
     if (!anchor || util::distancePixels(camera, *anchor, request.cursor) <
-                       kDefaultSnapTolerances.minimumLineEndPixels) {
+        kDefaultSnapTolerances.minimumLineEndPixels) {
         return;
     }
 
-    const geometry::Vec2 cursorVector    = geometry::math::subtract(request.cursor, origin);
-    const double         cursorLength    = geometry::math::length(cursorVector);
-    const double         directionLength = geometry::math::length(direction);
+    const geometry::Vec2 cursorVector = geometry::math::subtract(request.cursor, origin);
+    const double cursorLength = geometry::math::length(cursorVector);
+    const double directionLength = geometry::math::length(direction);
     if (cursorLength <= kEpsilon || directionLength <= kEpsilon) {
         return;
     }
@@ -100,8 +102,8 @@ void appendRayCandidate(std::vector<SnapCandidate>& out, const SnapRequest&     
     }
 
     SnapCandidate candidate;
-    candidate.result.empty  = false;
-    candidate.result.point  = util::toPoint(projection->point);
+    candidate.result.empty = false;
+    candidate.result.point = util::toPoint(projection->point);
     geometry::Vec2 guideEnd = projection->point;
     if (geometry::math::lengthSquared(geometry::math::subtract(guideEnd, origin)) <= kEpsilon) {
         const double directionLength = geometry::math::length(direction);
@@ -116,35 +118,38 @@ void appendRayCandidate(std::vector<SnapCandidate>& out, const SnapRequest&     
     // is immutable and only the cursor parameter along it may change.
     candidate.directionalConstraints.push_back({origin, direction, true});
     candidate.distancePixels = projection->distancePixels;
-    candidate.priority       = priority;
+    candidate.priority = priority;
     candidate.sourcePriority = sourcePriority;
     out.push_back(std::move(candidate));
 }
 
-void appendBothDirections(std::vector<SnapCandidate>& out, const SnapRequest&       request,
-                          const app::SketchProjection&     camera, geometry::Vec2        origin,
-                          geometry::Vec2              direction, DirectionSnapTypes kind,
-                          core::sketch::GeometryRef   ref, int                      priority, int sourcePriority = 0) {
+
+void appendBothDirections(std::vector<SnapCandidate>& out, const SnapRequest& request,
+                          const app::SketchProjection& camera, geometry::Vec2 origin,
+                          geometry::Vec2 direction, DirectionSnapTypes kind,
+                          core::sketch::GeometryRef ref, int priority, int sourcePriority = 0) {
     appendRayCandidate(out, request, camera, origin, direction, kind, ref, priority, sourcePriority);
     appendRayCandidate(out, request, camera, origin, geometry::math::multiply(direction, -1.0),
                        kind, ref, priority, sourcePriority);
 }
 
+
 void appendAxes(std::vector<SnapCandidate>& out, const SnapRequest& request,
-                const app::SketchProjection&     camera, geometry::Vec2  origin,
-                core::sketch::GeometryRef   ref, int                priority) {
+                const app::SketchProjection& camera, geometry::Vec2 origin,
+                core::sketch::GeometryRef ref, int priority) {
     appendBothDirections(out, request, camera, origin, {1.0, 0.0},
                          DirectionSnapTypes::Horizontal, ref, priority);
     appendBothDirections(out, request, camera, origin, {0.0, 1.0},
                          DirectionSnapTypes::Vertical, ref, priority);
 }
 
-std::vector<std::tuple<core::sketch::GeometryRef, core::sketch::Line2, int>> collectRelevantLines(
-    const SnapRequest&      request, const core::sketch::Sketch& sketch,
+
+std::vector<std::tuple<core::sketch::GeometryRef, core::sketch::Line2, int> > collectRelevantLines(
+    const SnapRequest& request, const core::sketch::Sketch& sketch,
     const app::SketchProjection& camera,
     std::optional<core::sketch::GeometryRef> pickedObject) {
-    std::vector<std::tuple<core::sketch::GeometryRef, core::sketch::Line2, int>> result;
-    auto                                                                         allLines = sketch.lines();
+    std::vector<std::tuple<core::sketch::GeometryRef, core::sketch::Line2, int> > result;
+    auto allLines = sketch.lines();
     if (!allLines) {
         return result;
     }
@@ -183,7 +188,7 @@ std::vector<std::tuple<core::sketch::GeometryRef, core::sketch::Line2, int>> col
         }
 
         const int sourcePriority = atCursor ? 3 : (atFirstPoint ? 2 : 1);
-        auto      existing       = std::find_if(result.begin(), result.end(), [&](const auto& item) {
+        auto existing = std::find_if(result.begin(), result.end(), [&](const auto& item) {
             return std::get<0>(item).entity == ref.entity;
         });
         if (existing == result.end()) {
@@ -194,20 +199,19 @@ std::vector<std::tuple<core::sketch::GeometryRef, core::sketch::Line2, int>> col
     }
     return result;
 }
-
 } // namespace
 
-std::vector<SnapCandidate> collect(const SnapRequest&          request,
+std::vector<SnapCandidate> collect(const SnapRequest& request,
                                    const core::sketch::Sketch& sketch, const app::SketchProjection& camera,
                                    std::optional<core::sketch::GeometryRef> pickedObject) {
     std::vector<SnapCandidate> candidates;
-    const bool                 secondPoint = request.drawState == DrawState::End && !!constructionStartPoint(request).has_value();
-    const geometry::Vec2       anchor      = secondPoint
+    const bool secondPoint = request.drawState == DrawState::End && !!constructionStartPoint(request).has_value();
+    const geometry::Vec2 anchor = secondPoint
                                       ? (*constructionStartPoint(request))
                                       : geometry::Vec2{};
     const core::sketch::GeometryRef noObject{
-            core::sketch::EntityId{0}, core::sketch::SubElement::Whole
-        };
+        core::sketch::EntityId{0}, core::sketch::SubElement::Whole
+    };
 
     if (secondPoint) {
         // H/V constrain the new segment itself, so their origin is Line Start only.
@@ -222,8 +226,8 @@ std::vector<SnapCandidate> collect(const SnapRequest&          request,
             continue;
         }
         const geometry::Vec2 perpendicular{-axis.y, axis.x};
-        const int            parallelPriority      = directionSnapPriority(DirectionSnapTypes::Parallel);
-        const int            perpendicularPriority = directionSnapPriority(DirectionSnapTypes::Perpendicular);
+        const int parallelPriority = directionSnapPriority(DirectionSnapTypes::Parallel);
+        const int perpendicularPriority = directionSnapPriority(DirectionSnapTypes::Perpendicular);
 
         // Moving along the same continuation ray is reported by the alignment
         // rays, not as Parallel. The perpendicular relation remains valid.

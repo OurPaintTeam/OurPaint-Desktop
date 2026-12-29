@@ -10,9 +10,9 @@
 
 namespace snap::collectors::tangent {
 std::vector<SnapCandidate> collect(
-    const SnapRequest&          request,
+    const SnapRequest& request,
     const core::sketch::Sketch& sketch,
-    const app::SketchProjection&     camera);
+    const app::SketchProjection& camera);
 } // namespace snap::collectors::tangent
 
 #endif // OURPAINT_SNAP_TANGENT_H_

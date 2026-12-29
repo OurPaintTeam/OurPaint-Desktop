@@ -22,9 +22,11 @@ bool isRayCandidate(const SnapCandidate& candidate) noexcept {
     return !candidate.participatingRays.empty();
 }
 
-void addRayEvent(std::vector<SnapCandidate>& candidates, const SnapRequest&  request, const app::SketchProjection& camera, const SnapCandidate& selectedCandidate,
-                 const core::sketch::Line2&  selectedRay, core::sketch::Vec2 point, const SnapCandidate& otherCandidate, const core::sketch::Line2* otherRay,
-                 int                         priority, const SnapPolicy& policy) {
+
+void addRayEvent(std::vector<SnapCandidate>& candidates, const SnapRequest& request, const app::SketchProjection& camera,
+                 const SnapCandidate& selectedCandidate,
+                 const core::sketch::Line2& selectedRay, core::sketch::Vec2 point, const SnapCandidate& otherCandidate, const core::sketch::Line2* otherRay,
+                 int priority, const SnapPolicy& policy) {
     if (geometry::math::distance(point, selectedRay.start) <= policy.tolerances.worldGeometryEpsilon) {
         return;
     }
@@ -54,19 +56,21 @@ void addRayEvent(std::vector<SnapCandidate>& candidates, const SnapRequest&  req
     }
 
     if (!selectedCandidate.participatingRays.empty()) {
-        auto selectedRaySnap    = selectedCandidate.participatingRays.front();
+        auto selectedRaySnap = selectedCandidate.participatingRays.front();
         selectedRaySnap.ray.end = point;
         event.participatingRays.push_back(selectedRaySnap);
     }
     if (otherRay != nullptr && !otherCandidate.participatingRays.empty()) {
-        auto otherRaySnap    = otherCandidate.participatingRays.front();
+        auto otherRaySnap = otherCandidate.participatingRays.front();
         otherRaySnap.ray.end = point;
         event.participatingRays.push_back(otherRaySnap);
     }
     event.distancePixels = distancePixels;
-    event.priority       = priority + 1;
+    event.priority = priority + 1;
     candidates.push_back(std::move(event));
 }
+
+
 void addNearMissCandidate(std::vector<SnapCandidate>& candidates, const SnapCandidate& selectedCandidate,
                           const SnapCandidate& otherCandidate, int priority) {
     SnapCandidate event = selectedCandidate;
@@ -81,7 +85,7 @@ void addNearMissCandidate(std::vector<SnapCandidate>& candidates, const SnapCand
     event.priority = priority;
     candidates.push_back(std::move(event));
 }
-}  // namespace
+} // namespace
 
 void resolveRayEvents(std::vector<SnapCandidate>& candidates, const SnapRequest& request, const app::SketchProjection& camera,
                       const SnapPolicy& policy) {
@@ -140,7 +144,7 @@ void resolveRayEvents(std::vector<SnapCandidate>& candidates, const SnapRequest&
             const bool parallel =
                 directionScale > policy.tolerances.geometryMatchEpsilon &&
                 std::abs(geometry::math::cross(firstDirection, secondDirection)) <=
-                    policy.tolerances.directionVectorEpsilon * directionScale;
+                policy.tolerances.directionVectorEpsilon * directionScale;
             if (parallel) {
                 const auto offset = geometry::primitives::projectPointToLine(secondRay.start, firstRay);
                 if (offset && geometry::math::distance(offset->point, secondRay.start) <= policy.tolerances.geometryMatchEpsilon) {
@@ -178,4 +182,4 @@ void resolveRayEvents(std::vector<SnapCandidate>& candidates, const SnapRequest&
         filteredCandidates.end(), rayEvents.begin(), rayEvents.end());
     candidates = std::move(filteredCandidates);
 }
-}  // namespace snap::resolution
+} // namespace snap::resolution

@@ -21,9 +21,11 @@ bool isForbidden(GeometryRef ref, const std::vector<GeometryRef>& forbidden) noe
     return false;
 }
 
+
 bool isForbiddenEntity(core::sketch::EntityId id, const std::vector<GeometryRef>& forbidden) noexcept {
     return isForbidden(GeometryRef{id, core::sketch::SubElement::Whole}, forbidden);
 }
+
 
 PointSnapTypes pointSnapTypeForRef(GeometryRef ref) noexcept {
     switch (ref.sub) {
@@ -40,16 +42,19 @@ PointSnapTypes pointSnapTypeForRef(GeometryRef ref) noexcept {
     return PointSnapTypes::None;
 }
 
+
 void setSnapObjects(PointSnap& snap, PointSnapTypes kind, GeometryRef first, GeometryRef second) noexcept {
-    snap.kind         = kind;
-    snap.firstObject  = first;
+    snap.kind = kind;
+    snap.firstObject = first;
     snap.secondObject = second;
 }
 
+
 void setSnapObjects(DirectionSnap& snap, DirectionSnapTypes kind, GeometryRef first, GeometryRef) noexcept {
-    snap.kind   = kind;
+    snap.kind = kind;
     snap.object = first;
 }
+
 
 std::vector<GeometryRef> snapObjects(const PointSnap& snap) {
     std::vector<GeometryRef> result;
@@ -62,6 +67,7 @@ std::vector<GeometryRef> snapObjects(const PointSnap& snap) {
     }
     return result;
 }
+
 
 std::vector<GeometryRef> snapObjects(const DirectionSnap& snap) {
     if (snap.kind == DirectionSnapTypes::None) {

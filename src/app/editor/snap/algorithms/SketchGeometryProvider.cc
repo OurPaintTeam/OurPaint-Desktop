@@ -11,6 +11,7 @@ std::optional<SketchEntity> findEntity(const core::sketch::Sketch& sketch, core:
     return found.value();
 }
 
+
 std::optional<core::sketch::SketchGeometry> geometryOf(const core::sketch::Sketch& sketch, GeometryRef ref) {
     if (ref.sub != core::sketch::SubElement::Whole) {
         auto point = sketch.pointPosition(ref);
@@ -27,11 +28,12 @@ std::optional<core::sketch::SketchGeometry> geometryOf(const core::sketch::Sketc
     return entity->geometry;
 }
 
+
 std::vector<core::sketch::PointElement> pointElements(
-    const core::sketch::Sketch&     sketch,
+    const core::sketch::Sketch& sketch,
     const std::vector<GeometryRef>& forbidden) {
     std::vector<core::sketch::PointElement> result;
-    auto                                    elements = sketch.pointElements(core::sketch::PointElementScope::All);
+    auto elements = sketch.pointElements(core::sketch::PointElementScope::All);
     if (!elements) {
         return result;
     }

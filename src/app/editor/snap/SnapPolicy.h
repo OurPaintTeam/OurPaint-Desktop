@@ -8,23 +8,26 @@
 
 namespace snap {
 struct SnapTolerancePolicy {
-    double pointCapturePixels        = 12.0;
+    double pointCapturePixels = 12.0;
     double circleSquareCapturePixels = 12.0;
-    double angularToleranceDegrees   = 15.0;
-    double worldGeometryEpsilon      = 1e-8;
-    double directionVectorEpsilon    = 1e-12;
-    double rayParameterEpsilon       = 1e-8;
-    double rayCollinearityEpsilon    = 1e-7;
-    double geometryMatchEpsilon      = 1e-7;
-    double minimumLineEndPixels      = 0.5;
+    double angularToleranceDegrees = 15.0;
+    double worldGeometryEpsilon = 1e-8;
+    double directionVectorEpsilon = 1e-12;
+    double rayParameterEpsilon = 1e-8;
+    double rayCollinearityEpsilon = 1e-7;
+    double geometryMatchEpsilon = 1e-7;
+    double minimumLineEndPixels = 0.5;
 };
 
+
 inline constexpr SnapTolerancePolicy kDefaultSnapTolerances{};
+
 
 template <typename Enum, std::size_t Size>
 struct AllowedTypes {
     std::array<Enum, Size> values{};
-    std::size_t            count = 0;
+    std::size_t count = 0;
+
 
     constexpr bool contains(Enum value) const noexcept {
         for (std::size_t i = 0; i < count; ++i) {
@@ -35,14 +38,18 @@ struct AllowedTypes {
         return false;
     }
 
+
     constexpr bool empty() const noexcept {
         return count == 0;
     }
 };
 
+
 enum class RaysMode { None, Classic, Pro };
 
+
 enum class SnapConstraintClass { Hard, Soft, Directional };
+
 
 constexpr bool isAllowedCombination(SnapConstraintClass a, SnapConstraintClass b) noexcept {
     if (a == SnapConstraintClass::Hard && b == SnapConstraintClass::Directional) {
@@ -60,45 +67,55 @@ constexpr bool isAllowedCombination(SnapConstraintClass a, SnapConstraintClass b
     return a == SnapConstraintClass::Directional && b == SnapConstraintClass::Directional;
 }
 
+
 struct SnapPolicy {
-    AllowedTypes<PointSnapTypes, 9>     pointTypes{};
+    AllowedTypes<PointSnapTypes, 9> pointTypes{};
     AllowedTypes<DirectionSnapTypes, 5> directionTypes{};
-    AllowedTypes<TypeRays, 6>           rayTypes{};
-    SnapTolerancePolicy                 tolerances{};
-    RaysMode                            raysMode         = RaysMode::None;
+    AllowedTypes<TypeRays, 6> rayTypes{};
+    SnapTolerancePolicy tolerances{};
+    RaysMode raysMode = RaysMode::None;
+
 
     constexpr bool allows(PointSnapTypes type) const noexcept {
         return pointTypes.contains(type);
     }
 
+
     constexpr bool allows(DirectionSnapTypes type) const noexcept {
         return directionTypes.contains(type);
     }
+
 
     constexpr bool allows(TypeRays type) const noexcept {
         return rayTypes.contains(type);
     }
 
+
     constexpr bool hasPointSnap() const noexcept {
         return !pointTypes.empty();
     }
+
 
     constexpr bool hasDirectionSnap() const noexcept {
         return !directionTypes.empty();
     }
 
+
     constexpr bool hasRaysSnap() const noexcept {
         return raysMode != RaysMode::None;
     }
+
 
     constexpr bool allowsCombination(SnapConstraintClass a, SnapConstraintClass b) const noexcept {
         return isAllowedCombination(a, b);
     }
 
+
     constexpr bool empty() const noexcept {
         return !hasPointSnap() && !hasDirectionSnap() && !hasRaysSnap();
     }
 };
+
 
 // Category-local priorities documented in SnapDocumentation.md.
 constexpr int pointSnapPriority(PointSnapTypes type) noexcept {
@@ -125,6 +142,7 @@ constexpr int pointSnapPriority(PointSnapTypes type) noexcept {
     return 0;
 }
 
+
 constexpr int directionSnapPriority(DirectionSnapTypes type) noexcept {
     switch (type) {
         case DirectionSnapTypes::Horizontal:
@@ -141,6 +159,7 @@ constexpr int directionSnapPriority(DirectionSnapTypes type) noexcept {
     }
     return 0;
 }
+
 
 constexpr int raysSnapPriority(TypeRays type) noexcept {
     switch (type) {
@@ -161,7 +180,9 @@ constexpr int raysSnapPriority(TypeRays type) noexcept {
     return 0;
 }
 
+
 enum class SnapMechanism { Rays, Point, Direction };
+
 
 constexpr int snapMechanismWeight(SnapMechanism mechanism) noexcept {
     switch (mechanism) {
@@ -174,6 +195,7 @@ constexpr int snapMechanismWeight(SnapMechanism mechanism) noexcept {
     }
     return 0;
 }
+
 
 constexpr SnapPolicy snapPolicyFor(PrimitiveType primitive, DrawState state) noexcept {
     // PointSnap types are selected by the requested PrimitiveType/DrawState,
@@ -236,6 +258,7 @@ constexpr SnapPolicy snapPolicyFor(PrimitiveType primitive, DrawState state) noe
     return {};
 }
 
+
 static_assert(pointSnapPriority(PointSnapTypes::IndependentPoint) == 3);
 static_assert(pointSnapPriority(PointSnapTypes::Endpoint) == 3);
 static_assert(pointSnapPriority(PointSnapTypes::ControlPoint) == 3);
@@ -254,6 +277,6 @@ static_assert(!snapPolicyFor(PrimitiveType::Circle, DrawState::Body).allows(Poin
 static_assert(snapPolicyFor(PrimitiveType::Arc, DrawState::Body).allows(PointSnapTypes::Midpoint));
 static_assert(snapPolicyFor(PrimitiveType::Nurbs, DrawState::Control).hasPointSnap());
 static_assert(snapPolicyFor(PrimitiveType::Nurbs, DrawState::Start).empty());
-}  // namespace snap
+} // namespace snap
 
 #endif  // OURPAINT_SNAP_POLICY_H_
