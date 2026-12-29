@@ -18,6 +18,7 @@
 #include "algorithms/GeometryRefUtils.h"
 #include "algorithms/Intersection.h"
 #include "algorithms/Midpoint.h"
+#include "algorithms/SnapObjectUtils.h"
 #include "algorithms/Tangent.h"
 #include "geometry/primitives/VectorMath.h"
 #include "sketch/Sketch.h"
@@ -244,11 +245,46 @@ std::optional<SnapCandidate> snapForDrawing(
 }
 
 
+std::optional<SnapCandidate> snapForMove(
+    const SnapRequest& request, const core::sketch::Sketch& sketch, const app::SketchProjection& projection) {
+    if (request.primitive != PrimitiveType::Point) {
+        return std::nullopt;
+    }
+    const auto elements = sketch.pointElements();
+    if (!elements) {
+        return std::nullopt;
+    }
+
+    std::optional<SnapCandidate> closest;
+    for (const auto& element : elements.value()) {
+        const auto kind = util::pointSnapTypeForRef(element.ref);
+        if (kind == PointSnapTypes::None || util::isForbidden(element.ref, request.forbiddenObjects)) {
+            continue;
+        }
+        const auto distance = util::distancePixels(projection, request.cursor, element.position);
+        if (distance > kDefaultSnapTolerances.pointCapturePixels || (closest && distance >= closest->distancePixels)) {
+            continue;
+        }
+
+        SnapCandidate candidate;
+        candidate.result.empty = false;
+        candidate.result.point = util::toPoint(element.position);
+        util::setSnapObjects(candidate.result.pointSnap, kind, element.ref);
+        candidate.distancePixels = distance;
+        closest = candidate;
+    }
+    return closest;
+}
+
+
 std::optional<SnapCandidate> parseRequest(
     const SnapRequest& request,
     const core::sketch::Sketch& sketch,
     const app::SketchProjection& camera,
     const Picker& picker) {
+    if (request.action == ActionType::Move) {
+        return snapForMove(request, sketch, camera);
+    }
     if (request.action != ActionType::Draw) {
         return std::nullopt;
     }

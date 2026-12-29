@@ -145,6 +145,7 @@ void CursorTool::onMouseMove(const input::MouseMoveEvent& e)
                 }
                 lastPos_ = v;
             }
+            updatePointDragSnap(lastLogicalPos_);
         }
 
         // Rectangular Marquee
@@ -223,6 +224,8 @@ void CursorTool::onMouseButton(const input::MouseButtonEvent& e)
             pressWorldPos_ = *press;
             lastPos_ = pressWorldPos_;
             dragGeometry_ = selection.geometryItems();
+            dragAttempted_ = false;
+            dragStopped_ = false;
             state_ = prepareDragSelection(dragGeometry_) ? State::DraggingSelection : State::Idle;
         }
         // nothing selected -> make a marquee rectangle
@@ -254,8 +257,9 @@ void CursorTool::onMouseButton(const input::MouseButtonEvent& e)
             endDimensionDrag(true);
         }
 
-        if (state_ == State::DraggingSelection)
+        if (state_ == State::DraggingSelection && dragAttempted_)
         {
+            finishPointDrag({e.x, e.y});
             document_.sketch().pushState(); // FOR UNDO/REDO
         }
         else if (state_ == State::MarqueeSelection && lastLogicalPos_ != glm::dvec2(e.x, e.y))
@@ -337,6 +341,8 @@ bool CursorTool::cancel()
     marqueeBaseSelection_.clear();
     dragGeometry_.clear();
     dragTargets_.clear();
+    dragSnapExcluded_.clear();
+    snapTool_.snapVisualClear();
     state_ = State::Idle;
     return false;
 }
@@ -649,6 +655,52 @@ sketch::Status CursorTool::prepareDragSelection(std::span<const sketch::Geometry
         }
     }
     dragTargets_ = std::move(targets);
+    dragSnapExcluded_.clear();
+    if (refs.size() == 1 && dragTargets_.size() == 1)
+    {
+        const auto source = dragTargets_.front().point;
+        dragSnapExcluded_.push_back({source.entity, sketch::SubElement::Whole});
+
+        // Exclude the entire already coincident group. Point-on-curve relations
+        // must not join unrelated points attached to the same curve.
+        const auto constraints = sketch_.constraints();
+        if (constraints)
+        {
+            std::map<sketch::GeometryRef, std::vector<sketch::GeometryRef>> neighbors;
+            for (const auto& constraint : constraints.value())
+            {
+                const auto& def = constraint.definition;
+                if (def.type != sketch::ConstraintType::Coincident || def.refs.size() != 2)
+                {
+                    continue;
+                }
+                const auto& a = def.refs[0];
+                const auto& b = def.refs[1];
+                if (sketch_.pointPosition(a) && sketch_.pointPosition(b))
+                {
+                    neighbors[a].push_back(b);
+                    neighbors[b].push_back(a);
+                }
+            }
+
+            std::vector<sketch::GeometryRef> group{source};
+            std::set<sketch::GeometryRef> visited{source};
+            for (std::size_t i = 0; i < group.size(); ++i)
+            {
+                if (const auto found = neighbors.find(group[i]); found != neighbors.end())
+                {
+                    for (const auto& neighbor : found->second)
+                    {
+                        if (visited.insert(neighbor).second)
+                        {
+                            group.push_back(neighbor);
+                            dragSnapExcluded_.push_back(neighbor);
+                        }
+                    }
+                }
+            }
+        }
+    }
     return sketch::Status::success();
 }
 
@@ -664,6 +716,50 @@ sketch::Result<sketch::SolveDiagnostics> CursorTool::moveSelection(sketch::Vec2 
     return sketch_.dragPoints(requests, {
                                   sketch::TangencyDragPolicy::SwitchLineSide, 4.0 / projection_.pixelsPerUnit()
                               });
+}
+
+void CursorTool::updatePointDragSnap(glm::dvec2 logicalPosition)
+{
+    if (!dragAttempted_ || dragStopped_ || dragGeometry_.size() != 1 || dragTargets_.size() != 1)
+    {
+        return;
+    }
+    const auto world = projection_.screenToSketch(logicalPosition);
+    if (!world)
+    {
+        return;
+    }
+
+    // Query the intended point position, including the offset where it was grabbed.
+    const auto& origin = dragTargets_.front().target;
+    snap::SnapRequest request{{origin.x + world->x - pressWorldPos_.x, origin.y + world->y - pressWorldPos_.y},
+                              snap::ActionType::Move, snap::PrimitiveType::Point};
+    request.forbiddenObjects = dragSnapExcluded_;
+    snapTool_.snapVisual(request);
+}
+
+void CursorTool::finishPointDrag(glm::dvec2 logicalPosition)
+{
+    snapTool_.snapVisualClear();
+    updatePointDragSnap(logicalPosition);
+    const auto result = snapTool_.currentResult();
+    if (result.empty || dragTargets_.size() != 1)
+    {
+        return;
+    }
+
+    const auto source = dragTargets_.front().point;
+    const auto destination = result.pointSnap.firstObject;
+    if (source.entity == destination.entity || !sketch_.pointPosition(destination))
+    {
+        return;
+    }
+
+    const sketch::ConstraintDefinition definition{sketch::ConstraintType::Coincident, {source, destination}};
+    const sketch::PointTarget target{destination, result.point.position};
+    // Keep the destination fixed during insertion. A conflicting drop rolls
+    // back the new constraint instead of shifting the destination.
+    sketch_.addConstraint(definition, {std::span(&target, 1), sketch::TargetPolicy::Require});
 }
 
 std::optional<std::pair<sketch::GeometryRef, sketch::GeometryRef>> CursorTool::findTwoPointsNearCursor(

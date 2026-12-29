@@ -384,7 +384,7 @@ void SnapTool::refreshActiveVisual()
     {
         return;
     }
-    if (lastRequest_.action != snap::ActionType::None)
+    if (lastRequest_.action == snap::ActionType::Draw)
     {
         lastRequest_.activeObjects = activeObjects_;
         snapVisual(lastRequest_);
