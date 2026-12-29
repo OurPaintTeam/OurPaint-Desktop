@@ -4,7 +4,7 @@
 #include <span>
 #include <vector>
 
-#include "Camera3D.h"
+#include "Camera.h"
 #include "Sketch.h"
 
 namespace app {
@@ -38,12 +38,12 @@ public:
         std::size_t count;
     };
 
-    SketchPrimitives(const core::sketch::Sketch& sketch, const render::Camera3D& camera) : sketch_(sketch), camera_(camera) {}
+    SketchPrimitives(const core::sketch::Sketch& sketch, const render::Camera& camera) : sketch_(sketch), camera_(camera) {}
 
     // Refresh before a pick or a frame. Spans are valid until the revision changes.
     void update();
     std::size_t revision() const { return revision_; }
-    const render::Camera3D& camera() const { return camera_; }
+    const render::Camera& camera() const { return camera_; }
     double tolerance() const { return 0.25 * camera_.worldUnitsPerPixel(); }
     std::span<const Point> points() const { return points_; }
     std::span<const Curve> curves() const { return curves_; }
@@ -51,7 +51,7 @@ public:
 
 private:
     const core::sketch::Sketch& sketch_;
-    const render::Camera3D& camera_;
+    const render::Camera& camera_;
     std::size_t revision_ = 0;
     double tolerance_ = 0;
     std::vector<core::sketch::SketchEntity> entities_;

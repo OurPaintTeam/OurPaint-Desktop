@@ -100,6 +100,22 @@ TEST(RenderScene, ClearAndRemoveInvalidateOnlyTheAffectedIds) {
     EXPECT_FALSE(scene.removeEdge(other));
 }
 
+TEST(RenderScene, DirectBatchesAndSceneEditsUseDistinctEdgeRevisions) {
+    RenderScene scene;
+    const auto edge = scene.addEdge(scene.createLayer(), edgeAt(1));
+    const auto initialRevision = scene.renderData().edgeRevision;
+
+    RenderData batch;
+    batch.edgeRevision = RenderData::nextRevision();
+    EXPECT_NE(batch.edgeRevision, 0u);
+    EXPECT_NE(batch.edgeRevision, initialRevision);
+    EXPECT_EQ(scene.renderData().edgeRevision, initialRevision);
+
+    ASSERT_TRUE(scene.updateEdge(edge, edgeAt(2)));
+    EXPECT_NE(scene.renderData().edgeRevision, batch.edgeRevision);
+    EXPECT_NE(scene.renderData().edgeRevision, initialRevision);
+}
+
 TEST(RenderScene, RevisionsTrackEachBufferIndependentlyAcrossScenes) {
     RenderScene scene;
     const auto layer = scene.createLayer();

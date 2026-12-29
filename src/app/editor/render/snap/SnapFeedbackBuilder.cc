@@ -5,7 +5,7 @@
 #include <limits>
 #include <numbers>
 
-#include "Camera3D.h"
+#include "Camera.h"
 #include "RenderScene.h"
 #include "SnapFeedback.h"
 #include "SnapFeedbackStyle.h"
@@ -27,7 +27,7 @@ bool clipAxis(double origin, double direction, double minimum, double maximum, d
     return first <= last;
 }
 
-void appendGuide(const SnapGuide& guide, const render::Camera3D& camera, const render::StrokeStyle& style, render::RenderScene& scene, render::LayerId screen) {
+void appendGuide(const SnapGuide& guide, const render::Camera& camera, const render::StrokeStyle& style, render::RenderScene& scene, render::LayerId screen) {
     const auto a = camera.worldToScreen({guide.line.start.x, guide.line.start.y, 0});
     const auto b = camera.worldToScreen({guide.line.end.x, guide.line.end.y, 0});
     if (!a || !b || a->screen == b->screen) {
@@ -46,7 +46,7 @@ void appendGuide(const SnapGuide& guide, const render::Camera3D& camera, const r
 
 }  // namespace
 
-void appendSnapFeedback(const SnapFeedback& feedback, const render::Camera3D& camera, const SnapFeedbackStyle& style, render::RenderScene& scene,
+void appendSnapFeedback(const SnapFeedback& feedback, const render::Camera& camera, const SnapFeedbackStyle& style, render::RenderScene& scene,
                         render::LayerId screen) {
     for (const auto& guide : feedback.guides) {
         appendGuide(guide, camera, style.guide, scene, screen);

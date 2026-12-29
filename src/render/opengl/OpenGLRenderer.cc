@@ -10,6 +10,7 @@
 #include <numeric>
 #include <stdexcept>
 #include <type_traits>
+#include <vector>
 
 #include "Base.h"
 #include "Shaders.h"
@@ -87,6 +88,42 @@ void setDepthMode(DepthMode mode) {
     }
 }
 
+glm::dvec2 alignmentPivot(const text::GlyphRun& run, const TextStyle& style) {
+    double left = run.leftPx;
+    double right = left + run.metrics.width;
+    double top = -run.metrics.ascent;
+    double bottom = run.metrics.descent;
+
+    glm::dvec2 pivot{left, 0.0};
+
+    switch (style.hAlign) {
+        case TextHorizontalAlign::Left:
+            break;
+        case TextHorizontalAlign::Center:
+            pivot.x = (left + right) * 0.5;
+            break;
+        case TextHorizontalAlign::Right:
+            pivot.x = right;
+            break;
+    }
+
+    switch (style.vAlign) {
+        case TextVerticalAlign::Top:
+            pivot.y = top;
+            break;
+        case TextVerticalAlign::Middle:
+            pivot.y = (top + bottom) * 0.5;
+            break;
+        case TextVerticalAlign::Baseline:
+            break;
+        case TextVerticalAlign::Bottom:
+            pivot.y = bottom;
+            break;
+    }
+
+    return pivot;
+}
+
 }  // namespace
 
 OpenGLRenderer::OpenGLRenderer(text::TextSystem& textSystem) : textSystem_(textSystem) {}
@@ -104,6 +141,10 @@ bool OpenGLRenderer::init() {
         return false;
     }
     if (!initPointPipeline()) {
+        shutdown();
+        return false;
+    }
+    if (atlas_.init() != AtlasStatus::Success || !initTextPipeline()) {
         shutdown();
         return false;
     }
@@ -141,13 +182,25 @@ void OpenGLRenderer::shutdown() {
         glDeleteBuffers(1, &pointVBO_);
         pointVBO_ = 0;
     }
+
+    textShader_.clear();
+    if (textVAO_) {
+        glDeleteVertexArrays(1, &textVAO_);
+        textVAO_ = 0;
+    }
+    if (textVBO_) {
+        glDeleteBuffers(1, &textVBO_);
+        textVBO_ = 0;
+    }
+
+    atlas_.shutdown();
 }
 
 void OpenGLRenderer::resize(int width, int height) {
     glViewport(0, 0, std::max(width, 1), std::max(height, 1));
 }
 
-void OpenGLRenderer::render(const RenderData& data, const Camera3D& camera) {
+void OpenGLRenderer::render(const RenderData& data, const Camera& camera) {
     if (!edgeVAO_ || !pointVAO_) {
         return;
     }
@@ -160,6 +213,7 @@ void OpenGLRenderer::render(const RenderData& data, const Camera3D& camera) {
 
     uploadInstances(edgeVBO_, data.edgeInstances, data.edgeRevision, uploadedEdgeRevision_);
     uploadInstances(pointVBO_, data.pointInstances, data.pointRevision, uploadedPointRevision_);
+    const bool textsReady = prepareTexts(data, camera.viewport().devicePixelRatio);
 
     const glm::vec2 viewportPx(camera.viewport().logicalWidth, camera.viewport().logicalHeight);
     const glm::mat4 world = camera.viewProjectionMatrix();
@@ -178,6 +232,19 @@ void OpenGLRenderer::render(const RenderData& data, const Camera3D& camera) {
         if (layer.points.count > 0) {
             renderPoints(layer.points, mvp, viewportPx);
         }
+
+        if (textsReady && layer.texts.count > 0) {
+            auto begin = layer.texts.first;
+            auto end = begin + layer.texts.count;
+
+            InstanceRange range{firstGlyph_[begin],firstGlyph_[end] - firstGlyph_[begin]};
+
+            if (range.count > 0) {
+                glDepthMask(GL_FALSE);
+                renderTexts(range, mvp, viewportPx);
+                glDepthMask(GL_TRUE);
+            }
+        }
     }
     if (depthMode != DepthMode::Tested) {
         setDepthMode(DepthMode::Tested);
@@ -191,14 +258,15 @@ bool OpenGLRenderer::initEdgePipeline() {
         return false;
     }
 
-    edgeMatrixLoc_ = edgeShader_.uniformLocation("mvp");
+    edgeMatrixLoc_ = edgeShader_.uniformLocation("viewProj");
     edgeViewportLoc_ = edgeShader_.uniformLocation("viewportPx");
-    const GLint patternLoc = edgeShader_.uniformLocation("patterns");
-    if (edgeMatrixLoc_ < 0 || edgeViewportLoc_ < 0 || patternLoc < 0) {
+    patternLoc_ = edgeShader_.uniformLocation("patterns");
+    renderPassLoc_ = edgeShader_.uniformLocation("renderPass");
+    if (edgeMatrixLoc_ < 0 || edgeViewportLoc_ < 0 || patternLoc_ < 0 || renderPassLoc_ < 0) {
         return false;
     }
     edgeShader_.enable();
-    glUniform1i(patternLoc, 0);
+    glUniform1i(patternLoc_, 0);
     edgeShader_.disable();
 
     glGenVertexArrays(1, &edgeVAO_);
@@ -218,6 +286,7 @@ bool OpenGLRenderer::initEdgePipeline() {
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_1D_ARRAY, edgeTexture_);
     uploadPatterns();
+
     glBindTexture(GL_TEXTURE_1D_ARRAY, 0);
     return glGetError() == GL_NO_ERROR;
 }
@@ -245,7 +314,25 @@ void OpenGLRenderer::renderEdges(InstanceRange range, const glm::mat4& mvp, glm:
     glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, stride, offset(offsetof(EdgeInstance, phasePx)));
     glVertexAttribPointer(3, 4, GL_UNSIGNED_BYTE, GL_TRUE, stride, offset(offsetof(EdgeInstance, rgba)));
     glVertexAttribIPointer(4, 1, GL_UNSIGNED_INT, stride, offset(offsetof(EdgeInstance, patternLayer)));
+
+
+    // Opaque pass
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
+    glUniform1i(renderPassLoc_, 0);
+
     glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 8, static_cast<GLsizei>(range.count));
+
+    // Antialiasing pass
+    glDepthMask(GL_FALSE);
+    glEnable(GL_BLEND);
+    glUniform1i(renderPassLoc_, 1);
+
+    glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 8, static_cast<GLsizei>(range.count));
+
+    glDepthMask(GL_TRUE);
+
+
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     glBindVertexArray(0);
     glBindTexture(GL_TEXTURE_1D_ARRAY, 0);
@@ -259,7 +346,7 @@ bool OpenGLRenderer::initPointPipeline() {
         return false;
     }
 
-    pointMatrixLoc_ = pointShader_.uniformLocation("mvp");
+    pointMatrixLoc_ = pointShader_.uniformLocation("viewProj");
     pointViewportLoc_ = pointShader_.uniformLocation("viewportPx");
     if (pointMatrixLoc_ < 0 || pointViewportLoc_ < 0) {
         return false;
@@ -287,7 +374,7 @@ void OpenGLRenderer::renderPoints(InstanceRange range, const glm::mat4& mvp, glm
     glUniform2fv(pointViewportLoc_, 1, glm::value_ptr(viewportPx));
 
     static_assert(std::is_standard_layout_v<PointInstance>);
-    static_assert(offsetof(PointInstance, featherPx) == offsetof(PointInstance, sizePx) + sizeof(float));
+    static_assert(offsetof(PointInstance, featherPx) == offsetof(PointInstance, radiusPx) + sizeof(float));
     constexpr GLsizei stride = sizeof(PointInstance);
     const auto offset = [base = range.first * sizeof(PointInstance)](std::size_t member) {
         return reinterpret_cast<const void*>(base + member);
@@ -295,7 +382,7 @@ void OpenGLRenderer::renderPoints(InstanceRange range, const glm::mat4& mvp, glm
     glBindVertexArray(pointVAO_);
     glBindBuffer(GL_ARRAY_BUFFER, pointVBO_);
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, offset(offsetof(PointInstance, position)));
-    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, stride, offset(offsetof(PointInstance, sizePx)));
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, stride, offset(offsetof(PointInstance, radiusPx)));
     glVertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, GL_TRUE, stride, offset(offsetof(PointInstance, rgba)));
     glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, static_cast<GLsizei>(range.count));
     glBindBuffer(GL_ARRAY_BUFFER, 0);
@@ -304,22 +391,221 @@ void OpenGLRenderer::renderPoints(InstanceRange range, const glm::mat4& mvp, glm
 }
 
 bool OpenGLRenderer::initTextPipeline() {
+    textShader_.setVertexShaderSource(shaders::text_vert);
+    textShader_.setFragmentShaderSource(shaders::text_frag);
+    if (!textShader_.compile()) {
+        return false;
+    }
 
+    textMatrixLoc_ = textShader_.uniformLocation("viewProj");
+    textViewportLoc_ = textShader_.uniformLocation("viewportPx");
+    textAtlasLoc_ = textShader_.uniformLocation("glyphAtlas");
+    if (textMatrixLoc_ < 0 || textViewportLoc_ < 0 || textAtlasLoc_ < 0) {
+        return false;
+    }
+
+    glGenVertexArrays(1, &textVAO_);
+    glGenBuffers(1, &textVBO_);
+    if (!textVAO_ || !textVBO_) {
+        return false;
+    }
+
+    glBindVertexArray(textVAO_);
+    for (GLuint index = 0; index < 6; ++index) {
+        glEnableVertexAttribArray(index);
+        glVertexAttribDivisor(index, 1);
+    }
+    glBindVertexArray(0);
+
+    return glGetError() == GL_NO_ERROR;
 }
-void OpenGLRenderer::renderTexts(const RenderData& data, const Camera3D& camera) {
 
-    for (const Text& text : data.texts) {
-        auto run = textSystem_.layout(text.utf8Text, text.style.heightPx);
+bool OpenGLRenderer::prepareTexts(const RenderData& data,double devicePixelRatio) {
+    const auto fontRevision = textSystem_.fontRevision();
+
+    if (atlasFontRevision_ != fontRevision) {
+        atlas_.clear();
+        atlasFontRevision_ = fontRevision;
+    }
+
+    const TextCacheKey key{
+        data.textRevision,
+        fontRevision,
+        atlas_.generation(),
+        devicePixelRatio
+    };
+
+    if (data.textRevision != 0 && preparedTextKey_ == key) {
+        return true;
+    }
+
+    preparedTextKey_.reset();
+
+    if (!rebuildTexts(data, devicePixelRatio)) {
+        return false;
+    }
+
+    if (data.textRevision != 0) {
+        preparedTextKey_ = TextCacheKey{
+            data.textRevision,
+            fontRevision,
+            atlas_.generation(),
+            devicePixelRatio
+        };
+    }
+
+    return true;
+}
+
+bool OpenGLRenderer::rebuildTexts(const RenderData& data, double devicePixelRatio) {
+    struct PreparedText {
+        text::GlyphRun run;
+        std::uint32_t ppem = 0;
+    };
+
+
+    // First - layout
+    std::vector<PreparedText> runs(data.texts.size());
+    std::vector<GlyphKey> keys;
+
+    for (std::size_t i = 0; i < data.texts.size(); ++i) {
+        const Text& label = data.texts[i];
+
+        const double h = label.style.heightPx;
+        const double rounded = std::round(h * devicePixelRatio);
+
+        if (!std::isfinite(rounded) || rounded > UINT16_MAX) {
+            continue;
+        }
+
+        auto run = textSystem_.layout(label.utf8Text, h);
         if (!run) {
             continue;
         }
 
+        const auto ppem = static_cast<std::uint32_t>(std::max(1.0, rounded));
+
         for (const auto& glyph : run->glyphs) {
-            // Find or upload the glyph in the GPU atlas.
-            // Calculate the local quad using bitmap bearings.
-            // Append a GlyphInstance.
+            keys.push_back({glyph.glyphId, ppem});
         }
+
+        runs[i] = {std::move(*run), ppem};
     }
+
+
+    // Second - atlas preparing
+    const auto status = atlas_.prepare(keys, textSystem_);
+    if (status != AtlasStatus::Success) {
+        return false;
+    }
+
+
+    // Third - make glyph instances
+    glyphInstances_.clear();
+    firstGlyph_.clear();
+
+    firstGlyph_.push_back(0);
+
+    for (std::size_t i = 0; i < data.texts.size(); ++i) {
+        const auto& [run, ppem] = runs[i];
+        const Text& label = data.texts[i];
+
+        if (ppem == 0) {
+            firstGlyph_.push_back(glyphInstances_.size());
+            continue;
+        }
+
+        const glm::dvec2 pivot = alignmentPivot(run, label.style);
+        const double k = label.style.heightPx / ppem;
+
+        double rotCos = std::cos(label.rotationRad);
+        double rotSin = std::sin(label.rotationRad);
+        for (const auto& glyph : run.glyphs) {
+            const auto* entry = atlas_.find({glyph.glyphId, ppem});
+
+            if (!entry) {
+                return false;
+            }
+
+            if (entry->width == 0 || entry->height == 0) {
+                continue;
+            }
+
+            GlyphInstance instance{};
+
+            instance.anchor[0] = label.anchor.x;
+            instance.anchor[1] = label.anchor.y;
+            instance.anchor[2] = label.anchor.z;
+
+            const glm::dvec2 bearing{ entry->bitmapLeft, -entry->bitmapTop };
+            const glm::dvec2 maskMin = glyph.positionPx + bearing * k;
+            const glm::dvec2 rectMin = maskMin - pivot;
+            instance.rectMinPx[0] = static_cast<float>(rectMin.x);
+            instance.rectMinPx[1] = static_cast<float>(rectMin.y);
+            instance.rectSizePx[0] = static_cast<float>(entry->width * k);
+            instance.rectSizePx[1] = static_cast<float>(entry->height * k);
+
+            instance.offsetPx[0] = label.offsetPx.x;
+            instance.offsetPx[1] = label.offsetPx.y;
+            instance.rotation[0] = rotCos;
+            instance.rotation[1] = rotSin;
+            instance.uvMin[0] = entry->uvMin.x;
+            instance.uvMin[1] = entry->uvMin.y;
+            instance.uvMax[0] = entry->uvMax.x;
+            instance.uvMax[1] = entry->uvMax.y;
+            instance.page = entry->page;
+            instance.rgba[0] = toByte(label.style.color.r);
+            instance.rgba[1] = toByte(label.style.color.g);
+            instance.rgba[2] = toByte(label.style.color.b);
+            instance.rgba[3] = toByte(label.style.color.a);
+
+            glyphInstances_.push_back(instance);
+        }
+
+        firstGlyph_.push_back(glyphInstances_.size());
+    }
+
+
+    // Fourth - upload to buffers
+    uploadInstances(textVBO_, glyphInstances_, 0, uploadedTextRevision_);
+
+    // static bool b = true;
+    // if (b) {
+    //     atlas_.debugDumpPageToPGM(0, "atlas_0__.pgm");
+    //     atlas_.debugDumpPageToPGM(1, "atlas_1__.pgm");
+    //     b = false;
+    // }
+
+    return true;
+}
+
+void OpenGLRenderer::renderTexts(InstanceRange range, const glm::mat4& mvp, glm::vec2 viewportPx) {
+    textShader_.enable();
+    glUniformMatrix4fv(textMatrixLoc_, 1, GL_FALSE, glm::value_ptr(mvp));
+    glUniform2fv(textViewportLoc_, 1, glm::value_ptr(viewportPx));
+
+    glActiveTexture(GL_TEXTURE0);
+    glBindSampler(0, 0);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, atlas_.texture());
+
+    glUniform1i(textAtlasLoc_, 0);
+
+    constexpr GLsizei stride = sizeof(GlyphInstance);
+    const auto offset = [base = range.first * sizeof(GlyphInstance)](std::size_t member) {
+        return reinterpret_cast<const void*>(base + member);
+    };
+    glBindVertexArray(textVAO_);
+    glBindBuffer(GL_ARRAY_BUFFER, textVBO_);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, offset(offsetof(GlyphInstance, anchor)));
+    glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, stride, offset(offsetof(GlyphInstance, rectMinPx)));
+    glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, stride, offset(offsetof(GlyphInstance, offsetPx)));
+    glVertexAttribPointer(3, 4, GL_FLOAT, GL_FALSE, stride, offset(offsetof(GlyphInstance, uvMin)));
+    glVertexAttribIPointer(4, 1, GL_UNSIGNED_INT, stride, offset(offsetof(GlyphInstance, page)));
+    glVertexAttribPointer(5, 4, GL_UNSIGNED_BYTE, GL_TRUE, stride, offset(offsetof(GlyphInstance, rgba)));
+    glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, static_cast<GLsizei>(range.count));
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glBindVertexArray(0);
+    textShader_.disable();
 }
 
 }  // namespace render

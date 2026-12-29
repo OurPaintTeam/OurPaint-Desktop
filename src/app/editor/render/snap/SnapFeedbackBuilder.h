@@ -3,7 +3,7 @@
 
 namespace render {
 class RenderScene;
-class Camera3D;
+class Camera;
 struct LayerId;
 }  // namespace render
 
@@ -12,7 +12,7 @@ namespace app {
 struct SnapFeedback;
 struct SnapFeedbackStyle;
 
-void appendSnapFeedback(const SnapFeedback& feedback, const render::Camera3D& camera, const SnapFeedbackStyle& style, render::RenderScene& scene,
+void appendSnapFeedback(const SnapFeedback& feedback, const render::Camera& camera, const SnapFeedbackStyle& style, render::RenderScene& scene,
                         render::LayerId screen);
 
 }  // namespace app

@@ -4,7 +4,7 @@
 #include <cmath>
 #include <limits>
 
-#include "Camera3D.h"
+#include "Camera.h"
 
 namespace {
 

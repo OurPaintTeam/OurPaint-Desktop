@@ -3,7 +3,7 @@
 
 #include <optional>
 
-#include "Camera3D.h"
+#include "Camera.h"
 
 namespace app {
 
@@ -18,18 +18,18 @@ namespace app {
 // without losing the selection or the last valid step of a construction.
 class SketchProjection {
 public:
-    explicit SketchProjection(const render::Camera3D& camera) : camera_(camera) {}
+    explicit SketchProjection(const render::Camera& camera) : camera_(camera) {}
 
     static glm::vec3 sketchToWorld(glm::dvec2 point);
-    [[nodiscard]] std::optional<glm::dvec2> sketchToScreen(glm::dvec2 point) const;
-    [[nodiscard]] std::optional<glm::dvec2> screenToSketch(glm::dvec2 screen) const;
+    std::optional<glm::dvec2> sketchToScreen(glm::dvec2 point) const;
+    std::optional<glm::dvec2> screenToSketch(glm::dvec2 screen) const;
     bool isPlanView() const;
 
     // Nominal scale at the camera target. Project endpoints to measure a tilted segment.
     double pixelsPerUnit() const { return 1.0 / camera_.worldUnitsPerPixel(); }
 
 private:
-    const render::Camera3D& camera_;
+    const render::Camera& camera_;
 };
 
 }  // namespace app

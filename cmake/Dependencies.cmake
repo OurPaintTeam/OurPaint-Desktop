@@ -45,7 +45,7 @@ set(ZLIB_INCLUDE_DIR "${zlib_SOURCE_DIR}" CACHE PATH "zlib include directory" FO
 FetchContent_Declare(
     freetype
     GIT_REPOSITORY https://gitlab.freedesktop.org/freetype/freetype.git
-    GIT_TAG        VER-2-14-3
+    GIT_TAG        VER-2-15-0
 )
 
 set(FT_DISABLE_ZLIB OFF CACHE BOOL "Enable ZLIB" FORCE)
@@ -59,6 +59,9 @@ set(FREETYPE_NO_DISTUTILS ON CACHE BOOL "No distutils" FORCE)
 
 set(SKIP_INSTALL_ALL ON)
 FetchContent_MakeAvailable(freetype)
+target_compile_definitions(freetype PRIVATE
+    TT_CONFIG_OPTION_GPOS_KERNING
+)
 unset(SKIP_INSTALL_ALL)
 
 # GLM

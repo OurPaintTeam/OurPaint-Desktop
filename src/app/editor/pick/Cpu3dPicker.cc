@@ -24,7 +24,7 @@ struct ProjectedSegment {
 // crossing the viewport can be picked even when neither endpoint is visible.
 class Projection {
 public:
-    explicit Projection(const render::Camera3D& camera)
+    explicit Projection(const render::Camera& camera)
         : matrix_(camera.viewProjectionMatrix()), halfSize_(camera.viewport().logicalWidth * 0.5f, camera.viewport().logicalHeight * 0.5f) {}
 
     std::optional<ProjectedPoint> point(glm::vec3 position) const {

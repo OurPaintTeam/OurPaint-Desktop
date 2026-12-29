@@ -11,7 +11,7 @@ namespace {
 constexpr float kInitialUnitsPerPixel = 0.01f;
 }
 
-ViewportController::ViewportController(render::Camera3D& camera,
+ViewportController::ViewportController(render::Camera& camera,
                                        OverlayModel& overlay,
                                        SketchEditor& session,
                                        core::Document& document,
@@ -27,7 +27,7 @@ ViewportController::ViewportController(render::Camera3D& camera,
       builder_(session.primitives(), overlay, style, renderScene_, constraintLayout),
       textSystem_(),
       renderer_(textSystem_) {
-    camera_.setPerspective();
+    camera_.setOrthographic();
     camera_.setStandardView(render::StandardView::Top);
     camera_.setTarget({0, 0, 0});
 }
@@ -49,7 +49,7 @@ bool ViewportController::onResize(const input::ResizeEvent& e) {
     return true;
 }
 
-void ViewportController::setCamera(const render::Camera3D& camera) {
+void ViewportController::setCamera(const render::Camera& camera) {
     const auto viewport = camera_.viewport();
     camera_ = camera;
     camera_.setViewport(viewport.logicalWidth, viewport.logicalHeight, viewport.devicePixelRatio);

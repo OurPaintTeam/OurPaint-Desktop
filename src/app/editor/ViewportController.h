@@ -6,10 +6,10 @@
 
 #include "../../core/Document.h"
 #include "../../render/RenderScene.h"
-#include "Camera3D.h"
+#include "../../render/opengl/OpenGLRenderer.h"
+#include "Camera.h"
 #include "IViewportController.h"
 #include "InputEvents.h"
-#include "OpenGLRenderer.h"
 #include "SketchEditor.h"
 #include "render/RenderSceneBuilder.h"
 #include "render/ViewportStyle.h"
@@ -24,7 +24,7 @@ struct ConstraintPresentationState;
 // Route document and toolbar commands through UIController; keep widget types out of both APIs.
 class ViewportController : public IViewportController {
 public:
-    ViewportController(Camera3D& camera,
+    ViewportController(Camera& camera,
                        OverlayModel& overlay,
                        SketchEditor& session,
                        Document& document,
@@ -40,8 +40,8 @@ public:
 
     void render() override;
 
-    const render::Camera3D& camera() const { return camera_; }
-    void setCamera(const render::Camera3D& camera);
+    const Camera& camera() const { return camera_; }
+    void setCamera(const render::Camera& camera);
     void resetView();
     void fitSketch();
     void setGridVisible(bool visible);
@@ -59,7 +59,7 @@ public:
 private:
     void updateConstraintLayout();
 
-    render::Camera3D& camera_;
+    render::Camera& camera_;
     SketchEditor& editorSession_;
     core::Document& document_;
     ConstraintLayout& constraintLayout_;

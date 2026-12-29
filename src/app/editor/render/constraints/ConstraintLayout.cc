@@ -33,7 +33,7 @@ bool finite(glm::dvec2 point) { return std::isfinite(point.x) && std::isfinite(p
 
 bool validStyle(const ConstraintMarkerStyle& style) {
     for (double dimension : {style.lengthPx, style.offsetPx, style.hatchLengthPx, style.hatchSpacingPx,
-                             style.minGapPx, style.hitTolerancePx, static_cast<double>(style.stroke.widthPx)}) {
+                             style.minGapPx, style.hitTolerancePx, static_cast<double>(style.stroke.halfWidth)}) {
         if (!std::isfinite(dimension) || dimension < 0.0) {
             return false;
         }
@@ -130,8 +130,8 @@ void placeMarkers(LineMarkers& line, const ConstraintMarkerStyle& style, std::ve
         }
     }
 
-    const double spacingPx = 2.0 * alongRadius + style.stroke.widthPx + style.minGapPx;
-    const double rowSpacingPx = acrossMax - acrossMin + style.stroke.widthPx + style.minGapPx;
+    const double spacingPx = 2.0 * alongRadius + style.stroke.halfWidth + style.minGapPx;
+    const double rowSpacingPx = acrossMax - acrossMin + style.stroke.halfWidth + style.minGapPx;
     const double slots = line.lengthPx / spacingPx;
     size_t rowCapacity = 1;
     if (slots >= static_cast<double>(line.markers.size()) + 1.0) {
@@ -257,7 +257,7 @@ void appendLineConstraint(const sketch::SketchConstraint& constraint, const Cons
                                 definition.type,
                                 makeGlyph(definition.type, line.tangent, line.normal, style),
                                 {},
-                                style.hitTolerancePx + static_cast<double>(style.stroke.widthPx) * 0.5});
+                                style.hitTolerancePx + static_cast<double>(style.stroke.halfWidth) * 0.5});
     }
 }
 
@@ -282,7 +282,7 @@ void appendFixedPoint(const sketch::SketchConstraint& constraint, const sketch::
     if (style.offsetPx <= 0.0) {
         return;
     }
-    ConstraintMarker marker{{constraint.id}, ref, constraint.definition.type, {}, {}, style.hitTolerancePx + static_cast<double>(style.stroke.widthPx) * 0.5};
+    ConstraintMarker marker{{constraint.id}, ref, constraint.definition.type, {}, {}, style.hitTolerancePx + static_cast<double>(style.stroke.halfWidth) * 0.5};
     marker.circles.push_back({*center, style.offsetPx});
     output.push_back(std::move(marker));
 }
@@ -298,7 +298,7 @@ void appendFixedCurve(const sketch::SketchConstraint& constraint, const sketch::
         return;
     }
     ConstraintMarker marker{
-        {constraint.id}, refs.front(), constraint.definition.type, {}, {}, style.hitTolerancePx + static_cast<double>(style.stroke.widthPx) * 0.5};
+        {constraint.id}, refs.front(), constraint.definition.type, {}, {}, style.hitTolerancePx + static_cast<double>(style.stroke.halfWidth) * 0.5};
     // At an oblique angle the projected outline is no longer circular. Inset each
     // projected chord toward the projected center by the marker's screen gap.
     if (!projection.isPlanView()) {
@@ -387,7 +387,7 @@ void collectCoincident(const sketch::SketchConstraint& constraint, const sketch:
                                   attachment,
                                   sketch::ConstraintType::Coincident,
                                   {},
-                                  {{*position, style.point.sizePx * 0.5, style.point.sizePx * 0.5 + style.hitTolerancePx}}});
+                                  {{*position, style.point.radiusPx * 0.5, style.point.radiusPx * 0.5 + style.hitTolerancePx}}});
             }
         }
         return;
@@ -426,7 +426,7 @@ void appendCoincidentMarkers(CoincidentGraph& graph, const sketch::Sketch& sketc
         marker.constraints.erase(std::unique(marker.constraints.begin(), marker.constraints.end()), marker.constraints.end());
         // An unsatisfied group keeps its actual positions instead of inventing a midpoint.
         for (const auto& position : positions) {
-            marker.dots.push_back({position.second, style.point.sizePx * 0.5, style.point.sizePx * 0.5 + style.hitTolerancePx});
+            marker.dots.push_back({position.second, style.point.radiusPx * 0.5, style.point.radiusPx * 0.5 + style.hitTolerancePx});
         }
         if (!marker.dots.empty()) {
             output.push_back(std::move(marker));
@@ -470,7 +470,7 @@ void ConstraintLayout::rebuild(const sketch::Sketch& sketch, const SketchProject
     // Separate validity flags: stroke glyphs require the whole style, dots only
     // need a finite radius. This lets e.g. coincident dots survive a bad style.
     const bool strokeGlyphsValid = validStyle(style);
-    const bool dotsValid = std::isfinite(style.point.sizePx) && style.point.sizePx > 0.0f;
+    const bool dotsValid = std::isfinite(style.point.radiusPx) && style.point.radiusPx > 0.0f;
     // Precompute screen-space line frames once; skipped entirely if no strokes
     // can be drawn, so line-based constraints become no-ops.
     auto lines = strokeGlyphsValid ? collectLines(sketch, projection) : std::map<sketch::EntityId, LineMarkers>{};

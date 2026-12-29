@@ -25,9 +25,9 @@
 
 #include <iostream>  // TEST
 
-#include "Camera3D.h"
+#include "../../render/opengl/OpenGLRenderTarget.h"
+#include "Camera.h"
 #include "IViewportController.h"
-#include "OpenGLRenderTarget.h"
 #include "ToolbarIcons.h"
 #include "UIController.h"
 #include "ViewportController.h"
