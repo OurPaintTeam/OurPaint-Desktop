@@ -198,7 +198,7 @@ bool SnapTool::applySnapConstraint(const snap::SnapResult& result,
         applied = true;
     };
 
-    // PointSnap -> Coincident / Midpoint / Coincident=2 for Intersection
+    // Point snaps create positional constraints on the selected sub-elements or curves.
     const auto& ps = result.pointSnap;
     switch (ps.kind)
     {
@@ -211,7 +211,16 @@ bool SnapTool::applySnapConstraint(const snap::SnapResult& result,
         case PT::ControlPoint:
         if (isSet(ps.firstObject))
         {
-            add(CT::Coincident, {newPoint, ps.firstObject});
+            if (ps.kind == PT::Center && newPoint.sub == SubElement::Center &&
+                ps.firstObject.sub == SubElement::Center && newPoint.entity != ps.firstObject.entity)
+            {
+                // Core validates that the whole references are distinct circles or arcs.
+                add(CT::Concentric, {body, GeometryRef{ps.firstObject.entity, SubElement::Whole}});
+            }
+            else
+            {
+                add(CT::Coincident, {newPoint, ps.firstObject});
+            }
         }
         break;
 

@@ -134,4 +134,50 @@ TEST_F(PolylineDrawing, EndpointSnapCreatesCoincidenceInTopAndTiltedViews) {
         }));
     }
 }
+TEST(SnapConstraints, CenterPairsCreateConcentricForCirclesAndArcs) {
+    for (const bool sourceIsArc : {false, true}) {
+        for (const bool targetIsArc : {false, true}) {
+            SCOPED_TRACE(testing::Message() << "source is arc: " << sourceIsArc << ", target is arc: " << targetIsArc);
+            core::Document document;
+            const auto style = app::ViewportStyle::makeDefault();
+            app::DocumentView view{document, 0, style};
+            auto& sketch = document.sketch();
+            const auto source = sourceIsArc ? sketch.addArc({0, 0}, {2, 0}, {0, 2}) : sketch.addCircle({0, 0}, 2);
+            const auto target = targetIsArc ? sketch.addArc({0, 0}, {5, 0}, {0, 5}) : sketch.addCircle({0, 0}, 5);
+            ASSERT_TRUE(source);
+            ASSERT_TRUE(target);
+
+            snap::SnapResult result;
+            result.empty = false;
+            result.pointSnap = {snap::PointSnapTypes::Center, {source.value(), SubElement::Center}};
+            ASSERT_TRUE(view.editorSession_.snapTool()->applySnapConstraint(result, {target.value(), SubElement::Center}));
+            const auto constraints = sketch.constraints();
+            ASSERT_TRUE(constraints);
+            ASSERT_EQ(constraints.value().size(), 1U);
+            const auto& definition = constraints.value().front().definition;
+            EXPECT_EQ(definition.type, ConstraintType::Concentric);
+            const std::vector<GeometryRef> expected{{target.value(), SubElement::Whole}, {source.value(), SubElement::Whole}};
+            EXPECT_TRUE(std::ranges::is_permutation(definition.refs, expected));
+        }
+    }
+}
+
+TEST(SnapConstraints, LineEndpointToArcCenterStillCreatesCoincident) {
+    core::Document document;
+    const auto style = app::ViewportStyle::makeDefault();
+    app::DocumentView view{document, 0, style};
+    auto& sketch = document.sketch();
+    const auto arc = sketch.addArc({0, 0}, {2, 0}, {0, 2});
+    const auto line = sketch.addLine({0, 0}, {-4, -4});
+    ASSERT_TRUE(arc);
+    ASSERT_TRUE(line);
+    snap::SnapResult result;
+    result.empty = false;
+    result.pointSnap = {snap::PointSnapTypes::Center, {arc.value(), SubElement::Center}};
+    ASSERT_TRUE(view.editorSession_.snapTool()->applySnapConstraint(result, {line.value(), SubElement::Start}));
+    const auto constraints = sketch.constraints();
+    ASSERT_TRUE(constraints);
+    ASSERT_EQ(constraints.value().size(), 1U);
+    EXPECT_EQ(constraints.value().front().definition.type, ConstraintType::Coincident);
+}
 }  // namespace
