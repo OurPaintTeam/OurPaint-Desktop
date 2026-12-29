@@ -1,0 +1,42 @@
+
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="128" height="128"
+     viewBox="0 0 128 128"
+     fill="none">
+
+    <!-- Full imaginary circle -->
+    <circle cx="64" cy="64" r="36"
+            stroke="#EF4444"
+            stroke-width="1"
+            stroke-dasharray="3 4"/>
+
+    <!-- Quarter circle arc -->
+    <path d="M100 64 A36 36 0 0 0 64 28"
+          stroke="#94A3B8"
+          stroke-width="1.2"/>
+
+    <!-- Extended horizontal and vertical rays -->
+    <g stroke="#94A3B8"
+       stroke-width="1"
+       stroke-dasharray="3 4"
+       stroke-linecap="round">
+        <path d="M12 64 H100"/>
+        <path d="M64 28 V116"/>
+    </g>
+
+    <!-- Start point -->
+    <circle cx="100" cy="64" r="4"
+            fill="#2684FF"
+            stroke="#FFFFFF" stroke-width="1.5"/>
+
+    <!-- End point -->
+    <circle cx="64" cy="28" r="4"
+            fill="#2684FF"
+            stroke="#FFFFFF" stroke-width="1.5"/>
+
+    <!-- Center point -->
+    <circle cx="64" cy="64" r="4"
+            fill="#2684FF"
+            stroke="#FFFFFF" stroke-width="1.5"/>
+
+</svg>

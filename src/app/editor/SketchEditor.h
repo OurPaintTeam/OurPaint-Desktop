@@ -6,6 +6,7 @@
 
 #include "../../core/DocumentManager.h"
 #include "SketchProjection.h"
+#include "snap/SnapSystem.h"
 #include "pick/Cpu3dPicker.h"
 #include "render/SketchPrimitives.h"
 #include "OverlayModel.h"
@@ -53,6 +54,7 @@ private:
 
     SketchPrimitives primitives_;
     Cpu3dPicker picker_;
+    snap::SnapSystem snap_;
 
     IInteractionTool* activeTool_;
     ToolId activeToolId_ = ToolId::Cursor;

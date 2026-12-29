@@ -2,36 +2,32 @@
 #define OURPAINT_APP_SNAP_SYSTEM_H_
 
 #include <optional>
-#include <vector>
 
 #include "SnapRequest.h"
 #include "SnapResult.h"
-#include "SnapTypes.h"
-#include "sketch/SketchTypes.h"
 
-namespace render
-{
-    class Camera2D;
+class Picker;
+
+namespace app {
+class SketchProjection;
 }
 
-namespace core::sketch
-{
-    class Sketch;
+namespace core::sketch {
+class Sketch;
 }
 
-namespace snap
-{
-    class SnapSystem
-    {
-    public:
-        explicit SnapSystem(const core::sketch::Sketch& sketch, const render::Camera2D& camera);
-        std::optional<SnapResult> getSnapCandidates(const SnapRequest& request) const;
+namespace snap {
+class SnapSystem {
+public:
+    SnapSystem(const core::sketch::Sketch& sketch, const app::SketchProjection& camera, const Picker& picker);
 
-    private:
-        std::optional<SnapCandidate> parseRequest(const SnapRequest& request) const;
-        std::optional<SnapCandidate> snapForDrawing(const SnapRequest& request) const;
-        const core::sketch::Sketch& sketch_;
-        const render::Camera2D& camera_;
-    };
+    std::optional<SnapResult> getSnapCandidates(const SnapRequest& request) const;
+
+private:
+    const core::sketch::Sketch& sketch_;
+    const app::SketchProjection& camera_;
+    const Picker& picker_;
+};
 } // namespace snap
-#endif
+
+#endif  // OURPAINT_APP_SNAP_SYSTEM_H_

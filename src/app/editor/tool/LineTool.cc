@@ -35,22 +35,20 @@ glm::dvec2 LineTool::updateCursor(glm::dvec2 cursor, input::Modifiers modifiers)
     if (state_ == State::WaitingSecondPoint)
     {
         request.drawState = snap::DrawState::End;
-        request.anchors.push_back(
-            {
-                core::sketch::Vec2{firstPoint_.x, firstPoint_.y},
-                snap::AnchorRole::Start
-            }
-        );
+
+        request.geometryObject = core::sketch::Line2{
+            {firstPoint_.x, firstPoint_.y},
+            {cursor.x, cursor.y}
+        };
     }
-    request.activeObjects = snapTool_.activeObjects_;
 
     snapTool_.snapVisual(request);
 
     cursorPoint_ = cursor;
-    if (!snapTool_.snap_results_.empty)
+    if (!snapTool_.currentResult().empty)
     {
-        cursorPoint_.x = snapTool_.snap_results_.point.position.x;
-        cursorPoint_.y = snapTool_.snap_results_.point.position.y;
+        cursorPoint_.x = snapTool_.currentResult().point.position.x;
+        cursorPoint_.y = snapTool_.currentResult().point.position.y;
     }
 
     return updatePreview();
@@ -116,15 +114,11 @@ void LineTool::onMouseButton(const input::MouseButtonEvent& e)
     }
     glm::dvec2 point = updateCursor(*position, e.modifiers);
 
-    const auto currentSnap = snapTool_.snap_results_;
+    auto currentSnap = snapTool_.pushSnapResult();
 
     if (!currentSnap.empty)
     {
         point = {currentSnap.point.position.x, currentSnap.point.position.y};
-        if (state_ == State::WaitingFirstPoint)
-        {
-            firstSnap_ = currentSnap;
-        }
     }
 
     if (state_ == State::WaitingFirstPoint)
@@ -150,12 +144,14 @@ void LineTool::onMouseButton(const input::MouseButtonEvent& e)
     const core::sketch::GeometryRef startRef{lineId, core::sketch::SubElement::Start};
     const core::sketch::GeometryRef endRef{lineId, core::sketch::SubElement::End};
 
-    if (!previousEnd_ && !firstSnap_.empty) { snapTool_.applySnapConstraint(firstSnap_, startRef); }
-    if (!currentSnap.empty)
+    const auto endSnap = snapTool_.popSnapResult();
+    snapTool_.applySnapConstraint(endSnap, endRef);
+
+    if (!previousEnd_)
     {
-        snapTool_.applySnapConstraint(currentSnap, endRef);
-    }
-    else if (input::has_flag(e.modifiers, input::Modifiers::Shift))
+        const auto startSnap = snapTool_.popSnapResult();
+        snapTool_.applySnapConstraint(startSnap, startRef);
+    } else if (input::has_flag(e.modifiers, input::Modifiers::Shift))
     {
         if (point.y == firstPoint_.y && point.x != firstPoint_.x)
         {
@@ -215,13 +211,13 @@ void LineTool::onKey(const input::KeyEvent& e)
 bool LineTool::cancel()
 {
     snapTool_.snapVisualClear();
+    snapTool_.clearSnaps();
     overlay_.clearPreview();
 
     if (state_ == State::WaitingSecondPoint)
     {
         overlay_.clearPreview();
         state_ = State::WaitingFirstPoint;
-        firstSnap_ = {};
         previousEnd_.reset();
         return true;
     }

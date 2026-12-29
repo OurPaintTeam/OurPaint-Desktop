@@ -5,7 +5,6 @@
 #include "SketchProjection.h"
 #include "../OverlayModel.h"
 #include "IInteractionTool.h"
-#include "SnapResult.h"
 
 class SnapTool;
 
@@ -61,10 +60,6 @@ private:
     Step step_ = Step::WaitingFirstInput;
 
     std::vector<glm::dvec2> points_;
-
-    snap::SnapResult firstSnap_;
-    snap::SnapResult secondSnap_;
-    snap::SnapResult thirdSnap_;
 
     SnapTool& snapTool_;
     OverlayModel& overlay_;

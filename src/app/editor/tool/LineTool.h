@@ -45,7 +45,6 @@ private:
     State state_ = State::WaitingFirstPoint;
     glm::dvec2 firstPoint_;
     glm::dvec2 cursorPoint_;
-    snap::SnapResult firstSnap_;
 
     ToolId subTool_ = ToolId::Line;
     std::optional<core::sketch::GeometryRef> previousEnd_;

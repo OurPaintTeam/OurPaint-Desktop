@@ -1,0 +1,38 @@
+
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="160" height="160"
+     viewBox="0 0 160 160"
+     fill="none">
+
+    <!-- Circle -->
+    <circle cx="80" cy="80" r="36"
+            stroke="#94A3B8"
+            stroke-width="1.2"/>
+
+    <!-- Three rays from external point -->
+    <g stroke="#2684FF"
+       stroke-width="1"
+       stroke-dasharray="3 4"
+       stroke-linecap="round">
+
+        <!-- Upper tangent -->
+        <path d="M140 80 L91.5 45.2"/>
+
+        <!-- Lower tangent -->
+        <path d="M140 80 L91.5 114.8"/>
+
+        <!-- Ray through center -->
+        <path d="M140 80 H20"/>
+    </g>
+
+    <!-- External point -->
+    <circle cx="140" cy="80" r="4"
+            fill="#2684FF"
+            stroke="#FFFFFF" stroke-width="1.5"/>
+
+    <!-- Center point -->
+    <circle cx="80" cy="80" r="4"
+            fill="#2684FF"
+            stroke="#FFFFFF" stroke-width="1.5"/>
+
+</svg>

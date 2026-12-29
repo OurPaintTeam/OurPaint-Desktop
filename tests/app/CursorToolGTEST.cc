@@ -8,6 +8,7 @@
 #include "SketchPrimitives.h"
 #include "RectSelectionMode.h"
 #include "SnapTool.h"
+#include "SnapSystem.h"
 #include "render/constraints/ConstraintLayout.h"
 
 namespace {
@@ -22,7 +23,7 @@ class MarqueeSelection : public testing::Test {
 protected:
     core::Document document_;
     Sketch& sketch_ = document_.sketch();
-    render::Camera3D camera_;
+    render::Camera camera_;
     app::SketchPrimitives primitives_{sketch_, camera_};
     Cpu3dPicker picker_{primitives_};
     app::SketchProjection projection_{camera_};
@@ -77,7 +78,8 @@ TEST_F(MarqueeSelection, ReversingDragChangesPreviewAndReleaseUsesFinalDirection
     app::ConstraintLayout layout;
     app::ConstraintPresentationState presentation;
     OverlayModel overlay{};
-    SnapTool snapTool{document_, overlay, picker_, layout};
+    const snap::SnapSystem snapSystem{sketch_, projection_, picker_};
+    SnapTool snapTool{document_, overlay, picker_, layout, snapSystem};
     app::CursorTool tool{
         document_, projection_, snapTool, picker_, overlay, presentation, layout
     };
@@ -114,5 +116,74 @@ TEST_F(MarqueeSelection, ReversingDragChangesPreviewAndReleaseUsesFinalDirection
     EXPECT_FALSE(selection.contains(longWhole));
     EXPECT_TRUE(selection.contains(longEnd));
     EXPECT_TRUE(selection.contains(prior));
+}
+
+TEST_F(MarqueeSelection, DragSnapJoinsOnePointWithoutMovingTheDestinationAndUndoesTogether) {
+    const Vec2 original{-2, 1};
+    const Vec2 destination{1, 0};
+    const auto source = sketch_.addPoint(original);
+    const auto target = sketch_.addLine(destination, {2, 0});
+    ASSERT_TRUE(source);
+    ASSERT_TRUE(target);
+    sketch_.pushState();
+
+    app::ConstraintLayout layout;
+    app::ConstraintPresentationState presentation;
+    OverlayModel overlay{};
+    const snap::SnapSystem snapSystem{sketch_, projection_, picker_};
+    SnapTool snapTool{document_, overlay, picker_, layout, snapSystem};
+    app::CursorTool tool{document_, projection_, snapTool, picker_, overlay, presentation, layout};
+
+    const auto mouseDown = projection_.sketchToScreen({original.x, original.y});
+    const auto endpoint = projection_.sketchToScreen({destination.x, destination.y});
+    ASSERT_TRUE(mouseDown);
+    ASSERT_TRUE(endpoint);
+    using input::MouseButton;
+    using input::MouseButtonAction;
+    tool.onMouseButton({mouseDown->x, mouseDown->y, MouseButton::Left, MouseButtonAction::Press, MouseButton::Left});
+    tool.onMouseMove({endpoint->x, endpoint->y - 8.0, MouseButton::Left});
+    ASSERT_TRUE(overlay.snapFeedback());
+    EXPECT_EQ(overlay.snapFeedback()->glyph, app::SnapGlyph::Endpoint);
+    const GeometryRef moving{source.value(), SubElement::Whole};
+    const GeometryRef anchor{target.value(), SubElement::Start};
+    const auto snapped = sketch_.pointPosition(moving);
+    ASSERT_TRUE(snapped);
+    EXPECT_NEAR(snapped.value().x, destination.x, 1e-6);
+    EXPECT_NEAR(snapped.value().y, destination.y, 1e-6);
+    EXPECT_EQ(sketch_.constraintCount(), 0U);
+
+    tool.onMouseMove({endpoint->x, endpoint->y - 20.0, MouseButton::Left});
+    EXPECT_FALSE(overlay.snapFeedback());
+    const auto free = sketch_.pointPosition(moving);
+    const auto raw = projection_.screenToSketch({endpoint->x, endpoint->y - 20.0});
+    ASSERT_TRUE(free);
+    ASSERT_TRUE(raw);
+    EXPECT_NEAR(free.value().x, raw->x, 1e-6);
+    EXPECT_NEAR(free.value().y, raw->y, 1e-6);
+    EXPECT_EQ(sketch_.constraintCount(), 0U);
+
+    // Re-enter the capture area at release, without sending an intervening mouse move.
+    tool.onMouseButton({endpoint->x, endpoint->y - 8.0, MouseButton::Left, MouseButtonAction::Release, MouseButton::None});
+    EXPECT_FALSE(overlay.snapFeedback());
+    const auto constraints = sketch_.constraints();
+    ASSERT_TRUE(constraints);
+    ASSERT_EQ(constraints.value().size(), 1U);
+    EXPECT_EQ(constraints.value().front().definition.type, ConstraintType::Coincident);
+    EXPECT_EQ(constraints.value().front().definition.refs, (std::vector<GeometryRef>{moving, anchor}));
+    const auto moved = sketch_.pointPosition(moving);
+    const auto anchored = sketch_.pointPosition(anchor);
+    ASSERT_TRUE(moved);
+    ASSERT_TRUE(anchored);
+    EXPECT_NEAR(moved.value().x, destination.x, 1e-6);
+    EXPECT_NEAR(moved.value().y, destination.y, 1e-6);
+    EXPECT_NEAR(anchored.value().x, destination.x, 1e-6);
+    EXPECT_NEAR(anchored.value().y, destination.y, 1e-6);
+
+    sketch_.undo();
+    EXPECT_EQ(sketch_.constraintCount(), 0U);
+    const auto restored = sketch_.pointPosition(moving);
+    ASSERT_TRUE(restored);
+    EXPECT_NEAR(restored.value().x, original.x, 1e-6);
+    EXPECT_NEAR(restored.value().y, original.y, 1e-6);
 }
 }  // namespace

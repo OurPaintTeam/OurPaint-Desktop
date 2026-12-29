@@ -17,8 +17,24 @@ add_library(ourpaint_editor STATIC
         tool/ArcTool.cc
         tool/ConstraintTool.cc
         tool/ConstructionTool.cc
-        # Use the request/result headers until the snap engine supports sketch projection.
         tool/SnapTool.cc
+
+        snap/algorithms/Alignment.cc
+        snap/algorithms/CameraMetrics.cc
+        snap/algorithms/Coincident.cc
+        snap/algorithms/Direction.cc
+        snap/algorithms/DirectionProjection.cc
+        snap/algorithms/GeometryQueries.cc
+        snap/algorithms/GeometryRefUtils.cc
+        snap/algorithms/Intersection.cc
+        snap/algorithms/Midpoint.cc
+        snap/algorithms/SketchGeometryProvider.cc
+        snap/algorithms/SnapCollectorUtils.cc
+        snap/algorithms/SnapObjectUtils.cc
+        snap/algorithms/Tangent.cc
+        snap/RayEventResolver.cc
+        snap/SnapCandidateSelector.cc
+        snap/SnapSystem.cc
 
         pick/Picker.cc
         pick/Cpu3dPicker.cc

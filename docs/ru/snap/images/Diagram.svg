@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 800" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+    <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
+                markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#37474f"/>
+        </marker>
+        <style>
+            .box      { fill:#e3f2fd; stroke:#1976d2; stroke-width:2; }
+            .diamond  { fill:#fff3e0; stroke:#ef6c00; stroke-width:2; }
+            .end      { fill:#e8f5e9; stroke:#2e7d32; stroke-width:2; }
+            .label    { font-size:14px; fill:#263238; text-anchor:middle; dominant-baseline:middle; }
+            .edge     { stroke:#37474f; stroke-width:2; fill:none; marker-end:url(#arrow); }
+            .branch   { font-size:12px; fill:#37474f; font-weight:600; text-anchor:middle; dominant-baseline:middle; }
+        </style>
+    </defs>
+
+    <!-- A -->
+    <rect x="340" y="30" width="220" height="50" rx="8" class="box"/>
+    <text x="450" y="55" class="label">PointSnap + DirectionSnap + RaysSnap</text>
+
+    <!-- B -->
+    <rect x="340" y="110" width="220" height="50" rx="8" class="box"/>
+    <text x="450" y="135" class="label">Предварительная фильтрация Rays</text>
+
+    <!-- C -->
+    <rect x="340" y="190" width="220" height="50" rx="8" class="box"/>
+    <text x="450" y="215" class="label">Определение HARD / SOFT / DIRECTIONAL</text>
+
+    <!-- D -->
+    <polygon points="450,260 590,310 450,360 310,310" class="diamond"/>
+    <text x="450" y="310" class="label">Все три совместимы?</text>
+
+    <!-- E -->
+    <rect x="680" y="285" width="180" height="50" rx="8" class="box"/>
+    <text x="770" y="310" class="label">Общее решение</text>
+
+    <!-- F -->
+    <rect x="340" y="400" width="220" height="50" rx="8" class="box"/>
+    <text x="450" y="425" class="label">Проверка трёх допустимых пар</text>
+
+    <!-- G -->
+    <polygon points="450,470 590,520 450,570 310,520" class="diamond"/>
+    <text x="450" y="520" class="label">Есть допустимые пары?</text>
+
+    <!-- H -->
+    <rect x="680" y="495" width="180" height="50" rx="8" class="box"/>
+    <text x="770" y="520" class="label">Максимальная сумма весов</text>
+
+    <!-- I -->
+    <rect x="340" y="610" width="220" height="50" rx="8" class="box"/>
+    <text x="450" y="635" class="label">Правило выбора одиночного результата</text>
+
+    <!-- J -->
+    <rect x="390" y="710" width="120" height="50" rx="8" class="end"/>
+    <text x="450" y="735" class="label">SnapResult</text>
+
+    <!-- A → B -->
+    <line x1="450" y1="80"  x2="450" y2="110" class="edge"/>
+    <!-- B → C -->
+    <line x1="450" y1="160" x2="450" y2="190" class="edge"/>
+    <!-- C → D -->
+    <line x1="450" y1="240" x2="450" y2="260" class="edge"/>
+
+    <!-- D → E (Да) -->
+    <line x1="590" y1="310" x2="680" y2="310" class="edge"/>
+    <text x="635" y="298" class="branch">Да</text>
+
+    <!-- D → F (Нет) -->
+    <line x1="450" y1="360" x2="450" y2="400" class="edge"/>
+    <text x="466" y="382" class="branch">Нет</text>
+
+    <!-- F → G -->
+    <line x1="450" y1="450" x2="450" y2="470" class="edge"/>
+
+    <!-- G → H (Да) -->
+    <line x1="590" y1="520" x2="680" y2="520" class="edge"/>
+    <text x="635" y="508" class="branch">Да</text>
+
+    <!-- G → I (Нет) -->
+    <line x1="450" y1="570" x2="450" y2="610" class="edge"/>
+    <text x="466" y="592" class="branch">Нет</text>
+
+    <!-- E → J -->
+    <polyline points="770,335 880,335 880,715 510,715" class="edge"/>
+    <!-- H → J -->
+    <polyline points="770,545 770,745 510,745" class="edge"/>
+    <!-- I → J -->
+    <line x1="450" y1="660" x2="450" y2="710" class="edge"/>
+</svg>

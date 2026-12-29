@@ -1,0 +1,26 @@
+
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="128" height="128"
+     viewBox="0 0 128 128"
+     fill="none">
+
+    <!-- Horizontal guide -->
+    <path d="M8 64 H120"
+          stroke="#94A3B8"
+          stroke-width="1"
+          stroke-dasharray="3 4"
+          stroke-linecap="round"/>
+
+    <!-- Vertical guide -->
+    <path d="M64 8 V120"
+          stroke="#94A3B8"
+          stroke-width="1"
+          stroke-dasharray="3 4"
+          stroke-linecap="round"/>
+
+    <!-- Center point -->
+    <circle cx="64" cy="64" r="5"
+            fill="#2684FF"
+            stroke="#FFFFFF"
+            stroke-width="1.5"/>
+</svg>
