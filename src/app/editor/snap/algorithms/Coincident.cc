@@ -96,7 +96,7 @@ bool supportsContact(const core::sketch::SketchGeometry& geometryValue, geometry
     return std::holds_alternative<core::sketch::Circle2>(geometryValue);
 }
 
-std::optional<geometry::Vec2> circleTangencyPoint(const SnapRequest& request, const render::Camera2D& camera,
+std::optional<geometry::Vec2> circleTangencyPoint(const SnapRequest& request, const app::SketchProjection& camera,
                                                   const core::sketch::SketchGeometry& drawnGeometry,
                                                   const core::sketch::SketchGeometry& otherGeometry) {
     const auto drawn = supportingCircle(drawnGeometry);
@@ -111,7 +111,7 @@ std::optional<geometry::Vec2> circleTangencyPoint(const SnapRequest& request, co
         return std::nullopt;
     }
 
-    const double tolerance = camera.screenLogicalToWorld(kPointCapturePixels);
+    const double tolerance = (kPointCapturePixels / camera.pixelsPerUnit());
     const double externalError = std::abs(centerDistance - (drawn->radius + other->radius));
     const double internalError = std::abs(centerDistance - std::abs(drawn->radius - other->radius));
     if (std::min(externalError, internalError) > tolerance) {
@@ -141,7 +141,7 @@ std::optional<geometry::Vec2> circleTangencyPoint(const SnapRequest& request, co
     return contact;
 }
 
-std::optional<geometry::Vec2> tangentTouchPoint(const SnapRequest& request, const render::Camera2D& camera,
+std::optional<geometry::Vec2> tangentTouchPoint(const SnapRequest& request, const app::SketchProjection& camera,
                                                 const core::sketch::SketchGeometry& drawnGeometry,
                                                 const core::sketch::SketchGeometry& otherGeometry) {
     const auto otherPoint = util::closestPointOnGeometry(request.cursor, otherGeometry);
@@ -180,7 +180,7 @@ std::optional<geometry::Vec2> tangentTouchPoint(const SnapRequest& request, cons
 }  // namespace
 
 std::vector<SnapCandidate> collect(const SnapRequest&          request,
-                                   const core::sketch::Sketch& sketch, const render::Camera2D& camera,
+                                   const core::sketch::Sketch& sketch, const app::SketchProjection& camera,
                                    std::optional<core::sketch::GeometryRef> pickedObject) {
     std::vector<SnapCandidate> candidates;
     const auto&                forbidden = request.forbiddenObjects;
@@ -206,7 +206,7 @@ std::vector<SnapCandidate> collect(const SnapRequest&          request,
         candidate.priority       = priority;
         if (soft && softGeometry != nullptr) {
             candidate.softPositionConstraints.push_back(
-                {point, camera.screenLogicalToWorld(kBodyTolerancePixels), *softGeometry});
+                {point, (kBodyTolerancePixels / camera.pixelsPerUnit()), *softGeometry});
         }
         candidates.push_back(std::move(candidate));
     };

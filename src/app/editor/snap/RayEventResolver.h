@@ -7,13 +7,13 @@
 #include "SnapPolicy.h"
 #include "SnapRequest.h"
 
-namespace render {
-class Camera2D;
+namespace app {
+class SketchProjection;
 }
 
 namespace snap::resolution {
 // Adds exact intersections between participating guide rays only.
-void resolveRayEvents(std::vector<SnapCandidate>& candidates, const SnapRequest& request, const render::Camera2D& camera,
+void resolveRayEvents(std::vector<SnapCandidate>& candidates, const SnapRequest& request, const app::SketchProjection& camera,
                       const SnapPolicy& policy);
 }  // namespace snap::resolution
 

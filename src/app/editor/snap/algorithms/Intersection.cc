@@ -424,7 +424,7 @@ std::vector<ActiveGeometry> collectAllGeometries(
 void appendIntersectionCandidates(
     std::vector<SnapCandidate>& candidates,
     const SnapRequest&          request,
-    const render::Camera2D&     camera,
+    const app::SketchProjection&     camera,
     const ActiveGeometry&       first,
     const ActiveGeometry&       second) {
     const auto intersections = intersectionPoints(first, second);
@@ -473,7 +473,7 @@ void appendIntersectionCandidates(
 std::vector<SnapCandidate> collect(
     const SnapRequest&          request,
     const core::sketch::Sketch& sketch,
-    const render::Camera2D&     camera,
+    const app::SketchProjection&     camera,
     std::optional<core::sketch::GeometryRef> pickedObject) {
     std::vector<SnapCandidate> candidates;
     const auto active = collectAllGeometries(request, sketch);

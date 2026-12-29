@@ -6,7 +6,7 @@
 #include <utility>
 #include <vector>
 
-#include "Camera2D.h"
+#include "SketchProjection.h"
 #include "SnapPolicy.h"
 #include "algorithms/CameraMetrics.h"
 #include "geometry/intersections/RayRayIntersection.h"
@@ -22,7 +22,7 @@ bool isRayCandidate(const SnapCandidate& candidate) noexcept {
     return !candidate.participatingRays.empty();
 }
 
-void addRayEvent(std::vector<SnapCandidate>& candidates, const SnapRequest&  request, const render::Camera2D& camera, const SnapCandidate& selectedCandidate,
+void addRayEvent(std::vector<SnapCandidate>& candidates, const SnapRequest&  request, const app::SketchProjection& camera, const SnapCandidate& selectedCandidate,
                  const core::sketch::Line2&  selectedRay, core::sketch::Vec2 point, const SnapCandidate& otherCandidate, const core::sketch::Line2* otherRay,
                  int                         priority, const SnapPolicy& policy) {
     if (geometry::math::distance(point, selectedRay.start) <= policy.tolerances.worldGeometryEpsilon) {
@@ -83,7 +83,7 @@ void addNearMissCandidate(std::vector<SnapCandidate>& candidates, const SnapCand
 }
 }  // namespace
 
-void resolveRayEvents(std::vector<SnapCandidate>& candidates, const SnapRequest& request, const render::Camera2D& camera,
+void resolveRayEvents(std::vector<SnapCandidate>& candidates, const SnapRequest& request, const app::SketchProjection& camera,
                       const SnapPolicy& policy) {
     std::optional<std::size_t> selectedIndex;
     for (std::size_t index = 0; index < candidates.size(); ++index) {

@@ -37,7 +37,11 @@ void PointTool::onMouseButton(const input::MouseButtonEvent& e)
     {
         return;
     }
-    const auto v = *position;
+    auto point = *position;
+    snap::SnapRequest request{
+        core::sketch::Vec2{point.x, point.y}, snap::ActionType::Draw, snap::PrimitiveType::Point, snap::DrawState::Start
+    };
+    snapTool_.snapVisual(request);
 
     const auto snap = snapTool_.pushSnapResult();
 

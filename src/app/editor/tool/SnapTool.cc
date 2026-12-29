@@ -6,12 +6,13 @@
 #include "GeometryTypes.h"
 #include "OverlayModel.h"
 #include "Picker.h"
+#include "SnapSystem.h"
 #include "constraints/ConstraintLayout.h"
 
 SnapTool::SnapTool(core::Document& document, OverlayModel& overlay, Picker& picker,
-                   const app::ConstraintLayout& constraintLayout, Query query)
+                   const app::ConstraintLayout& constraintLayout, const snap::SnapSystem& snap)
     : document_(document), overlay_(overlay), picker_(picker), constraintLayout_(constraintLayout),
-      query_(std::move(query)), isSnap(static_cast<bool>(query_))
+      snap_(snap)
 {
 }
 snap::SnapResult SnapTool::currentResult() {
@@ -58,7 +59,7 @@ void SnapTool::snapVisual(snap::SnapRequest& request)
 
     lastRequest_ = request;
 
-    const auto result = query_(request);
+    const auto result = snap_.getSnapCandidates(request);
 
     app::SnapFeedback feedback;
     for (const auto& ref : activeObjects_)
@@ -368,5 +369,9 @@ void SnapTool::refreshActiveVisual()
 
 void SnapTool::setSnapFlag(const bool flag)
 {
-    isSnap = flag && static_cast<bool>(query_);
+    isSnap = flag;
+    if (!isSnap)
+    {
+        snapVisualClear();
+    }
 }

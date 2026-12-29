@@ -8,6 +8,7 @@
 #include "SketchPrimitives.h"
 #include "RectSelectionMode.h"
 #include "SnapTool.h"
+#include "SnapSystem.h"
 #include "render/constraints/ConstraintLayout.h"
 
 namespace {
@@ -22,7 +23,7 @@ class MarqueeSelection : public testing::Test {
 protected:
     core::Document document_;
     Sketch& sketch_ = document_.sketch();
-    render::Camera3D camera_;
+    render::Camera camera_;
     app::SketchPrimitives primitives_{sketch_, camera_};
     Cpu3dPicker picker_{primitives_};
     app::SketchProjection projection_{camera_};
@@ -77,7 +78,8 @@ TEST_F(MarqueeSelection, ReversingDragChangesPreviewAndReleaseUsesFinalDirection
     app::ConstraintLayout layout;
     app::ConstraintPresentationState presentation;
     OverlayModel overlay{};
-    SnapTool snapTool{document_, overlay, picker_, layout};
+    const snap::SnapSystem snapSystem{sketch_, projection_, picker_};
+    SnapTool snapTool{document_, overlay, picker_, layout, snapSystem};
     app::CursorTool tool{
         document_, projection_, snapTool, picker_, overlay, presentation, layout
     };

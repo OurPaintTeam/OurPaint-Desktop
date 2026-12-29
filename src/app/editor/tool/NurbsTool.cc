@@ -15,7 +15,12 @@ void NurbsTool::onMouseMove(const input::MouseMoveEvent& e)
 {
     snapTool_.updateActiveFromPicker(e);
 
-    glm::dvec2 cursor = camera_.screenLogicalToWorld({e.x, e.y});
+    const auto position = projection_.screenToSketch({e.x, e.y});
+    if (!position)
+    {
+        return;
+    }
+    glm::dvec2 cursor = *position;
 
     snap::SnapRequest request{
         core::sketch::Vec2{cursor.x, cursor.y},

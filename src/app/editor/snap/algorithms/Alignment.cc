@@ -38,7 +38,7 @@ bool onLineSegment(geometry::Vec2 point, const core::sketch::Line2& line) {
 }
 
 void appendRay(std::vector<SnapCandidate>& out, const SnapRequest&              request,
-               const render::Camera2D&     camera, geometry::Vec2               origin,
+               const app::SketchProjection&     camera, geometry::Vec2               origin,
                geometry::Vec2              direction, core::sketch::GeometryRef ref,
                TypeRays                    type, const core::sketch::Line2*    sourceLine) {
     auto projection = util::projectCursorToDirection(request.cursor, origin, direction, true, camera);
@@ -70,7 +70,7 @@ void appendRay(std::vector<SnapCandidate>& out, const SnapRequest&              
         if (directionLength > kEpsilon) {
             guideEnd = geometry::math::add(origin, geometry::math::multiply(
                                                direction,
-                                               camera.screenLogicalToWorld(100.0) / directionLength));
+                                               (100.0 / camera.pixelsPerUnit()) / directionLength));
         }
     }
     candidate.participatingRays.push_back(RaySnap{type, ref, util::toLine(origin, guideEnd)});
@@ -81,7 +81,7 @@ void appendRay(std::vector<SnapCandidate>& out, const SnapRequest&              
 }
 
 void appendBidirectional(std::vector<SnapCandidate>& out, const SnapRequest&              request,
-                         const render::Camera2D&     camera, geometry::Vec2               origin,
+                         const app::SketchProjection&     camera, geometry::Vec2               origin,
                          geometry::Vec2              direction, core::sketch::GeometryRef ref,
                          TypeRays                    type, const core::sketch::Line2*    sourceLine = nullptr) {
     appendRay(out, request, camera, origin, direction, ref, type, sourceLine);
@@ -90,14 +90,14 @@ void appendBidirectional(std::vector<SnapCandidate>& out, const SnapRequest&    
 }
 
 void appendAxes(std::vector<SnapCandidate>& out, const SnapRequest&              request,
-                const render::Camera2D&     camera, geometry::Vec2               origin,
+                const app::SketchProjection&     camera, geometry::Vec2               origin,
                 core::sketch::GeometryRef   ref) {
     appendBidirectional(out, request, camera, origin, {1.0, 0.0}, ref, TypeRays::HorizontalRay);
     appendBidirectional(out, request, camera, origin, {0.0, 1.0}, ref, TypeRays::VerticalRay);
 }
 
 void appendPerpendicular(std::vector<SnapCandidate>& out, const SnapRequest&              request,
-                         const render::Camera2D&     camera, geometry::Vec2               origin,
+                         const app::SketchProjection&     camera, geometry::Vec2               origin,
                          geometry::Vec2              perpendicular, core::sketch::GeometryRef ref) {
     appendBidirectional(out, request, camera, origin, perpendicular, ref, TypeRays::PerpendicularRay);
 }
@@ -132,7 +132,7 @@ std::optional<geometry::Vec2> arcMidpointOnSweep(const core::sketch::Arc2& arc) 
 }
 
 void appendCircleGuides(std::vector<SnapCandidate>& out, const SnapRequest&              request,
-                        const render::Camera2D&     camera, core::sketch::GeometryRef   ref,
+                        const app::SketchProjection&     camera, core::sketch::GeometryRef   ref,
                         const core::sketch::Circle2& circle) {
     const double radius = std::abs(circle.radius);
     if (!std::isfinite(radius) || radius <= kEpsilon) {
@@ -153,7 +153,7 @@ void appendCircleGuides(std::vector<SnapCandidate>& out, const SnapRequest&     
 }
 
 void appendArcGuides(std::vector<SnapCandidate>& out, const SnapRequest&              request,
-                     const render::Camera2D&     camera, core::sketch::GeometryRef   ref,
+                     const app::SketchProjection&     camera, core::sketch::GeometryRef   ref,
                      const core::sketch::Arc2&   arc) {
     const auto radius = geometry::primitives::arcRadius(arc);
     if (!radius || *radius <= kEpsilon) {
@@ -183,11 +183,11 @@ void appendArcGuides(std::vector<SnapCandidate>& out, const SnapRequest&        
 }
 
 void appendLineContinuationRays(std::vector<SnapCandidate>& out, const SnapRequest& request,
-                                const render::Camera2D& camera, core::sketch::GeometryRef ref,
+                                const app::SketchProjection& camera, core::sketch::GeometryRef ref,
                                 const core::sketch::Line2& line);
 
 void appendLineGuides(std::vector<SnapCandidate>& out, const SnapRequest&              request,
-                      const render::Camera2D&     camera, core::sketch::GeometryRef   ref,
+                      const app::SketchProjection&     camera, core::sketch::GeometryRef   ref,
                       const core::sketch::Line2&  line) {
     const geometry::Vec2 axis = geometry::math::subtract(line.end, line.start);
     if (geometry::math::lengthSquared(axis) <= kEpsilon) {
@@ -214,7 +214,7 @@ void appendLineGuides(std::vector<SnapCandidate>& out, const SnapRequest&       
 }
 
 void appendLineContinuationRays(std::vector<SnapCandidate>& out, const SnapRequest& request,
-                                const render::Camera2D& camera, core::sketch::GeometryRef ref,
+                                const app::SketchProjection& camera, core::sketch::GeometryRef ref,
                                 const core::sketch::Line2& line) {
     const geometry::Vec2 axis = geometry::math::subtract(line.end, line.start);
     if (geometry::math::lengthSquared(axis) <= kEpsilon) {
@@ -293,7 +293,7 @@ void removeDuplicateCandidates(std::vector<SnapCandidate>& candidates) {
 }  // namespace
 
 std::vector<SnapCandidate> collect(const SnapRequest&          request,
-                                   const core::sketch::Sketch& sketch, const render::Camera2D& camera) {
+                                   const core::sketch::Sketch& sketch, const app::SketchProjection& camera) {
     std::vector<SnapCandidate> candidates;
     for (const auto& ref : request.activeObjects) {
         if (util::isForbidden(ref, request.forbiddenObjects)) {

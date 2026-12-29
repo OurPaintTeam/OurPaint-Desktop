@@ -93,4 +93,45 @@ TEST_F(PolylineDrawing, UndoAndRedoEndPendingChainAndRestoreOneSegmentAtATime) {
     EXPECT_EQ(sketch_.constraintCount(), 1U);
     EXPECT_TRUE(view_.overlay_.lines_.empty());
 }
+TEST_F(PolylineDrawing, EndpointSnapCreatesCoincidenceInTopAndTiltedViews) {
+    for (const bool tilted : {false, true}) {
+        core::Document document;
+        app::DocumentView view{document, 0, style_};
+        auto& sketch = document.sketch();
+        view.viewportController_.onResize({800, 600, 2.0f});
+        view.camera3D_.setStandardView(render::StandardView::Top);
+        if (tilted) {
+            view.camera3D_.orbit(25, -30);
+        }
+        const auto& projection = view.editorSession_.projection();
+        const auto sourceStart = projection.screenToSketch({200, 300});
+        const auto sourceEnd = projection.screenToSketch({400, 300});
+        ASSERT_TRUE(sourceStart);
+        ASSERT_TRUE(sourceEnd);
+        const auto source = sketch.addLine({sourceStart->x, sourceStart->y}, {sourceEnd->x, sourceEnd->y});
+        ASSERT_TRUE(source);
+        view.editorSession_.selectTool(ToolId::Line);
+        const auto click = [&](double x, double y) {
+            view.viewportController_.onMouseButton({x, y, input::MouseButton::Left, input::MouseButtonAction::Press, input::MouseButton::Left});
+        };
+        click(406, 304);
+        click(580, 420);
+
+        const auto lines = sketch.lines();
+        const auto constraints = sketch.constraints();
+        ASSERT_TRUE(lines);
+        ASSERT_TRUE(constraints);
+        ASSERT_EQ(lines.value().size(), 2U);
+        const auto added = std::ranges::find_if(lines.value(), [&](const auto& line) { return line.id != source.value(); });
+        ASSERT_NE(added, lines.value().end());
+        const auto& segment = std::get<Line2>(added->geometry);
+        EXPECT_NEAR(segment.start.x, sourceEnd->x, 1e-6);
+        EXPECT_NEAR(segment.start.y, sourceEnd->y, 1e-6);
+        const std::vector<GeometryRef> expected{{added->id, SubElement::Start}, {source.value(), SubElement::End}};
+        EXPECT_TRUE(std::ranges::any_of(constraints.value(), [&](const auto& constraint) {
+            return constraint.definition.type == ConstraintType::Coincident &&
+                   std::ranges::is_permutation(constraint.definition.refs, expected);
+        }));
+    }
+}
 }  // namespace

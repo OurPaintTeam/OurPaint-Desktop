@@ -6,10 +6,10 @@
 #include "SnapRequest.h"
 #include "SnapResult.h"
 
-class Cpu2dPicker;
+class Picker;
 
-namespace render {
-class Camera2D;
+namespace app {
+class SketchProjection;
 }
 
 namespace core::sketch {
@@ -19,14 +19,14 @@ class Sketch;
 namespace snap {
 class SnapSystem {
 public:
-    SnapSystem(const core::sketch::Sketch& sketch, const render::Camera2D& camera, const Cpu2dPicker& picker);
+    SnapSystem(const core::sketch::Sketch& sketch, const app::SketchProjection& camera, const Picker& picker);
 
     std::optional<SnapResult> getSnapCandidates(const SnapRequest& request) const;
 
 private:
     const core::sketch::Sketch& sketch_;
-    const render::Camera2D& camera_;
-    const Cpu2dPicker& picker_;
+    const app::SketchProjection& camera_;
+    const Picker& picker_;
 };
 }  // namespace snap
 

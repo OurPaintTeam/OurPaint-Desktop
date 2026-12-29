@@ -3,11 +3,11 @@
 
 #include "SnapGeometryTypes.h"
 #include "SnapGeometryTypes.h"
-#include "Camera2D.h"
+#include "SketchProjection.h"
 
 namespace snap::util {
-double distancePixels(const render::Camera2D& camera, Vec2 a, Vec2 b) noexcept;
-bool   withinPixels(const render::Camera2D& camera, Vec2 a, Vec2 b, double tolerancePx) noexcept;
+double distancePixels(const app::SketchProjection& camera, Vec2 a, Vec2 b) noexcept;
+bool   withinPixels(const app::SketchProjection& camera, Vec2 a, Vec2 b, double tolerancePx) noexcept;
 } // namespace snap::util
 
 #endif // OURPAINT_SNAP_CAMERA_METRICS_H_

@@ -47,20 +47,20 @@ std::optional<SupportingCircle> supportingCircle(const core::sketch::SketchGeome
 }
 
 core::sketch::Line2 makeRaySegment(geometry::Vec2 source, geometry::Vec2 direction,
-                                   const render::Camera2D& camera) {
+                                   const app::SketchProjection& camera) {
     const double length = geometry::math::length(direction);
     if (length <= kEpsilon) {
         return core::sketch::Line2{source, source};
     }
     const geometry::Vec2 end = geometry::math::add(
-        source, geometry::math::multiply(direction, camera.screenLogicalToWorld(100.0) / length));
+        source, geometry::math::multiply(direction, (100.0 / camera.pixelsPerUnit()) / length));
     return core::sketch::Line2{source, end};
 }
 
 void appendTangentDirection(
     std::vector<SnapCandidate>& candidates,
     const SnapRequest&          request,
-    const render::Camera2D&     camera,
+    const app::SketchProjection&     camera,
     geometry::Vec2              anchor,
     geometry::Vec2              directionFromAnchor,
     geometry::Vec2              raySource,
@@ -110,7 +110,7 @@ void appendTangentDirection(
 void appendTangentCandidate(
     std::vector<SnapCandidate>& candidates,
     const SnapRequest&          request,
-    const render::Camera2D&     camera,
+    const app::SketchProjection&     camera,
     geometry::Vec2              anchor,
     geometry::Vec2              tangentPoint,
     core::sketch::GeometryRef   ref) {
@@ -122,7 +122,7 @@ void appendTangentCandidate(
 void appendCircleCenterRay(
     std::vector<SnapCandidate>& candidates,
     const SnapRequest&          request,
-    const render::Camera2D&     camera,
+    const app::SketchProjection&     camera,
     geometry::Vec2              anchor,
     const SupportingCircle&     circle,
     core::sketch::GeometryRef   ref) {
@@ -161,7 +161,7 @@ void appendCircleCenterRay(
 void appendCircleTangentRays(
     std::vector<SnapCandidate>& candidates,
     const SnapRequest&          request,
-    const render::Camera2D&     camera,
+    const app::SketchProjection&     camera,
     const SupportingCircle&     circle,
     core::sketch::GeometryRef   ref) {
     const auto anchor = constructionStartPoint(request);
@@ -201,7 +201,7 @@ void appendCircleTangentRays(
 void appendNurbsTangentRays(
     std::vector<SnapCandidate>& candidates,
     const SnapRequest&          request,
-    const render::Camera2D&     camera,
+    const app::SketchProjection&     camera,
     const core::sketch::NurbsCurve2& curve,
     core::sketch::GeometryRef   ref,
     geometry::Vec2              anchor) {
@@ -305,7 +305,7 @@ void appendNurbsTangentRays(
 }  // namespace
 
 std::vector<SnapCandidate> collect(const SnapRequest&          request,
-                                   const core::sketch::Sketch& sketch, const render::Camera2D& camera) {
+                                   const core::sketch::Sketch& sketch, const app::SketchProjection& camera) {
     std::vector<SnapCandidate> candidates;
     const SnapPolicy policy = snapPolicyFor(request.primitive, request.drawState);
 
@@ -337,7 +337,7 @@ std::vector<SnapCandidate> collect(const SnapRequest&          request,
                 const geometry::Vec2 contact = geometry::math::add(
                     line->start, geometry::math::multiply(lineDirection, parameter));
                 const double centerDistance = geometry::math::distance(circle->center, contact);
-                const double radiusTolerance = camera.screenLogicalToWorld(kRayTolerancePixels);
+                const double radiusTolerance = (kRayTolerancePixels / camera.pixelsPerUnit());
                 if (std::abs(centerDistance - circle->radius) > radiusTolerance) {
                     continue;
                 }

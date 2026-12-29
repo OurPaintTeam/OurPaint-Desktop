@@ -5,7 +5,7 @@
 
 #include "SnapGeometryTypes.h"
 #include "SnapGeometryTypes.h"
-#include "Camera2D.h"
+#include "SketchProjection.h"
 
 namespace snap::util {
 struct Projection {
@@ -15,7 +15,7 @@ struct Projection {
 };
 
 std::optional<Projection> projectCursorToDirection(
-    Vec2 cursor, Vec2 origin, Vec2 direction, bool ray, const render::Camera2D& camera) noexcept;
+    Vec2 cursor, Vec2 origin, Vec2 direction, bool ray, const app::SketchProjection& camera) noexcept;
 } // namespace snap::util
 
 #endif // OURPAINT_SNAP_DIRECTION_PROJECTION_H_

@@ -6,8 +6,8 @@
 #include <vector>
 
 #include "SnapCandidate.h"
-#include "Camera2D.h"
-#include "Cpu2dPicker.h"
+#include "SketchProjection.h"
+#include "Picker.h"
 #include "RayEventResolver.h"
 #include "SnapCandidateSelector.h"
 #include "SnapPolicy.h"
@@ -37,7 +37,7 @@ namespace snap {
         CandidateList collectCandidates(
                 const SnapRequest&                              request,
                 const core::sketch::Sketch&                     sketch,
-                const render::Camera2D&                         camera,
+                const app::SketchProjection&                         camera,
                 const SnapPolicy&                               policy,
                 const std::optional<core::sketch::GeometryRef>& pickedObject) {
             CandidateList candidates;
@@ -92,7 +92,7 @@ namespace snap {
                 const std::optional<geometry::Vec2>& constructionStart,
                 const geometry::Vec2&                candidatePoint,
                 const SnapPolicy&                    policy,
-                const render::Camera2D&              camera) {
+                const app::SketchProjection&              camera) {
             return request.primitive == PrimitiveType::Line && request.drawState == DrawState::End &&
                     constructionStart.has_value() &&
                     util::distancePixels(camera,
@@ -105,7 +105,7 @@ namespace snap {
                 const SnapRequest&                   request,
                 const std::optional<geometry::Vec2>& constructionStart,
                 const SnapPolicy&                    policy,
-                const render::Camera2D&              camera) {
+                const app::SketchProjection&              camera) {
             std::vector<CoincidentSource> coincidentSources;
             for (const auto& candidate: candidates) {
                 if (candidate.result.pointSnap.kind != PointSnapTypes::None) {
@@ -240,8 +240,8 @@ namespace snap {
         std::optional<SnapCandidate> snapForDrawing(
                 const SnapRequest&          request,
                 const core::sketch::Sketch& sketch,
-                const render::Camera2D&     camera,
-                const Cpu2dPicker&          picker) {
+                const app::SketchProjection&     camera,
+                const Picker&          picker) {
             const auto       constructionStart = constructionStartPoint(request);
             const SnapPolicy policy            = snapPolicyFor(request.primitive,
                                                     request.drawState);
@@ -249,9 +249,12 @@ namespace snap {
                 return std::nullopt;
             }
 
+            const auto screen = camera.sketchToScreen({request.cursor.x, request.cursor.y});
+            if (!screen) {
+                return std::nullopt;
+            }
             std::optional<core::sketch::GeometryRef> pickedObject;
-            if (const auto picked = picker.pickAtWorld(request.cursor.x,
-                                                       request.cursor.y)) {
+            if (const auto picked = picker.pickGeometryAtScreenLogical(screen->x, screen->y)) {
                 pickedObject = picked->ref;
             }
 
@@ -290,8 +293,8 @@ namespace snap {
         std::optional<SnapCandidate> parseRequest(
                 const SnapRequest&          request,
                 const core::sketch::Sketch& sketch,
-                const render::Camera2D&     camera,
-                const Cpu2dPicker&          picker) {
+                const app::SketchProjection&     camera,
+                const Picker&          picker) {
             if (request.action != ActionType::Draw) {
                 return std::nullopt;
             }
@@ -304,8 +307,8 @@ namespace snap {
 
     SnapSystem::SnapSystem(
             const core::sketch::Sketch& sketch,
-            const render::Camera2D&     camera,
-            const Cpu2dPicker&          picker)
+            const app::SketchProjection&     camera,
+            const Picker&          picker)
         : sketch_(sketch),
           camera_(camera),
           picker_(picker) {}
