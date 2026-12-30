@@ -7,8 +7,7 @@ primitives and defining constraints between objects.
 The active development branch is `dev`.
 
 See [Contributing to OurPaint Desktop](CONTRIBUTING.md) to report a bug,
-set up a fork or submit a pull request. Our [Code of Conduct](CODE_OF_CONDUCT.md)
-explains how to participate in discussions and report concerns.
+set up a fork or submit a pull request.
 
 ## Technology Stack
 
@@ -61,6 +60,7 @@ sudo apt install -y \
     qt6-base-dev \
     qt6-base-dev-tools \
     qt6-svg-dev \
+    qt6-tools-dev \
     libqt6opengl6-dev \
     libgl1-mesa-dev \
     libxkbcommon-dev \
@@ -81,8 +81,82 @@ cmake --build build --target ourpaint_qt --parallel
 ```
 Run:
 ```bash
-./build/src/app/ourpaint_qt
+./build/src/app/ourpaint_qt/ourpaint
 ```
+
+## Static Release Build on Linux
+
+This example uses GCC, Ninja, and Qt 6.10.0 on Ubuntu or Debian. Use the same
+compiler for Qt and OurPaint. This links Qt statically; Linux system libraries
+may still be shared.
+
+### 1. Build and Install Static Qt
+
+Install the build dependencies:
+
+```bash
+sudo apt update
+sudo apt install -y \
+    git build-essential cmake ninja-build python3 pkg-config \
+    libgl1-mesa-dev libegl1-mesa-dev xorg-dev \
+    libxcb-cursor-dev libxcb-icccm4-dev libxcb-image0-dev \
+    libxcb-keysyms1-dev libxcb-render-util0-dev libxcb-xkb-dev \
+    libxcb-shape0-dev libxcb-xinerama0-dev libxcb-util-dev \
+    libxcb1-dev libxcb-randr0-dev libxcb-render0-dev libxcb-shm0-dev \
+    libxcb-sync-dev libxcb-xfixes0-dev libxcb-glx0-dev libx11-xcb-dev \
+    libxkbcommon-dev libxkbcommon-x11-dev libfontconfig1-dev libssl-dev
+```
+
+Adjust `qt_src` to point to the extracted Qt 6.10.0 source tree. Build Qt in a
+separate directory:
+
+```bash
+qt_src="$HOME/src/qt-everywhere-src-6.10.0"
+qt_prefix="$HOME/Qt/6.10.0/gcc_64_static"
+mkdir -p "$HOME/build/qt-6.10.0-static"
+cd "$HOME/build/qt-6.10.0-static"
+
+"$qt_src/configure" \
+    -prefix "$qt_prefix" -libdir lib \
+    -release -static -opengl desktop -xcb \
+    -submodules qtbase,qtsvg,qttools \
+    -feature-linguist -nomake examples -nomake tests
+
+cmake --build . --parallel 4
+cmake --install .
+```
+
+For native file and folder dialogs through XDG Desktop Portal, install
+`libdbus-1-dev` and append `-- -DFEATURE_dbus=ON` to the Qt configure command.
+The Qt SDK flag alone is not enough: OurPaint must also link the static
+`Qt6::QXdgDesktopPortalThemePlugin`, and the desktop session must provide a
+working portal backend.
+
+### 2. Build OurPaint
+
+Return to the repository root in the same shell. Use a fresh build directory so
+CMake does not reuse cached paths to shared Qt:
+
+```bash
+cmake -S . -B build-release-static -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DBUILD_SHARED_LIBS=OFF -DGLFW_BUILD_WAYLAND=OFF \
+    -DCMAKE_PREFIX_PATH="$qt_prefix" \
+    -DQt6_DIR="$qt_prefix/lib/cmake/Qt6"
+
+cmake --build build-release-static --target ourpaint_qt --parallel 4
+```
+
+The executable is `build-release-static/src/app/ourpaint_qt/ourpaint`. CMake
+copies the `shaders` and `fonts` folders next to it. Keep them there when moving
+the executable.
+
+```bash
+readelf -d ./build-release-static/src/app/ourpaint_qt/ourpaint | grep NEEDED
+```
+
+The list should contain no `libQt6*.so` dependencies. Shared Linux system
+libraries are expected.
 
 ## Building on Windows
 The supported Windows toolchain is MSYS2 UCRT64 with GCC/MinGW-w64.
@@ -143,7 +217,7 @@ cmake --build build --target ourpaint_qt --parallel
 Run the application from the MSYS2 UCRT64 terminal:
 
 ```bash
-./build/src/app/ourpaint.exe
+./build/src/app/ourpaint_qt/ourpaint.exe
 ```
 
 The exact executable path may differ if the output directory is changed in
@@ -170,7 +244,7 @@ Set-Location C:\Qt\build-6.10.0-static
 & C:\Qt\6.10.0\Src\configure.bat `
     -prefix C:\Qt\6.10.0\mingw_64_static `
     -release -static -static-runtime `
-    -submodules qtbase,qtsvg `
+    -submodules qtbase,qtsvg,qttools -feature-linguist `
     -nomake examples -nomake tests
 
 cmake --build . --parallel 4
@@ -198,17 +272,16 @@ cmake -S . -B build-release-static -G Ninja `
 cmake --build build-release-static --target ourpaint --parallel 4
 ```
 
-Configuration should print `Qt6::Core type: STATIC_LIBRARY`. The executable
-is `build-release-static/src/app/ourpaint.exe`. Keep the generated `shaders`
-and `fonts` folders beside it; these resources are not embedded in the EXE.
+The executable is `build-release-static/src/app/ourpaint_qt/ourpaint.exe`.
+CMake copies the `shaders` and `fonts` folders next to the executable. Keep
+both folders there, as the renderer loads these files at runtime.
 
 Inspect DLL dependencies without launching the application:
 
 ```powershell
-objdump -p .\build-release-static\src\app\ourpaint.exe |
+objdump -p .\build-release-static\src\app\ourpaint_qt\ourpaint.exe |
     Select-String "DLL Name"
 ```
 
 The list should contain no `Qt6*.dll` dependencies. Windows system DLLs
 remain normal dependencies.
-
