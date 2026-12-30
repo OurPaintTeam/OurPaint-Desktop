@@ -188,7 +188,6 @@ void ConstraintTool::onMouseMove(const input::MouseMoveEvent& e)
         pushEntityToOverlay(pick.value().ref);
         break;
     }
-    
     case ToolId::Tangent:
         {
             if (refs_.empty())
@@ -251,7 +250,11 @@ void ConstraintTool::onMouseMove(const input::MouseMoveEvent& e)
                     pick = picker_.pickCircleAtScreenLogical(e.x, e.y);
                     if (!pick)
                     {
-                        return;
+                        pick = picker_.pickArcAtScreenLogical(e.x, e.y);
+                        if (!pick)
+                        {
+                            return;
+                        }
                     }
                 }
                 pushEntityToOverlay(pick.value().ref);
@@ -265,8 +268,8 @@ void ConstraintTool::onMouseMove(const input::MouseMoveEvent& e)
                 }
                 auto& ent = result.value();
 
-                bool firstIsCircle = std::holds_alternative<sketch::Circle2>(ent.geometry);
                 bool firstIsLine = std::holds_alternative<sketch::Line2>(ent.geometry);
+                bool secondIsCircleArc = std::holds_alternative<sketch::Circle2>(ent.geometry) || std::holds_alternative<sketch::Arc2>(ent.geometry);
 
                 if (firstIsLine)
                 {
@@ -277,12 +280,16 @@ void ConstraintTool::onMouseMove(const input::MouseMoveEvent& e)
                     }
                     pushEntityToOverlay(pick.value().ref);
                 }
-                else if (firstIsCircle)
+                else if (secondIsCircleArc)
                 {
                     auto pick = picker_.pickCircleAtScreenLogical(e.x, e.y);
                     if (!pick)
                     {
-                        return;
+                        pick = picker_.pickArcAtScreenLogical(e.x, e.y);
+                        if (!pick)
+                        {
+                            return;
+                        }
                     }
                     pushEntityToOverlay(pick.value().ref);
                 }
@@ -570,7 +577,7 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
                         pick = picker_.pickCircleAtScreenLogical(e.x, e.y);
                         if (!pick)
                         {
-                            // Ibragim think about using of things like or_else available for std::optional 
+                            // Ibragim think about using of things like or_else available for std::optional
                             pick = picker_.pickArcAtScreenLogical(e.x, e.y);
                             if (!pick)
                             {
@@ -1246,7 +1253,11 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
                     pick = picker_.pickCircleAtScreenLogical(e.x, e.y);
                     if (!pick)
                     {
-                        return;
+                        pick = picker_.pickArcAtScreenLogical(e.x, e.y);
+                        if (!pick)
+                        {
+                            return;
+                        }
                     }
                 }
 
@@ -1279,10 +1290,12 @@ void ConstraintTool::onMouseButton(const input::MouseButtonEvent& e)
 
                     bool firstIsLine = std::holds_alternative<sketch::Line2>(ent1.geometry);
                     bool secondIsLine = std::holds_alternative<sketch::Line2>(ent2.geometry);
-                    bool firstIsCircle = std::holds_alternative<sketch::Circle2>(ent1.geometry);
-                    bool secondIsCircle = std::holds_alternative<sketch::Circle2>(ent2.geometry);
+                    bool firstIsCircleArc  = (std::holds_alternative<sketch::Circle2>(ent1.geometry) ||
+                                              std::holds_alternative<sketch::Arc2>(ent1.geometry) && refs_[1].sub == sketch::SubElement::Whole);
+                    bool secondIsCircleArc = (std::holds_alternative<sketch::Circle2>(ent2.geometry) ||
+                                              std::holds_alternative<sketch::Arc2>(ent2.geometry) && refs_[1].sub == sketch::SubElement::Whole);
 
-                    if ((firstIsLine && secondIsLine) || (firstIsCircle && secondIsCircle))
+                    if ((firstIsLine && secondIsLine) || (firstIsCircleArc && secondIsCircleArc))
                     {
                         definitions.push_back({.type = ConstraintType::Equal, .refs = refs_});
                     }
