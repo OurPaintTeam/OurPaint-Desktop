@@ -6,6 +6,8 @@ primitives and defining constraints between objects.
 
 The active development branch is `dev`.
 
+See [Contributing to OurPaint Desktop](CONTRIBUTING.md) to report a bug,
+set up a fork or submit a pull request.
 
 ## Technology Stack
 
@@ -283,4 +285,3 @@ objdump -p .\build-release-static\src\app\ourpaint_qt\ourpaint.exe |
 
 The list should contain no `Qt6*.dll` dependencies. Windows system DLLs
 remain normal dependencies.
-
